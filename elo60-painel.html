@@ -156,7 +156,7 @@ const ytId = (url) => {
 };
 function Midia({ ex, altura }) {
   const caixa = { width: "100%", height: altura || 200 };
-  const id = ex && ytId(ex.video);
+  const id = ex && !ex.foto && ytId(ex.video);
   if (id) return React.createElement("div", { style: Object.assign({ position: "relative", borderRadius: 16, overflow: "hidden", background: "#000" }, caixa) }, React.createElement("iframe", { title: "Vídeo do exercício", src: "https://www.youtube.com/embed/" + id + "?autoplay=1&mute=1&loop=1&playlist=" + id + "&controls=0&modestbranding=1&playsinline=1&rel=0", allow: "autoplay; encrypted-media", style: { position: "absolute", inset: 0, width: "100%", height: "100%", border: "none" } }));
   if (ex && ex.foto) return React.createElement("div", { style: Object.assign({ position: "relative", borderRadius: 16, overflow: "hidden", background: C.escuro2 }, caixa) }, React.createElement("img", { src: ex.foto, alt: ex.nome || "Exercício", style: { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" } }));
   return React.createElement("div", { style: Object.assign({ borderRadius: 16, background: C.escuro2, display: "flex", alignItems: "center", justifyContent: "center", color: C.cinzaClaro, fontSize: 14, textAlign: "center", padding: 16 }, caixa) }, "Este exercício ainda não tem vídeo.");
