@@ -43,7 +43,15 @@ if (LV_MODO_ALUNO) {
   } catch (e) {
   }
 }
-const supa = window.supabase.createClient(SUPA_URL, SUPA_KEY, LV_JORNADA ? { auth: { storageKey: "lv-mente-auth", persistSession: true, autoRefreshToken: true } } : LV_MODO_ALUNO ? { auth: { storageKey: "lv-aluno-auth", persistSession: true, autoRefreshToken: true } } : void 0);
+const LV_JORNADA_ALUNO = LV_JORNADA && (function() {
+  try {
+    const c = new URLSearchParams(window.location.search).get("ctx") || sessionStorage.getItem("lv_ctx");
+    return c === "aluno" && !!localStorage.getItem("lv-aluno-auth");
+  } catch (e) {
+    return false;
+  }
+})();
+const supa = window.supabase.createClient(SUPA_URL, SUPA_KEY, LV_JORNADA ? { auth: { storageKey: LV_JORNADA_ALUNO ? "lv-aluno-auth" : "lv-mente-auth", persistSession: true, autoRefreshToken: true } } : LV_MODO_ALUNO ? { auth: { storageKey: "lv-aluno-auth", persistSession: true, autoRefreshToken: true } } : void 0);
 const SUPPORT_WHATSAPP = "5511977431011";
 async function authHeadersFn() {
   const { data } = await supa.auth.getSession();
