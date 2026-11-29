@@ -484,6 +484,7 @@
       cands.push({ date: a && a.date, fonte: "avaliacao", peso: h.weight, altura: h.height, cintura: h.waist, quadril: h.hip, panturrilha: h.calf });
     });
     if (metas && metas.peso) cands.push({ date: String(metas.atualizadoEm || "").slice(0, 10), fonte: "metas", peso: metas.peso });
+    (avalLista && avalLista.pesosReg || []).forEach((p) => cands.push({ date: p.date, fonte: "registro", peso: p.peso }));
     const r = {};
     ["peso", "altura", "cintura", "quadril", "panturrilha"].forEach((k) => {
       let best = null;
@@ -538,6 +539,13 @@
           fetch(SUPA_URL + "/rest/v1/metas_alimentares?select=data&student_id=eq." + encodeURIComponent(studentId) + "&limit=1", { headers: h })
         ]);
         if (ra.ok) out.aval = (await ra.json() || []).map((x) => x.data).filter(Boolean);
+        try {
+          const rp = await fetch(SUPA_URL + "/rest/v1/registros_peso?select=data&student_id=eq." + encodeURIComponent(studentId) + "&limit=1000", { headers: h });
+          const todos = rp.ok ? (await rp.json() || []).map((x) => x.data).filter((d) => d && d.date && d.peso) : [];
+          out.aval.pesosTodos = todos;
+          out.aval.pesosReg = todos.filter((d) => d.status === "aprovado");
+        } catch (e2) {
+        }
         if (rm.ok) {
           const m = await rm.json();
           out.metas = m && m.length ? m[0].data : null;
