@@ -1053,7 +1053,7 @@ const LEAD_STATUS = [
   { id: "perdido", label: "Perdido", emoji: "⚫", color: "#475569", bg: "#e2e8f0" },
   { id: "convertido", label: "Convertido", emoji: "✅", color: "#16a34a", bg: "#dcfce7" }
 ];
-const LEAD_ORIGENS = ["Instagram", "Indicação de aluno", "Presente de aluno", "Indicação de amigo", "Academia", "WhatsApp", "Google", "Evento", "Outro"];
+const LEAD_ORIGENS = ["Instagram", "Anúncio", "Indicação de aluno", "Presente de aluno", "Indicação de amigo", "Academia", "Condomínio", "Ex-aluno", "WhatsApp", "Google", "Evento", "Outro"];
 const LEAD_OBJETIVOS = ["Emagrecimento", "Hipertrofia", "Força", "Mobilidade", "Condicionamento", "Saúde", "Autonomia", "50+", "Outro"];
 const LEAD_TEMPERATURAS = [
   { id: "quente", label: "Quente", emoji: "🔥", color: "#dc2626", bg: "#fee2e2" },

@@ -24,7 +24,7 @@
   const ETAPA_ID = {};
   Object.keys(ETAPA_NOME).forEach((k) => { ETAPA_ID[ETAPA_NOME[k]] = k; });
   const TEMP_NOME = { quente: "Quente", morno: "Morno", frio: "Frio" };
-  const TEMP_POR_CLASSE = { "Interessado": "quente", "Curioso": "morno", "Indeciso": "morno", "Quer saber preço": "morno", "Não interessado": "frio" };
+  const TEMP_POR_CLASSE = { "Interessado": "quente", "Pediu desconto": "quente", "Curioso": "morno", "Indeciso": "morno", "Quer saber preço": "morno", "Não interessado": "frio" };
   const COR_CLASSE = {
     "Interessado": ["#dcfce7", "#15803d"],
     "Curioso": ["#dbeafe", "#1d4ed8"],
@@ -32,6 +32,7 @@
     "Cético": ["#ede9fe", "#6d28d9"],
     "Ocupado": ["#e2e8f0", "#334155"],
     "Quer saber preço": ["#fee2e2", "#b91c1c"],
+    "Pediu desconto": ["#fce7f3", "#be185d"],
     "Não interessado": ["#0f172a", "#ffffff"],
     "Não respondeu": ["#ffedd5", "#c2410c"]
   };
@@ -218,6 +219,10 @@
     const [analise, setAnalise] = useState(null);
     const [copiado, setCopiado] = useState(false);
     const [verConversa, setVerConversa] = useState(false);
+    const [modoEntrada, setModoEntrada] = useState(false);
+    const [modoRetomar, setModoRetomar] = useState(false);
+    const [prazo, setPrazo] = useState("");
+    const [retomada, setRetomada] = useState(null);
 
     useEffect(() => {
       if (!aberto) return;
@@ -279,6 +284,46 @@
       setCarregando("");
     };
 
+    const responderEntrada = async () => {
+      if (!respostaLead.trim()) return;
+      setErro("");
+      setCarregando("entrada");
+      try {
+        const msg = respostaLead.trim();
+        const r = await api.chamar({ acao: "entrada", lead: dadosLead([]), produto: textoProduto, respostaLead: msg, quemFala: lead.copilotQuemFala || "propria", tema: lead.copilotTema || "" });
+        const recebida = { id: novoId(), ts: new Date().toISOString(), enviada: "", resposta: msg, classificacao: r.classificacao, leitura: r.leitura };
+        const proxima = { id: novoId(), ts: new Date().toISOString(), enviada: r.mensagem || "" };
+        aplicar({ conversas: [recebida, proxima] }, "💬 Lead chamou primeiro (" + (r.classificacao || "sem classificação") + ")");
+        setAnalise(r);
+        setRespostaLead("");
+        setModoEntrada(false);
+      } catch (e) {
+        setErro(e.message);
+      }
+      setCarregando("");
+    };
+
+    const gerarRetomada = async () => {
+      setErro("");
+      setCarregando("retomar");
+      try {
+        const r = await api.chamar({ acao: "retomar", lead: dadosLead(), produto: textoProduto, prazo: prazo.trim() });
+        setRetomada(r);
+      } catch (e) {
+        setErro(e.message);
+      }
+      setCarregando("");
+    };
+
+    const usarRetomada = (texto) => {
+      const fechada = conversas.map((c, i) => i === conversas.length - 1 && !c.resposta ? { ...c, resposta: "(sem resposta)", classificacao: "Não respondeu" } : c);
+      aplicar({ conversas: [...fechada, { id: novoId(), ts: new Date().toISOString(), enviada: texto }] }, "💬 Copiloto: retomada após silêncio");
+      setRetomada(null);
+      setModoRetomar(false);
+      setPrazo("");
+      setAnalise(null);
+    };
+
     const editarPendente = (texto) => {
       aplicar({ conversas: conversas.map((c) => c.id === pendente.id ? { ...c, enviada: texto } : c) }, null);
     };
@@ -328,9 +373,28 @@
               h("button", { style: { ...st.btn("#0f172a", false), flex: "none" }, onClick: () => setVerCerebro(true) }, "Cérebro")
             ),
 
-            conversas.length === 0 && h("div", null,
-              h("div", { style: { ...st.dica, marginBottom: 8 } }, "O Copiloto usa os dados da ficha (objetivo, dor, origem e quem indicou) para escrever a primeira mensagem."),
-              h("button", { style: { ...st.btn(LAR, true), width: "100%" }, disabled: !!carregando, onClick: gerarPrimeira }, carregando === "primeira" ? "Escrevendo..." : "Gerar primeira mensagem")
+            conversas.length === 0 && !modoEntrada && h("div", null,
+              h("div", { style: { ...st.dica, marginBottom: 8 } }, "Confira a origem na ficha (e quem indicou, se for o caso). O Copiloto usa esses dados para começar a conversa."),
+              h("button", { style: { ...st.btn(LAR, true), width: "100%" }, disabled: !!carregando, onClick: gerarPrimeira }, carregando === "primeira" ? "Escrevendo..." : "Eu começo a conversa"),
+              h("button", { style: { ...st.btn("#16a34a", false), width: "100%", marginTop: 8 }, disabled: !!carregando, onClick: () => setModoEntrada(true) }, "O lead me chamou")
+            ),
+
+            conversas.length === 0 && modoEntrada && h("div", null,
+              h("div", { style: st.rot }, "Mensagem que o lead enviou"),
+              h("textarea", { style: { ...st.area, minHeight: 80 }, value: respostaLead, placeholder: "Cole aqui a mensagem do WhatsApp", onChange: (e) => setRespostaLead(e.target.value) }),
+              h("div", { style: { ...st.rot, marginTop: 10 } }, "Quem está escrevendo"),
+              h("div", { style: { display: "flex", gap: 8 } },
+                [["propria", "A própria pessoa"], ["familiar", "Um familiar"]].map(([v, rotulo]) => {
+                  const ativo = (lead.copilotQuemFala || "propria") === v;
+                  return h("button", { key: v, style: { ...st.btn(LAR, ativo), padding: "8px 10px" }, onClick: () => aplicar({ copilotQuemFala: v }, null) }, rotulo);
+                })
+              ),
+              h("div", { style: { ...st.rot, marginTop: 10 } }, "Tema do anúncio ou post (opcional)"),
+              h("input", { style: st.sel, value: lead.copilotTema || "", placeholder: "Ex.: equilíbrio depois dos 50", onChange: (e) => aplicar({ copilotTema: e.target.value }, null) }),
+              h("div", { style: st.linha },
+                h("button", { style: st.btn("#64748b", false), onClick: () => { setModoEntrada(false); setRespostaLead(""); } }, "Voltar"),
+                h("button", { style: st.btn("#16a34a", true), disabled: !!carregando || !respostaLead.trim(), onClick: responderEntrada }, carregando === "entrada" ? "Escrevendo..." : "Sugerir resposta")
+              )
             ),
 
             pendente && h("div", { style: { marginBottom: 14 } },
@@ -342,13 +406,35 @@
                   ? h("a", { style: st.btn("#16a34a", true), href: linkZap(lead.whatsapp, pendente.enviada), target: "_blank", rel: "noopener" }, "Abrir no WhatsApp")
                   : null
               ),
-              conversas.length === 1 && h("button", { style: { ...st.btn("#64748b", false), width: "100%", marginTop: 8 }, disabled: !!carregando, onClick: gerarPrimeira }, carregando === "primeira" ? "Escrevendo..." : "Gerar outra versão")
+              conversas.length === 1 && !conversas[0].resposta && h("button", { style: { ...st.btn("#64748b", false), width: "100%", marginTop: 8 }, disabled: !!carregando, onClick: gerarPrimeira }, carregando === "primeira" ? "Escrevendo..." : "Gerar outra versão")
             ),
 
             conversas.length > 0 && h("div", null,
               h("div", { style: st.rot }, "O que o lead respondeu?"),
               h("textarea", { style: { ...st.area, minHeight: 80 }, value: respostaLead, placeholder: "Cole aqui a resposta do WhatsApp", onChange: (e) => setRespostaLead(e.target.value) }),
-              h("button", { style: { ...st.btn("#2563eb", true), width: "100%", marginTop: 8 }, disabled: !!carregando || !respostaLead.trim(), onClick: analisar }, carregando === "analisar" ? "Analisando..." : "Analisar e sugerir resposta")
+              h("button", { style: { ...st.btn("#2563eb", true), width: "100%", marginTop: 8 }, disabled: !!carregando || !respostaLead.trim(), onClick: analisar }, carregando === "analisar" ? "Analisando..." : "Analisar e sugerir resposta"),
+              !modoRetomar && h("button", { style: { ...st.btn("#64748b", false), width: "100%", marginTop: 8 }, disabled: !!carregando, onClick: () => setModoRetomar(true) }, "O lead sumiu"),
+              modoRetomar && h("div", { style: { background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 12, padding: 12, marginTop: 10 } },
+                h("div", { style: { ...st.dica, marginBottom: 8 } }, "Nada de \"conseguiu analisar?\". O Copiloto sugere três retomadas: tirar a pressão, entregar algo útil ou uma pergunta que destrava."),
+                h("div", { style: st.rot }, "Prazo real da condição (opcional)"),
+                h("input", { style: st.sel, value: prazo, placeholder: "Só preencha se existir, ex.: até sexta", onChange: (e) => setPrazo(e.target.value) }),
+                !retomada && h("div", { style: st.linha },
+                  h("button", { style: st.btn("#64748b", false), onClick: () => { setModoRetomar(false); setPrazo(""); } }, "Voltar"),
+                  h("button", { style: st.btn(LAR, true), disabled: !!carregando, onClick: gerarRetomada }, carregando === "retomar" ? "Escrevendo..." : "Gerar retomada")
+                ),
+                retomada && h("div", { style: { marginTop: 10 } },
+                  retomada.leitura && h("div", { style: { fontSize: 12, color: "#1e3a8a", background: "#eff6ff", borderRadius: 8, padding: "8px 10px", marginBottom: 10, lineHeight: 1.45 } }, retomada.leitura),
+                  [["semPressao", "Tirar a pressão"], ["comValor", "Entregar algo útil"], ["comPergunta", "Pergunta que destrava"]].map(([k, rotulo]) => h("div", { key: k, style: { marginBottom: 10 } },
+                    h("div", { style: st.rot }, rotulo),
+                    h("textarea", { style: { ...st.area, minHeight: 100, background: "#fff" }, value: retomada[k] || "", onChange: (e) => setRetomada({ ...retomada, [k]: e.target.value }) }),
+                    h("button", { style: { ...st.btn(LAR, true), width: "100%", marginTop: 6 }, onClick: () => usarRetomada(retomada[k] || "") }, "Usar esta")
+                  )),
+                  h("div", { style: st.linha },
+                    h("button", { style: st.btn("#64748b", false), onClick: () => { setRetomada(null); setModoRetomar(false); setPrazo(""); } }, "Cancelar"),
+                    h("button", { style: st.btn("#0f172a", false), disabled: !!carregando, onClick: gerarRetomada }, carregando === "retomar" ? "Escrevendo..." : "Gerar outras")
+                  )
+                )
+              )
             ),
 
             erro && h("div", { style: st.erro }, erro),
