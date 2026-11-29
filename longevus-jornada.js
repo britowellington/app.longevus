@@ -360,8 +360,14 @@
       h(Caixa, null,
         h(Rot, null, "Corpo e bem-estar"),
         h("div", { style: g2 },
-          h(Met, { k: "Peso", v: a && a.peso ? fmtKg(a.peso) + " kg" : "—", s: a && a.pesoVar != null ? (a.pesoVar > 0 ? "+" : a.pesoVar < 0 ? "−" : "") + fmtKg(Math.abs(a.pesoVar)) + " kg desde " + dm(a.pesoAntesData) : "sem nova pesagem", sc: a && a.pesoVar < 0 ? "#15803d" : "#64748b" }),
-          h(Met, { k: "Disposição e sono", v: t.nPre ? DISP(t.disp) : "—", s: t.nPre ? (t.sono ? "sono " + SONO(t.sono) + " · " : "") + t.nPre + " check-in" + (t.nPre > 1 ? "s" : "") : "sem check-in na semana" }))),
+          h(Met, { k: "Peso", v: a && a.peso ? fmtKg(a.peso) + " kg" : "—", s: a && a.pesoVar != null ? (a.pesoVar > 0 ? "+" : a.pesoVar < 0 ? "−" : "") + fmtKg(Math.abs(a.pesoVar)) + " kg desde " + dm(a.pesoAntesData) : a && a.pesoData ? "última pesagem " + dm(a.pesoData) : "sem pesagem", sc: a && a.pesoVar < 0 ? "#15803d" : "#64748b" }),
+          h(Met, { k: "Disposição e sono", v: t.nPre ? DISP(t.disp) : "—", s: t.nPre ? (t.sono ? "sono " + SONO(t.sono) + " · " : "") + t.nPre + " check-in" + (t.nPre > 1 ? "s" : "") : "sem check-in na semana" })),
+        a && a.pesosLista && a.pesosLista.length > 1 && h(Abre, { titulo: "Evolução do peso", resumo: a.pesosLista.length + " pesagens", aberto: !!abertos.peso, onClick: () => alterna("peso") }),
+        a && a.pesosLista && abertos.peso && a.pesosLista.slice().reverse().map((p, i, l) => {
+          const prox = l[i + 1];
+          const dif = prox ? Math.round((p.peso - prox.peso) * 10) / 10 : null;
+          return h(Item, { key: "p" + p.date + i, st: "completo", rot: dif == null ? "início" : (dif > 0 ? "+" : dif < 0 ? "−" : "") + fmtKg(Math.abs(dif)) + " kg", titulo: dm(p.date) + "/" + String(p.date).slice(2, 4) + " · " + fmtKg(p.peso) + " kg" });
+        })),
       dest.length > 0 && h(Caixa, null, h(Rot, null, "Destaques e atenção"), h("div", { style: { marginTop: 6, fontSize: 12.5, lineHeight: 1.6, color: "#0f172a" } }, dest.map((x, i) => h("div", { key: i }, (x[0] === "ok" ? "✅ " : "⚠️ ") + x[1])))),
       h(Caixa, { style: { borderColor: LAR } },
         h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
