@@ -1730,15 +1730,20 @@
     }));
   };
   const pesoAluno = async (studentId) => {
-    const [m, al] = await Promise.all([nutriApi.metas(studentId), antroApi.listar(studentId)]);
-    const med = antroMedidas(al || [], [], m || {});
+    const [m, al, fm] = await Promise.all([nutriApi.metas(studentId), antroApi.listar(studentId), antroApi.fontesMedidas(studentId)]);
+    const semAval = [];
+    semAval.pesosReg = fm && fm.aval && fm.aval.pesosReg || [];
+    const med = antroMedidas(al || [], semAval, m || {});
     return med.peso && med.peso.v || nutriNum(m && m.peso) || null;
   };
   const resumoAlimentar = async (st, ini, fim, assessments) => {
-    const [lista, m, al, ck, at] = await Promise.all([nutriApi.listar(st.id, ini, fim), nutriApi.metas(st.id), antroApi.listar(st.id), energiaApi.checkins(st.id, ini, fim), energiaApi.atividades(st.id, ini, fim)]);
+    const [lista, m, al, ck, at, fm] = await Promise.all([nutriApi.listar(st.id, ini, fim), nutriApi.metas(st.id), antroApi.listar(st.id), energiaApi.checkins(st.id, ini, fim), energiaApi.atividades(st.id, ini, fim), antroApi.fontesMedidas(st.id)]);
     const metas = m || {};
     const antro = al || [];
-    const med = antroMedidas(antro, (assessments || []).filter((a) => a.studentId === st.id), metas);
+    const avalAluno = (assessments || []).filter((a) => a.studentId === st.id);
+    const pesosReg = fm && fm.aval && fm.aval.pesosReg || [];
+    avalAluno.pesosReg = pesosReg;
+    const med = antroMedidas(antro, avalAluno, metas);
     const eBase = energiaBase(st, antro, med);
     const ex = energiaExercicio(ck || [], at || [], eBase.peso);
     const plano = metas.energia && metas.energia.objetivo ? metas.energia : null;
@@ -1753,20 +1758,29 @@
     for (let d = ini; d <= fim; d = nutriDiaMais(d, 1)) dias.push(d);
     const reg = dias.filter((d) => porDia[d] && porDia[d].kcal > 0);
     const media = (l) => l.length ? Math.round(l.reduce((a, b) => a + b, 0) / l.length) : null;
-    const defs = reg.map((d) => {
+    const defDia = (d) => {
       const e = energiaDia(plano, eBase, ex[d] ? ex[d].kcal : 0);
       return e && e.gasto ? e.gasto - porDia[d].kcal : null;
-    }).filter((v) => v != null);
+    };
+    const defs = reg.map(defDia).filter((v) => v != null);
     const aguaMeta = nutriMetaAgua(metas, eBase.peso);
-    const pesos = antro.filter((r) => r.status !== "pendente" && antroNum(r.peso) && r.date && r.date <= fim);
+    const aguaDe = (d) => nutriAguaTotal(metas, d, lista);
+    const comAgua = dias.filter((d) => aguaDe(d) > 0);
+    const diasLista = dias.map((d) => ({ date: d, kcal: porDia[d] ? Math.round(porDia[d].kcal) : 0, prot: porDia[d] ? Math.round(porDia[d].prot) : 0, def: porDia[d] && porDia[d].kcal > 0 ? defDia(d) : null, agua: aguaDe(d) }));
+    const pesos = antro.filter((r) => r.status !== "pendente" && antroNum(r.peso) && r.date && r.date <= fim).map((r) => ({ date: r.date, peso: r.peso }))
+      .concat(pesosReg.filter((p) => p.date <= fim).map((p) => ({ date: p.date, peso: p.peso })))
+      .concat(avalAluno.filter((a) => a.date && a.aha && antroNum(a.aha.weight) && a.date <= fim).map((a) => ({ date: a.date, peso: a.aha.weight })))
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const ult = pesos[pesos.length - 1], ant = pesos[pesos.length - 2];
     const pesoVar = ult && ant && ult.date >= ini ? Math.round((antroNum(ult.peso) - antroNum(ant.peso)) * 10) / 10 : null;
     return {
       dias: dias.length, registrados: reg.length, deficitMedio: media(defs),
       metaDeficit: plano && plano.objetivo === "emagrecer" ? nutriNum(plano.ajuste) || null : null,
       protMedia: media(reg.map((d) => porDia[d].prot)), metaProt: nutriNum(metas.prot) || null,
-      aguaMeta, aguaDiasMeta: aguaMeta ? dias.filter((d) => nutriAguaTotal(metas, d, lista) >= aguaMeta).length : 0, aguaReg: dias.filter((d) => nutriAguaTotal(metas, d, lista) > 0).length,
-      peso: eBase.peso || null, pesoVar, pesoAntesData: ant ? ant.date : null
+      aguaMeta, aguaDiasMeta: aguaMeta ? dias.filter((d) => aguaDe(d) >= aguaMeta).length : 0, aguaReg: comAgua.length,
+      aguaMedia: comAgua.length ? Math.round(comAgua.reduce((s, d) => s + aguaDe(d), 0) / comAgua.length) : null,
+      objetivo: plano ? (plano.metaFixa ? "fixa" : plano.objetivo) : null, metaAjuste: plano ? nutriNum(plano.ajuste) || null : null, diasLista,
+      peso: ult ? antroNum(ult.peso) : eBase.peso || null, pesoData: ult ? ult.date : null, pesosLista: pesos.slice(-8).map((p) => ({ date: p.date, peso: antroNum(p.peso) })), pesoVar, pesoAntesData: ant ? ant.date : null
     };
   };
   window.LongevusAlimentacao = { Painel: NutriPainel, peso: pesoAluno, resumoAlimentar };
