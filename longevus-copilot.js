@@ -53,7 +53,16 @@
     },
     async chamar(corpo) {
       const hd = await this.headers();
-      const r = await fetch(FN_URL, { method: "POST", headers: hd, body: JSON.stringify(corpo) });
+      const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const relogio = ctrl ? setTimeout(() => ctrl.abort(), 90000) : null;
+      let r;
+      try {
+        r = await fetch(FN_URL, { method: "POST", headers: hd, body: JSON.stringify(corpo), signal: ctrl ? ctrl.signal : void 0 });
+      } catch (e) {
+        throw new Error(e && e.name === "AbortError" ? "A IA demorou demais para responder. Tente de novo." : "Sem conexão com o Copiloto. Confira a internet e tente de novo.");
+      } finally {
+        if (relogio) clearTimeout(relogio);
+      }
       let j = {};
       try { j = await r.json(); } catch (e) {}
       if (!r.ok) {
