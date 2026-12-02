@@ -335,14 +335,26 @@
       }, 250);
     };
     const gravando = fase === "gravando", ocupado = fase === "transcrevendo";
+    if (typeof document !== "undefined" && !document.getElementById("lv-voz-css")) {
+      const st = document.createElement("style");
+      st.id = "lv-voz-css";
+      st.textContent = "@keyframes lvPulso{0%{box-shadow:0 0 0 0 rgba(220,38,38,.45)}70%{box-shadow:0 0 0 12px rgba(220,38,38,0)}100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}}@keyframes lvGira{to{transform:rotate(360deg)}}";
+      document.head.appendChild(st);
+    }
     const mic = h("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "#fff", strokeWidth: 2.2, strokeLinecap: "round" }, h("rect", { x: 9, y: 2, width: 6, height: 12, rx: 3 }), h("path", { d: "M5 10a7 7 0 0 0 14 0M12 17v4" }));
-    const stop = h("svg", { width: 18, height: 18, viewBox: "0 0 24 24" }, h("rect", { x: 6, y: 6, width: 12, height: 12, rx: 2, fill: "#fff" }));
+    const stop = h("svg", { width: 16, height: 16, viewBox: "0 0 24 24" }, h("rect", { x: 5, y: 5, width: 14, height: 14, rx: 2, fill: "#fff" }));
+    const tempo = Math.floor(seg / 60) + ":" + String(seg % 60).padStart(2, "0");
     return h("div", { style: { marginBottom: 8 } },
       h("div", { style: { position: "relative" } },
-        h("textarea", { value: texto, onChange: (e) => setTexto(e.target.value), placeholder: gravando ? "Fale o que comeu..." : "Ex.: 1 concha de feijão, 4 colheres de arroz, 1 filé de frango grelhado", rows: 3, disabled: gravando || ocupado, style: { width: "100%", boxSizing: "border-box", borderRadius: 12, border: "1.5px solid " + (gravando ? "#fca5a5" : aviso && aviso[0] === "ok" ? NUTRI_LARANJA : "#e2e8f0"), padding: "12px 58px 12px 12px", fontSize: 14, fontFamily: "inherit", resize: "vertical", background: gravando ? "#fef2f2" : "#fff", display: "block" } }),
-        h("button", { type: "button", onClick: gravando ? parar : iniciar, disabled: ocupado, "aria-label": gravando ? "Parar gravação" : "Gravar áudio", style: { position: "absolute", right: 8, bottom: 8, width: 44, height: 44, borderRadius: 99, border: "none", background: gravando ? "#dc2626" : "#0f172a", boxShadow: gravando ? "0 0 0 6px rgba(220,38,38,.18)" : "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", opacity: ocupado ? 0.5 : 1 } }, gravando ? stop : mic)),
-      h("div", { style: { fontSize: 11.5, marginTop: 6, lineHeight: 1.4, fontWeight: gravando || ocupado || aviso ? 700 : 400, color: gravando ? "#dc2626" : ocupado ? "#64748b" : aviso ? aviso[0] === "ok" ? "#15803d" : "#dc2626" : "#94a3b8" } },
-        gravando ? "● Gravando " + Math.floor(seg / 60) + ":" + String(seg % 60).padStart(2, "0") + " · toque no quadrado para parar" : ocupado ? "Transcrevendo o áudio..." : aviso ? (aviso[0] === "ok" ? "✓ " : "") + aviso[1] : "Toque no microfone e fale o que comeu."));
+        h("textarea", { value: texto, onChange: (e) => setTexto(e.target.value), placeholder: gravando ? "Estou ouvindo. O texto aparece aqui quando você terminar." : ocupado ? "Escrevendo o que você falou..." : "Ex.: 1 concha de feijão, 4 colheres de arroz, 1 filé de frango grelhado", rows: 3, disabled: gravando || ocupado, style: { width: "100%", boxSizing: "border-box", borderRadius: 12, border: "1.5px solid " + (gravando ? "#fca5a5" : aviso && aviso[0] === "ok" ? NUTRI_LARANJA : "#e2e8f0"), padding: "12px 58px 12px 12px", fontSize: 14, fontFamily: "inherit", resize: "vertical", background: gravando ? "#fef2f2" : "#fff", display: "block" } }),
+        !gravando && h("button", { type: "button", onClick: iniciar, disabled: ocupado, "aria-label": "Falar a refeição", style: { position: "absolute", right: 8, bottom: 8, width: 44, height: 44, borderRadius: 99, border: "none", background: "#0f172a", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", opacity: ocupado ? 0.4 : 1 } }, ocupado ? h("span", { style: { width: 18, height: 18, borderRadius: 99, border: "2.5px solid rgba(255,255,255,.35)", borderTopColor: "#fff", animation: "lvGira .8s linear infinite" } }) : mic)),
+      gravando ? h("div", { style: { marginTop: 8, background: "#fef2f2", border: "1.5px solid #fecaca", borderRadius: 14, padding: "12px 12px 12px" } },
+        h("div", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 800, color: "#b91c1c" } },
+          h("span", { style: { width: 11, height: 11, borderRadius: 99, background: "#dc2626", animation: "lvPulso 1.4s infinite" } }), "Gravando · " + tempo),
+        h("div", { style: { fontSize: 13, color: "#7f1d1d", marginTop: 4, lineHeight: 1.45 } }, "Pode falar o que você comeu. Quando terminar, toque no botão vermelho abaixo e o texto vai aparecer no quadro."),
+        h("button", { type: "button", onClick: parar, style: { width: "100%", marginTop: 10, height: 48, borderRadius: 99, border: "none", background: "#dc2626", color: "#fff", fontSize: 15, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", fontFamily: "inherit", animation: "lvPulso 1.4s infinite" } }, stop, "Terminei de falar"))
+      : h("div", { style: { fontSize: 12, marginTop: 6, lineHeight: 1.45, fontWeight: ocupado || aviso ? 700 : 500, color: ocupado ? "#475569" : aviso ? aviso[0] === "ok" ? "#15803d" : "#dc2626" : "#64748b" } },
+        ocupado ? "Escrevendo o que você falou. Só um instante..." : aviso ? (aviso[0] === "ok" ? "✓ " : "") + aviso[1] : "Prefere falar? Toque no microfone e conte o que comeu."));
   };
   const nutriComprimirFoto = (file) => new Promise((resolve, reject) => {
     const fr = new FileReader();
