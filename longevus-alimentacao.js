@@ -1490,6 +1490,239 @@
         onAjustar ? /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onAjustar, style: { flex: 1, border: "1.5px solid #E2E8F0", background: "#fff", borderRadius: 9, padding: "10px", fontSize: 13, fontWeight: 800, color: "#475569", cursor: "pointer", fontFamily: "inherit" } }, "Ajustar metas") : null)
     ]);
   };
+  // ---------- Plano do nutricionista (painel) ----------
+  const PLANO_TIPOS = [["cafe", "Café"], ["lanche_manha", "Lanche manhã"], ["almoco", "Almoço"], ["lanche_tarde", "Lanche tarde"], ["jantar", "Jantar"], ["ceia", "Ceia"]];
+  const planoArquivo = (file) => new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onerror = () => reject(new Error("Não consegui ler o arquivo."));
+    if (/pdf/i.test(file.type || file.name || "")) {
+      fr.onload = () => resolve({ data: String(fr.result).split(",")[1], mime: "application/pdf" });
+      fr.readAsDataURL(file);
+      return;
+    }
+    fr.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Formato de arquivo não suportado. Use foto ou PDF."));
+      img.onload = () => {
+        const esc = Math.min(1, 1700 / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * esc);
+        c.height = Math.round(img.height * esc);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        const url = c.toDataURL("image/jpeg", 0.82);
+        c.width = 0;
+        c.height = 0;
+        resolve({ data: url.split(",")[1], mime: "image/jpeg" });
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+  const planoLer = async (payload) => {
+    const h = await nutriApi.headers();
+    let r, j = null;
+    try {
+      r = await fetch(SUPA_URL + "/functions/v1/ler-plano-nutri", { method: "POST", headers: h, body: JSON.stringify(payload) });
+      j = await r.json();
+    } catch (e) {
+      throw new Error("Não consegui conectar para ler o plano. Tente de novo.");
+    }
+    if (!r.ok || !j || j.erro) throw new Error(j && j.erro || "Não consegui ler o plano agora.");
+    return j;
+  };
+  const planoComIds = (refeicoes) => {
+    const out = {};
+    Object.keys(refeicoes || {}).forEach((k) => {
+      out[k] = (refeicoes[k] || []).map((i) => ({ ...i, id: i.id || nutriId(), subs: (i.subs || []).map((s) => ({ ...s })) }));
+    });
+    return out;
+  };
+  const planoTotal = (itens) => nutriSomar(itens || []);
+  const planoSalvar = async (studentId, ownerId, fn) => {
+    const atual = await nutriApi.metas(studentId);
+    if (atual === null) return null;
+    const novo = fn({ ...atual });
+    const ok = await nutriApi.salvarMetas(studentId, ownerId, novo);
+    return ok ? novo : null;
+  };
+  const NutriPlanoPainel = ({ studentId, ownerId }) => {
+    const h = React.createElement;
+    const [salvo, setSalvo] = useState(undefined);
+    const [ed, setEd] = useState(null);
+    const [tipoEd, setTipoEd] = useState("almoco");
+    const [lendo, setLendo] = useState(false);
+    const [msg, setMsg] = useState("");
+    const [texto, setTexto] = useState(null);
+    const [add, setAdd] = useState(null);
+    const [aberto, setAberto] = useState(false);
+    const arqRef = React.useRef(null);
+    const [metasAt, setMetasAt] = useState(null);
+    useEffect(() => {
+      nutriApi.metas(studentId).then((m) => {
+        setMetasAt(m || {});
+        setSalvo(m && m.planoNutri || null);
+      }).catch(() => setSalvo(null));
+    }, [studentId]);
+    const inp = { width: "100%", boxSizing: "border-box", borderRadius: 10, border: "1.5px solid #e2e8f0", padding: "9px 11px", fontSize: 13.5, fontFamily: "inherit" };
+    const bt = (prim, extra) => ({ height: 40, borderRadius: 20, border: prim ? "none" : "1.5px solid #e2e8f0", background: prim ? NUTRI_LARANJA : "#fff", color: prim ? "#fff" : "#0f172a", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", padding: "0 14px", ...extra || {} });
+    const primeiroTipo = (ref) => (PLANO_TIPOS.find(([k]) => ref[k] && ref[k].length) || ["almoco"])[0];
+    const aplicarLeitura = (j, base) => {
+      const refeicoes = planoComIds(j.refeicoes);
+      setEd({ ...(base || {}), nutri: j.nutricionista || base && base.nutri || "", kcalDia: j.kcalDia || base && base.kcalDia || 0, obs: j.observacoes || "", refeicoes, liberado: false });
+      setTipoEd(primeiroTipo(refeicoes));
+      setMsg("Confira cada refeição antes de liberar. Corrija o que precisar.");
+    };
+    const onArquivos = async (ev) => {
+      const fs = Array.from(ev.target.files || []).slice(0, 6);
+      ev.target.value = "";
+      if (!fs.length) return;
+      setLendo(true);
+      setMsg("");
+      try {
+        const arquivos = [];
+        for (const f of fs) arquivos.push(await planoArquivo(f));
+        const j = await planoLer({ arquivos });
+        aplicarLeitura(j, salvo);
+      } catch (e) {
+        setMsg(e.message || "Não consegui ler o plano.");
+      }
+      setLendo(false);
+    };
+    const lerTexto = async () => {
+      if (!texto || texto.trim().length < 10) return setMsg("Cole ou digite o plano, refeição por refeição.");
+      setLendo(true);
+      setMsg("");
+      try {
+        aplicarLeitura(await planoLer({ texto: texto.trim() }), salvo);
+        setTexto(null);
+      } catch (e) {
+        setMsg(e.message || "Não consegui ler o plano.");
+      }
+      setLendo(false);
+    };
+    const estimar = async (t) => {
+      const j = await nutriApi.analisar({ texto: t, tipo: nutriTipoNome(tipoEd) });
+      const i = (j.itens || [])[0];
+      if (!i) throw new Error("Não identifiquei esse alimento.");
+      return { nome: i.nome, qtd: "", gramas: Math.round(nutriNum(i.gramas)), kcal: Math.round(nutriNum(i.kcal)), prot: Math.round(nutriNum(i.prot) * 10) / 10, carb: Math.round(nutriNum(i.carb) * 10) / 10, gord: Math.round(nutriNum(i.gord) * 10) / 10, fibra: Math.round(nutriNum(i.fibra) * 10) / 10 };
+    };
+    const mudaItens = (fn) => setEd((p) => ({ ...p, refeicoes: { ...p.refeicoes, [tipoEd]: fn((p.refeicoes[tipoEd] || []).slice()) } }));
+    const confirmarAdd = async () => {
+      if (!add || add.texto.trim().length < 3) return;
+      setAdd((a) => ({ ...a, calc: true }));
+      try {
+        const novo = await estimar((add.qtd.trim() + " " + add.texto.trim()).trim());
+        novo.qtd = add.qtd.trim();
+        if (add.alvo) mudaItens((l) => l.map((i) => i.id === add.alvo ? { ...i, subs: [...i.subs || [], novo] } : i));
+        else mudaItens((l) => [...l, { ...novo, id: nutriId(), subs: [] }]);
+        setAdd(null);
+      } catch (e) {
+        setAdd((a) => ({ ...a, calc: false, erro: e.message }));
+      }
+    };
+    const guardar = async (liberar) => {
+      const vazio = !Object.keys(ed.refeicoes || {}).some((k) => (ed.refeicoes[k] || []).length);
+      if (vazio) return setMsg("O plano está sem itens.");
+      const plano = { ...ed, liberado: !!liberar, atualizadoEm: (/* @__PURE__ */ new Date()).toISOString() };
+      const usarMeta = ed.usarMeta && nutriNum(ed.kcalDia);
+      const novo = await planoSalvar(studentId, ownerId, (m) => {
+        const r = { ...m, planoNutri: plano };
+        if (usarMeta && m.energia) r.energia = { ...m.energia, metaFixa: Math.round(nutriNum(ed.kcalDia)) };
+        else if (usarMeta) r.energia = { objetivo: "manter", ajuste: 0, metaFixa: Math.round(nutriNum(ed.kcalDia)), fator: 1.2 };
+        return r;
+      });
+      if (!novo) return setMsg("Não consegui salvar. Confira a conexão.");
+      setSalvo(plano);
+      setMetasAt(novo);
+      setEd(null);
+      setMsg(liberar ? "Plano liberado. Já aparece para o aluno em Registrar refeição › Plano." : "Plano salvo como rascunho. O aluno ainda não vê.");
+    };
+    const remover = async () => {
+      if (!window.confirm("Remover o plano do nutricionista deste aluno?")) return;
+      const novo = await planoSalvar(studentId, ownerId, (m) => {
+        const r = { ...m };
+        delete r.planoNutri;
+        return r;
+      });
+      if (novo) {
+        setSalvo(null);
+        setMsg("Plano removido.");
+      }
+    };
+    const titulo = h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", margin: "16px 0 8px", gap: 8 } },
+      h("div", { style: { fontWeight: 800, fontSize: 15 } }, "Plano do nutricionista"),
+      salvo && !ed && h("span", { style: { fontSize: 11, fontWeight: 800, borderRadius: 99, padding: "3px 9px", background: salvo.liberado ? "#F0FDF4" : "#FFFBEB", color: salvo.liberado ? "#15803D" : "#B45309" } }, salvo.liberado ? "liberado" : "rascunho"));
+    const entrada = h("input", { ref: arqRef, type: "file", accept: "image/*,application/pdf", multiple: true, onChange: onArquivos, style: { display: "none" } });
+    const aviso = msg && h("div", { style: { fontSize: 12.5, color: /Não|sem itens/.test(msg) ? "#dc2626" : "#475569", margin: "8px 0", lineHeight: 1.45 } }, msg);
+    if (salvo === undefined) return h("div", null, titulo, h(NutriCard, { style: { padding: 12, color: "#94a3b8", fontSize: 13 } }, "Carregando..."));
+    if (lendo) return h("div", null, titulo, h(NutriCard, { style: { padding: 18, textAlign: "center" } }, h("div", { style: { width: 40, height: 40, borderRadius: 20, border: "4px solid #ffe8d5", borderTopColor: NUTRI_LARANJA, margin: "0 auto 10px", animation: "nutriGira 0.9s linear infinite" } }), h("style", null, "@keyframes nutriGira{to{transform:rotate(360deg)}}"), h("div", { style: { fontWeight: 800, fontSize: 14 } }, "Lendo o plano do nutricionista"), h("div", { style: { fontSize: 12.5, color: "#64748b", marginTop: 4 } }, "Pode levar até 1 minuto. O arquivo não fica salvo.")));
+    if (ed) {
+      const itens = ed.refeicoes[tipoEd] || [];
+      const tot = planoTotal(itens);
+      const totDia = PLANO_TIPOS.reduce((t, [k]) => t + planoTotal(ed.refeicoes[k]).kcal, 0);
+      return h("div", null, titulo, h(NutriCard, { style: { padding: 14, border: "1.5px solid " + NUTRI_LARANJA } },
+        h("div", { style: { display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: 8 } },
+          h("input", { value: ed.nutri || "", onChange: (e) => setEd((p) => ({ ...p, nutri: e.target.value })), placeholder: "Nome do nutricionista", style: inp }),
+          h("input", { value: ed.kcalDia || "", inputMode: "numeric", onChange: (e) => setEd((p) => ({ ...p, kcalDia: e.target.value.replace(/\D/g, "") })), placeholder: "kcal do dia", style: inp })),
+        h("div", { style: { fontSize: 11.5, color: "#64748b", margin: "6px 0 8px" } }, "Soma dos itens do plano: " + nutriFmt(totDia) + " kcal por dia"),
+        h("div", { style: { display: "flex", gap: 4, background: "#e9edf2", borderRadius: 10, padding: 3, overflowX: "auto" } }, PLANO_TIPOS.map(([k, l]) => {
+          const on = k === tipoEd, n = (ed.refeicoes[k] || []).length;
+          return h("button", { key: k, type: "button", onClick: () => { setTipoEd(k); setAdd(null); }, style: { flex: "1 0 auto", border: "none", borderRadius: 7, padding: "7px 8px", fontSize: 11.5, fontWeight: 700, background: on ? "#fff" : "transparent", color: on ? "#0f172a" : n ? "#475569" : "#94a3b8", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" } }, l + (n ? " · " + n : ""));
+        })),
+        !itens.length && h("div", { style: { fontSize: 12.5, color: "#94a3b8", padding: "12px 0" } }, "Nenhum item nesta refeição."),
+        itens.map((i) => h("div", { key: i.id, style: { borderTop: "1px solid #f1f5f9", padding: "10px 0" } },
+          h("div", { style: { display: "grid", gridTemplateColumns: "1.6fr 1fr 28px", gap: 6, alignItems: "center" } },
+            h("input", { value: i.nome, onChange: (e) => mudaItens((l) => l.map((x) => x.id === i.id ? { ...x, nome: e.target.value } : x)), style: { ...inp, fontWeight: 700 } }),
+            h("input", { value: i.qtd || "", placeholder: "quantidade", onChange: (e) => mudaItens((l) => l.map((x) => x.id === i.id ? { ...x, qtd: e.target.value } : x)), style: inp }),
+            h("button", { type: "button", "aria-label": "Remover item", onClick: () => mudaItens((l) => l.filter((x) => x.id !== i.id)), style: { border: "none", background: "transparent", color: "#94a3b8", fontSize: 18, cursor: "pointer" } }, "×")),
+          h("div", { style: { display: "flex", gap: 6, alignItems: "center", marginTop: 6, fontSize: 11.5, color: "#64748b" } },
+            h("input", { value: i.kcal || "", inputMode: "numeric", onChange: (e) => mudaItens((l) => l.map((x) => x.id === i.id ? { ...x, kcal: nutriNum(e.target.value) } : x)), style: { ...inp, width: 70, padding: "5px 7px", fontSize: 12 } }), "kcal",
+            h("input", { value: i.prot || "", inputMode: "decimal", onChange: (e) => mudaItens((l) => l.map((x) => x.id === i.id ? { ...x, prot: nutriNum(e.target.value) } : x)), style: { ...inp, width: 60, padding: "5px 7px", fontSize: 12 } }), "g prot"),
+          h("div", { style: { display: "flex", flexWrap: "wrap", gap: 5, marginTop: 7 } },
+            h("span", { style: { fontSize: 11, color: "#94a3b8", alignSelf: "center" } }, "Trocas:"),
+            (i.subs || []).map((s, si) => h("span", { key: si, style: { display: "inline-flex", alignItems: "center", gap: 4, background: "#f1f5f9", borderRadius: 99, padding: "3px 4px 3px 9px", fontSize: 11.5, color: "#334155" } }, s.nome + (s.qtd ? " · " + s.qtd : ""), h("button", { type: "button", onClick: () => mudaItens((l) => l.map((x) => x.id === i.id ? { ...x, subs: x.subs.filter((_, z) => z !== si) } : x)), style: { border: "none", background: "transparent", color: "#94a3b8", cursor: "pointer", fontSize: 13, padding: "0 3px" } }, "×"))),
+            h("button", { type: "button", onClick: () => setAdd({ alvo: i.id, texto: "", qtd: "" }), style: { border: "1.5px dashed #fed7aa", background: "#fff", color: "#c2410c", borderRadius: 99, padding: "3px 9px", fontSize: 11.5, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" } }, "+ troca")))),
+        add && h("div", { style: { background: "#FFF7ED", border: "1.5px solid #FED7AA", borderRadius: 12, padding: 10, marginTop: 8 } },
+          h("div", { style: { fontSize: 12, fontWeight: 800, color: "#9A3412", marginBottom: 6 } }, add.alvo ? "Nova troca para " + ((itens.find((x) => x.id === add.alvo) || {}).nome || "o item") : "Novo item em " + nutriTipoNome(tipoEd)),
+          h("div", { style: { display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: 6 } },
+            h("input", { value: add.texto, onChange: (e) => setAdd((a) => ({ ...a, texto: e.target.value, erro: "" })), placeholder: "Alimento, ex.: batata cozida", style: inp }),
+            h("input", { value: add.qtd, onChange: (e) => setAdd((a) => ({ ...a, qtd: e.target.value })), placeholder: "qtd, ex.: 150 g", style: inp })),
+          add.erro && h("div", { style: { fontSize: 12, color: "#dc2626", marginTop: 6 } }, add.erro),
+          h("div", { style: { display: "flex", gap: 8, marginTop: 8 } },
+            h("button", { type: "button", onClick: () => setAdd(null), style: bt(false, { flex: 1 }) }, "Cancelar"),
+            h("button", { type: "button", disabled: add.calc, onClick: confirmarAdd, style: bt(true, { flex: 1.3 }) }, add.calc ? "Calculando..." : "Adicionar"))),
+        !add && h("button", { type: "button", onClick: () => setAdd({ alvo: null, texto: "", qtd: "" }), style: { ...bt(false), width: "100%", marginTop: 8, borderStyle: "dashed", color: "#c2410c" } }, "+ Adicionar item em " + nutriTipoNome(tipoEd)),
+        itens.length > 0 && h("div", { style: { display: "flex", justifyContent: "space-between", background: "#f8fafc", borderRadius: 10, padding: "8px 10px", marginTop: 10, fontSize: 12.5 } }, h("span", null, nutriTipoNome(tipoEd)), h("b", null, "≈ " + nutriFmt(tot.kcal) + " kcal · " + nutriFmtG(tot.prot) + " g proteína")),
+        nutriNum(ed.kcalDia) > 0 && h("label", { style: { display: "flex", gap: 8, alignItems: "flex-start", fontSize: 12.5, color: "#334155", marginTop: 10, cursor: "pointer", lineHeight: 1.4 } }, h("input", { type: "checkbox", checked: !!ed.usarMeta, onChange: (e) => setEd((p) => ({ ...p, usarMeta: e.target.checked })), style: { marginTop: 2 } }), "Usar " + nutriFmt(ed.kcalDia) + " kcal do plano como meta do dia do aluno"),
+        aviso,
+        h("div", { style: { display: "flex", gap: 8, marginTop: 10 } },
+          h("button", { type: "button", onClick: () => { setEd(null); setMsg(""); setAdd(null); }, style: bt(false, { flex: 1 }) }, "Cancelar"),
+          h("button", { type: "button", onClick: () => guardar(false), style: bt(false, { flex: 1 }) }, "Salvar rascunho")),
+        h("button", { type: "button", onClick: () => guardar(true), style: bt(true, { width: "100%", marginTop: 8, height: 44 }) }, "Confirmar e liberar para o aluno")));
+    }
+    if (texto !== null) return h("div", null, titulo, h(NutriCard, { style: { padding: 14 } },
+      h("div", { style: { fontSize: 12.5, color: "#475569", marginBottom: 8, lineHeight: 1.45 } }, "Cole ou digite o plano como o nutricionista passou, refeição por refeição, com as trocas. O app organiza para você conferir."),
+      h("textarea", { value: texto, onChange: (e) => setTexto(e.target.value), rows: 8, placeholder: "Almoço: 4 col. sopa de arroz integral (ou 1 batata média), 1 concha de feijão, 120 g de frango grelhado (ou peixe), salada à vontade...", style: { ...inp, resize: "vertical" } }),
+      aviso,
+      h("div", { style: { display: "flex", gap: 8, marginTop: 8 } }, h("button", { type: "button", onClick: () => { setTexto(null); setMsg(""); }, style: bt(false, { flex: 1 }) }, "Cancelar"), h("button", { type: "button", onClick: lerTexto, style: bt(true, { flex: 1.3 }) }, "Organizar plano"))));
+    if (!salvo) return h("div", null, titulo, entrada, h(NutriCard, { style: { padding: 14 } },
+      h("div", { style: { fontSize: 12.5, color: "#475569", lineHeight: 1.5, marginBottom: 10 } }, "Suba a foto ou o PDF do plano que o nutricionista passou. O app monta cada refeição com as quantidades e as trocas permitidas, e você confere antes de liberar."),
+      h("button", { type: "button", onClick: () => arqRef.current && arqRef.current.click(), style: bt(true, { width: "100%", height: 44 }) }, "Ler foto ou PDF do plano"),
+      h("button", { type: "button", onClick: () => { setTexto(""); setMsg(""); }, style: bt(false, { width: "100%", marginTop: 8 }) }, "Digitar o plano"),
+      aviso));
+    const tiposCom = PLANO_TIPOS.filter(([k]) => (salvo.refeicoes[k] || []).length);
+    return h("div", null, titulo, entrada, h(NutriCard, { style: { padding: 14 } },
+      h("div", { style: { fontSize: 12.5, color: "#475569" } }, [salvo.nutri ? "Plano de " + salvo.nutri : "Plano do nutricionista", salvo.kcalDia ? nutriFmt(salvo.kcalDia) + " kcal por dia" : null, "atualizado " + nutriDataCurta(String(salvo.atualizadoEm || "").slice(0, 10))].filter(Boolean).join(" · ")),
+      metasAt && metasAt.energia && nutriNum(metasAt.energia.metaFixa) && salvo.kcalDia && Math.round(nutriNum(metasAt.energia.metaFixa)) === Math.round(nutriNum(salvo.kcalDia)) ? h("div", { style: { fontSize: 11.5, color: "#15803d", fontWeight: 700, marginTop: 3 } }, "Meta do dia do aluno segue o plano") : null,
+      h("button", { type: "button", onClick: () => setAberto(!aberto), style: { display: "flex", justifyContent: "space-between", width: "100%", background: "none", border: "none", borderTop: "1px solid #f1f5f9", marginTop: 10, padding: "10px 0 4px", fontSize: 12.5, fontWeight: 800, color: "#0f172a", cursor: "pointer", fontFamily: "inherit" } }, h("span", null, tiposCom.length + " " + (tiposCom.length === 1 ? "refeição" : "refeições")), h("span", { style: { color: "#64748b" } }, aberto ? "fechar ▴" : "ver ▾")),
+      aberto && tiposCom.map(([k, l]) => h("div", { key: k, style: { padding: "6px 0", fontSize: 12.5, color: "#475569", lineHeight: 1.5 } }, h("b", { style: { color: "#0f172a" } }, nutriTipoNome(k) + ": "), salvo.refeicoes[k].map((i) => i.nome + (i.qtd ? " (" + i.qtd + ")" : "") + (i.subs && i.subs.length ? " ou " + i.subs.map((s) => s.nome).join(", ") : "")).join(" · "))),
+      aviso,
+      h("div", { style: { display: "flex", gap: 8, marginTop: 10 } },
+        h("button", { type: "button", onClick: () => { setEd({ ...salvo, refeicoes: planoComIds(salvo.refeicoes), usarMeta: !!(metasAt && metasAt.energia && nutriNum(metasAt.energia.metaFixa) && Math.round(nutriNum(metasAt.energia.metaFixa)) === Math.round(nutriNum(salvo.kcalDia))) }); setTipoEd(primeiroTipo(salvo.refeicoes)); setMsg(""); }, style: bt(true, { flex: 1 }) }, "Editar"),
+        h("button", { type: "button", onClick: () => arqRef.current && arqRef.current.click(), style: bt(false, { flex: 1 }) }, "Ler plano novo")),
+      !salvo.liberado && h("button", { type: "button", onClick: async () => { const n = await planoSalvar(studentId, ownerId, (m) => ({ ...m, planoNutri: { ...m.planoNutri, liberado: true } })); if (n) { setSalvo(n.planoNutri); setMsg("Plano liberado para o aluno."); } }, style: bt(false, { width: "100%", marginTop: 8, color: "#15803d" }) }, "Liberar para o aluno"),
+      h("button", { type: "button", onClick: remover, style: { display: "block", margin: "8px auto 0", background: "transparent", border: "none", color: "#94a3b8", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Remover plano")));
+  };
   const NutriMarmitasPainel = ({ studentId, ownerId }) => {
     const [lista, setLista] = useState(null);
     const [nova, setNova] = useState(null);
@@ -1725,7 +1958,7 @@
       setApagandoUlt(false);
       setSelUlt(null);
       if (falhas) alert(falhas + (falhas === 1 ? " registro não foi excluído." : " registros não foram excluídos.") + " Confira a conexão ou a permissão no Supabase.");
-    } }), React.createElement(NutriMarmitasPainel, { studentId: st.id, ownerId }), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 800, fontSize: 15, margin: "16px 0 8px" } }, "Cardápios do aluno"), cardapios === null ? /* @__PURE__ */ React.createElement(NutriCard, { style: { padding: 12, color: "#94a3b8", fontSize: 13 } }, "Não consegui carregar os cardápios. Confira se o SQL dos cardápios foi rodado.") : cardapios.length === 0 ? /* @__PURE__ */ React.createElement(NutriCard, { style: { textAlign: "center", padding: 20, color: "#94a3b8", fontSize: 13 } }, "O aluno ainda não montou nenhum cardápio.") : cardapios.slice().sort((a, b) => (b.favorito ? 1 : 0) - (a.favorito ? 1 : 0)).map((c) => {
+    } }), React.createElement(NutriPlanoPainel, { studentId: st.id, ownerId }), React.createElement(NutriMarmitasPainel, { studentId: st.id, ownerId }), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 800, fontSize: 15, margin: "16px 0 8px" } }, "Cardápios do aluno"), cardapios === null ? /* @__PURE__ */ React.createElement(NutriCard, { style: { padding: 12, color: "#94a3b8", fontSize: 13 } }, "Não consegui carregar os cardápios. Confira se o SQL dos cardápios foi rodado.") : cardapios.length === 0 ? /* @__PURE__ */ React.createElement(NutriCard, { style: { textAlign: "center", padding: 20, color: "#94a3b8", fontSize: 13 } }, "O aluno ainda não montou nenhum cardápio.") : cardapios.slice().sort((a, b) => (b.favorito ? 1 : 0) - (a.favorito ? 1 : 0)).map((c) => {
       const aberto = cardAberto === c.id;
       return /* @__PURE__ */ React.createElement(NutriCard, { key: c.id, style: { padding: "12px 14px", marginBottom: 8 } }, /* @__PURE__ */ React.createElement("div", { onClick: () => setCardAberto(aberto ? null : c.id), style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, cursor: "pointer" } }, /* @__PURE__ */ React.createElement("div", { style: { minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 14 } }, (c.favorito ? "♥ " : "") + cardapioTitulo(c)), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#64748b" } }, "gerado em " + nutriDataCurta(c.criadoEm) + " · " + (c.alvos || []).length + " refeição(ões) · " + nutriFmt(c.meta && c.meta.kcal) + " kcal/dia")), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 16, color: "#94a3b8" } }, aberto ? "▴" : "▾")), aberto && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10, borderTop: "1px solid #f1f5f9", paddingTop: 10 } }, /* @__PURE__ */ React.createElement(CardapioVer, { c })));
     }));

@@ -538,6 +538,15 @@
     const [marmitas, setMarmitas] = useState(null);
     const [recentes, setRecentes] = useState(null);
     const [escolha, setEscolha] = useState(null);
+    const [planoN, setPlanoN] = useState(null);
+    const [trocas, setTrocas] = useState({});
+    const [trocaDe, setTrocaDe] = useState(null);
+    useEffect(() => {
+      nutriApi.metas(studentId).then((m) => {
+        const pl = m && m.planoNutri;
+        if (pl && pl.liberado && pl.refeicoes) setPlanoN(pl);
+      }).catch(() => {});
+    }, [studentId]);
     useEffect(() => {
       if (aba === "marmitas" && marmitas === null) nutriApi.metas(studentId).then((m) => setMarmitas(m && m.marmitas || [])).catch(() => setMarmitas([]));
       if (aba === "recentes" && recentes === null) nutriApi.listar(studentId, nutriDiaMais(dia, -14), dia).then((l) => {
@@ -688,11 +697,50 @@
       return /* @__PURE__ */ React.createElement("div", { style: { padding: "80px 24px", textAlign: "center" } }, /* @__PURE__ */ React.createElement("div", { style: { width: 56, height: 56, borderRadius: 28, border: "4px solid #ffe8d5", borderTopColor: NUTRI_LARANJA, margin: "0 auto 18px", animation: "nutriGira 0.9s linear infinite" } }), /* @__PURE__ */ React.createElement("style", null, "@keyframes nutriGira{to{transform:rotate(360deg)}}"), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 800, fontSize: 16, marginBottom: 6 } }, segundos < 12 ? "Analisando sua refeição" : "Quase lá..."), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#64748b", lineHeight: 1.5 } }, segundos < 12 ? "Identificando os alimentos e as porções. A foto não fica salva." : segundos < 25 ? "Está levando um pouco mais que o normal. Calculando os macros." : "O serviço está mais lento agora. Se passar de 45 segundos, eu aviso e você pode descrever a refeição."));
     }
     if (etapa === "inicio") {
-      return /* @__PURE__ */ React.createElement("div", { style: { padding: "18px 16px 24px" } }, cabecalho("Registrar refeição", dia === nutriHoje() ? "Hoje" : nutriDiaSemana(dia) + ", " + nutriDataCurta(dia)), chipTipo, React.createElement("div", { style: { display: "flex", gap: 6, marginBottom: 14 } }, [["foto", "📷 Foto"], ["marmitas", "🍱 Marmitas"], ["recentes", "🕘 Recentes"]].map(([k, l]) => React.createElement("button", { key: k, type: "button", onClick: () => {
+      return /* @__PURE__ */ React.createElement("div", { style: { padding: "18px 16px 24px" } }, cabecalho("Registrar refeição", dia === nutriHoje() ? "Hoje" : nutriDiaSemana(dia) + ", " + nutriDataCurta(dia)), chipTipo, React.createElement("div", { style: { display: "flex", gap: 6, marginBottom: 14 } }, [["foto", "📷 Foto"], ["marmitas", "🍱 Marmitas"], ["recentes", "🕘 Recentes"]].concat(planoN ? [["plano", "📋 Plano"]] : []).map(([k, l]) => React.createElement("button", { key: k, type: "button", onClick: () => {
         setAba(k);
         setEscolha(null);
         setErro("");
-      }, style: { flex: 1, height: 40, borderRadius: 12, border: "1.5px solid " + (aba === k ? NUTRI_LARANJA : "#e2e8f0"), background: aba === k ? "#FFF4EE" : "#fff", color: aba === k ? NUTRI_LARANJA_TXT : "#64748b", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" } }, l))), aba !== "foto" && (() => {
+      }, style: { flex: 1, minWidth: 0, height: 40, borderRadius: 12, border: "1.5px solid " + (aba === k ? NUTRI_LARANJA : "#e2e8f0"), background: aba === k ? "#FFF4EE" : "#fff", color: aba === k ? NUTRI_LARANJA_TXT : "#64748b", fontSize: planoN ? 12 : 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap", overflow: "hidden", padding: "0 2px" } }, l))), aba === "plano" && planoN && (() => {
+        const itensP = planoN.refeicoes[tipo] || [];
+        const efetivo = (i) => {
+          const ix = trocas[tipo + "|" + i.id] || 0;
+          return ix && i.subs && i.subs[ix - 1] ? i.subs[ix - 1] : i;
+        };
+        const lista = itensP.map(efetivo);
+        const tot = nutriSomar(lista);
+        const paraSalvar = () => lista.map((e) => ({ nome: e.nome || "Alimento", ...nutriValores(nutriItemDaIA(e)), liquido: nutriItemLiquido(e) }));
+        const qtdTxt = (e) => [e.qtd, nutriNum(e.gramas) && !/\d\s*g\b/i.test(e.qtd || "") ? nutriFmt(e.gramas) + " g" : null].filter(Boolean).join(" · ");
+        const nomeNutri = planoN.nutri ? planoN.nutri : "seu nutricionista";
+        if (!itensP.length) return React.createElement("div", { style: { textAlign: "center", color: "#64748b", fontSize: 13, padding: "20px 8px", lineHeight: 1.5 } }, "O plano de " + nomeNutri + " não tem itens para " + nutriTipoNome(tipo).toLowerCase() + ". Escolha outra refeição acima ou registre por foto.");
+        const item = trocaDe && itensP.find((i) => i.id === trocaDe);
+        return React.createElement("div", null,
+          React.createElement("div", { style: { background: "#fff", border: "1.5px solid #e2e8f0", borderRadius: 14, padding: "10px 13px", marginBottom: 10 } },
+            React.createElement("div", { style: { fontSize: 11, fontWeight: 800, color: "#94a3b8", letterSpacing: 0.3, textTransform: "uppercase", marginBottom: 2 } }, nutriTipoNome(tipo) + " do seu plano"),
+            itensP.map((i, ix) => {
+              const e = efetivo(i), trocado = e !== i;
+              return React.createElement("div", { key: i.id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "9px 0", borderTop: ix ? "1px solid #f1f5f9" : "none" } },
+                React.createElement("div", { style: { minWidth: 0 } }, React.createElement("div", { style: { fontSize: 14, fontWeight: 800, color: "#0f172a" } }, e.nome), React.createElement("div", { style: { fontSize: 12, color: "#64748b" } }, qtdTxt(e) || " ", trocado && React.createElement("span", { style: { color: "#16a34a", fontWeight: 800 } }, (qtdTxt(e) ? " · " : "") + "trocado"))),
+                i.subs && i.subs.length > 0 && React.createElement("button", { type: "button", onClick: () => setTrocaDe(i.id), style: { flexShrink: 0, border: "1.5px solid #e2e8f0", background: "#fff", color: NUTRI_LARANJA_TXT, borderRadius: 10, padding: "7px 11px", fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" } }, "Trocar"));
+            }),
+            React.createElement("div", { style: { display: "flex", justifyContent: "space-between", background: "#f8fafc", borderRadius: 10, padding: "8px 10px", marginTop: 6, fontSize: 12.5, color: "#475569" } }, React.createElement("span", null, "Total"), React.createElement("b", { style: { color: "#0f172a" } }, "≈ " + nutriFmt(tot.kcal) + " kcal · " + nutriFmtG(tot.prot) + " g proteína"))),
+          React.createElement(NutriBotao, { disabled: salvando, onClick: () => salvar(paraSalvar(), "plano") }, salvando ? "Salvando..." : "Comi assim"),
+          React.createElement("div", { style: { display: "flex", gap: 8, marginTop: 8 } },
+            React.createElement(NutriBotao, { tipo: "sec", style: { fontSize: 13.5, height: 46 }, onClick: () => { setItens(lista.map(nutriItemDaIA)); setOrigem("plano"); setEtapa("revisao"); } }, "Ajustar quantidades"),
+            React.createElement(NutriBotao, { tipo: "sec", style: { fontSize: 13.5, height: 46 }, onClick: () => setAba("foto") }, "Comi diferente")),
+          React.createElement("div", { style: { fontSize: 11.5, color: "#94a3b8", textAlign: "center", marginTop: 10, lineHeight: 1.45 } }, "Plano de " + nomeNutri + ". As trocas são só as indicadas no plano."),
+          item && React.createElement("div", { onClick: () => setTrocaDe(null), style: { position: "fixed", inset: 0, zIndex: 1200, background: "rgba(15,23,42,0.45)", display: "flex", alignItems: "flex-end" } },
+            React.createElement("div", { onClick: (ev) => ev.stopPropagation(), style: { width: "100%", maxWidth: 520, margin: "0 auto", background: "#fff", borderRadius: "22px 22px 0 0", padding: "16px 18px 24px", maxHeight: "80vh", overflowY: "auto" } },
+              React.createElement("div", { style: { width: 40, height: 4, borderRadius: 99, background: "#e2e8f0", margin: "0 auto 12px" } }),
+              React.createElement("div", { style: { fontSize: 16, fontWeight: 800, color: "#0f172a" } }, "Trocar " + item.nome.toLowerCase() + " por"),
+              React.createElement("div", { style: { fontSize: 12.5, color: "#64748b", margin: "2px 0 12px" } }, "Opções do seu plano, já na quantidade certa"),
+              [item].concat(item.subs || []).map((op, ox) => {
+                const on = (trocas[tipo + "|" + item.id] || 0) === ox;
+                return React.createElement("button", { key: ox, type: "button", onClick: () => { setTrocas((t) => ({ ...t, [tipo + "|" + item.id]: ox })); setTrocaDe(null); }, style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, width: "100%", textAlign: "left", border: "1.5px solid " + (on ? "#16a34a" : "#e2e8f0"), background: on ? "#f0fdf4" : "#fff", borderRadius: 12, padding: "11px 12px", marginBottom: 7, cursor: "pointer", fontFamily: "inherit" } },
+                  React.createElement("span", { style: { fontSize: 13.5, color: "#0f172a" } }, React.createElement("b", null, op.nome), qtdTxt(op) ? " · " + qtdTxt(op) : ""),
+                  React.createElement("span", { style: { fontSize: 12, color: on ? "#16a34a" : "#94a3b8", fontWeight: 800, whiteSpace: "nowrap" } }, on ? "✓" : nutriFmt(op.kcal) + " kcal"));
+              }))));
+      })(), aba !== "foto" && aba !== "plano" && (() => {
         const lista = aba === "marmitas" ? marmitas : recentes;
         if (lista === null) return React.createElement("div", { style: { textAlign: "center", color: "#94a3b8", fontSize: 13, padding: "24px 0" } }, "Carregando...");
         if (!lista.length) return React.createElement("div", { style: { textAlign: "center", color: "#64748b", fontSize: 13, padding: "20px 8px", lineHeight: 1.5 } }, aba === "marmitas" ? "Você ainda não tem marmitas salvas. Abra uma refeição registrada e toque em Salvar como marmita." : "Nenhuma refeição registrada nos últimos 14 dias.");
