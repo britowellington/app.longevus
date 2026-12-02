@@ -255,6 +255,7 @@
     const l = st && st.mente || {};
     return l.status === "pago" && (!l.vencimento || l.vencimento >= hojeISO()) || l.status === "bonus" && (!l.bonusAte || l.bonusAte >= hojeISO());
   };
+  const eloContratado = (m) => !!m && m.status !== "bloqueado" && (m.pagamento_status === "pago" || m.pagamento_status === "isento");
   const eloAtual = (mats) => {
     const hj = hojeISO();
     let cur = null;
@@ -289,7 +290,7 @@
     if (!cg) return null;
     const out = { mente: null, elo: null };
     const mr = cg.mente || [];
-    if (menteAtiva(st) || mr.length) {
+    if (menteAtiva(st)) {
       const sem = mr.filter((r) => { const d = diaTS(r.created_at); return d >= ini && d <= fim; });
       const antes = mr.filter((r) => { const d = diaTS(r.created_at); return d < ini && d >= maisDias(ini, -28); });
       const dias = {};
@@ -306,7 +307,7 @@
     }
     const e = cg.elo;
     const cur = e && eloAtual(e.mats);
-    if (cur) {
+    if (cur && eloContratado(cur)) {
       const hj = hojeISO();
       const daCur = e.prog.filter((p) => p.matricula_id === cur.id);
       const ultimo = daCur.reduce((x, p) => Math.max(x, Number(p.dia) || 0), 0);
@@ -380,6 +381,8 @@
       if (a && b && b > a) t.push((t.length ? "e você" : "No Elo 60+ você") + " já levanta da cadeira " + b + " vezes, eram " + a + " no começo");
       if (t.length) fala.push(t.join(" ") + ".");
       if (e.parado) fala.push("Bora voltar às aulas do Elo 60+ nesta semana?");
+      else if (e.concluiu) fala.push("Você concluiu o mês " + e.mes + " do Elo 60+. Parabéns pela dedicação! 👏");
+      else if (!t.length) fala.push("No Elo 60+ você está no dia " + e.dia + " de 30 do mês " + e.mes + (e.tema ? " (" + e.tema + ")" : "") + ". Seguimos firmes!");
     }
     return { linhas, fala };
   };
@@ -613,7 +616,7 @@
             if (!m0) return;
             const doAluno = mats.filter((x) => m0.user_id ? x.user_id === m0.user_id : x.id === m0.id);
             const cur = eloAtual(doAluno);
-            if (!cur || cur.status !== "ativo") return;
+            if (!cur || cur.status !== "ativo" || !eloContratado(cur)) return;
             const ids = {};
             doAluno.forEach((x) => { ids[x.id] = true; });
             const meus = (prog || []).filter((p) => ids[p.matricula_id]);
