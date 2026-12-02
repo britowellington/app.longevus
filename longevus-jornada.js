@@ -165,7 +165,8 @@
     if (a && a.aguaMeta && a.aguaDiasMeta < 5) f.push("beber mais água ao longo do dia");
     return f.slice(0, 2);
   };
-  const mensagem = (st, t, a, tom) => {
+  const mensagem = (st, t, a, tom, cg) => {
+    const cm = cogMsg(cg, tom);
     const nome = primeiroNome(st);
     const nm = t.musc.length, np = t.freq, nc = t.cardios.length, cp = t.cardioPrev;
     const parc = t.musc.filter((m) => m.status === "parcial");
@@ -180,6 +181,7 @@
         if (a.aguaMeta) l.push("• Água na meta: " + a.aguaDiasMeta + " de 7 dias");
         if (a.pesoVar != null) l.push("• Peso: " + (a.pesoVar > 0 ? "+" : a.pesoVar < 0 ? "−" : "") + fmtKg(Math.abs(a.pesoVar)) + " kg");
       }
+      cm.linhas.forEach((x) => l.push(x));
       const foco = focoAluno(t, a);
       return nome + ", resumo da semana:\n\n" + l.join("\n") + (foco.length ? "\n\nFoco desta semana: " + foco.join(" e ") + "." : "\n\nSemana redonda. Vamos manter!");
     }
@@ -197,6 +199,7 @@
       if (t2.length) p.push("Você " + t2.join(" e ") + ".");
       if (a.pesoVar != null && a.pesoVar < 0) p.push("Na balança, foram " + fmtKg(Math.abs(a.pesoVar)) + " kg a menos. 👏");
     }
+    cm.fala.forEach((x) => p.push(x));
     const foco = focoAluno(t, a);
     if (foco.length) p.push("Para esta semana, " + (foco.length > 1 ? "dois ajustes: " : "um ajuste: ") + foco.join(" e ") + ".");
     p.push("Sigo com você. Qualquer dúvida, me chama!");
@@ -233,6 +236,163 @@
   const Sub = ({ children }) => h("div", { style: { fontSize: 11, fontWeight: 800, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 0.3, margin: "12px 0 0" } }, children);
   const btn = (prim, extra) => ({ flex: 1, height: 44, borderRadius: 12, border: prim ? "none" : "1.5px solid #e2e8f0", background: prim || "#fff", color: prim ? "#fff" : "#475569", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit", ...extra || {} });
 
+  // ---------- Mente Ativa e Elo 60+ ----------
+  const ELO_F = "or=(modelo_id.eq.mente-ativa-30,modelo_id.like.elo60-m*)";
+  const mesElo = (id) => id === "mente-ativa-30" ? 1 : Number(String(id || "").replace("elo60-m", "")) || 1;
+  const TEMAS_ELO = ["Base", "Força para o dia a dia", "Equilíbrio firme", "Do chão para cima", "Caminhar melhor", "Mãos e braços fortes", "Reação rápida", "Mente e corpo juntos", "Prevenção de quedas", "Fôlego", "Coordenação", "Vitalidade"];
+  const AREA_JOGO = { pares: "Memória", sequencia: "Memória", padroes: "Memória", baloes: "Atenção", caca: "Atenção", genio: "Atenção", listar: "Linguagem", completar: "Linguagem" };
+  const digC = (v) => String(v || "").replace(/\D/g, "");
+  const diaTS = (ts) => ts ? isoDe(new Date(ts)) : "";
+  const difD = (a, b) => Math.round((new Date(a + "T12:00:00") - new Date(b + "T12:00:00")) / 864e5);
+  const casaElo = (m, st) => {
+    const email = String(st.portalEmail || st.email || "").trim().toLowerCase();
+    const tel = digC(st.whatsapp || st.phone || st.telefone).slice(-9);
+    if (email && Object.values(m || {}).some((v) => typeof v === "string" && v.trim().toLowerCase() === email)) return true;
+    const w = digC(m.whatsapp || m.telefone || m.phone).slice(-9);
+    return tel.length >= 8 && w && w === tel;
+  };
+  const menteAtiva = (st) => {
+    const l = st && st.mente || {};
+    return l.status === "pago" && (!l.vencimento || l.vencimento >= hojeISO()) || l.status === "bonus" && (!l.bonusAte || l.bonusAte >= hojeISO());
+  };
+  const eloAtual = (mats) => {
+    const hj = hojeISO();
+    let cur = null;
+    (mats || []).forEach((m) => {
+      const vale = (x) => String(x.inicio || "").slice(0, 10) <= hj;
+      if (!cur || vale(m) && (!vale(cur) || mesElo(m.modelo_id) > mesElo(cur.modelo_id))) cur = m;
+    });
+    return cur;
+  };
+  api.cognitivo = async function(st) {
+    const hd = await this.headers();
+    const q = (path) => fetch(SUPA_URL + "/rest/v1/" + path, { headers: hd }).then((r) => r.ok ? r.json() : []).catch(() => []);
+    const desde = maisDias(hojeISO(), -120);
+    const [mr, mats] = await Promise.all([
+      q("mente_resultados?select=jogo,pontos,created_at&student_id=eq." + encodeURIComponent(st.id) + "&created_at=gte." + desde + "&order=created_at.desc&limit=1000"),
+      q("ma_jornada_matriculas?select=*&" + ELO_F)
+    ]);
+    const m0 = (mats || []).find((m) => casaElo(m, st));
+    const doAluno = m0 ? mats.filter((x) => m0.user_id ? x.user_id === m0.user_id : x.id === m0.id) : [];
+    let elo = null;
+    if (doAluno.length) {
+      const ids = doAluno.map((x) => x.id).join(",");
+      const [prog, tes] = await Promise.all([
+        q("ma_jornada_progresso?select=matricula_id,dia,concluido_em&matricula_id=in.(" + ids + ")"),
+        q("ma_jornada_testes?select=*&matricula_id=in.(" + ids + ")")
+      ]);
+      elo = { mats: doAluno, prog: prog || [], tes: tes || [] };
+    }
+    return { mente: mr || [], elo };
+  };
+  const cogSemana = (cg, st, ini, fim) => {
+    if (!cg) return null;
+    const out = { mente: null, elo: null };
+    const mr = cg.mente || [];
+    if (menteAtiva(st) || mr.length) {
+      const sem = mr.filter((r) => { const d = diaTS(r.created_at); return d >= ini && d <= fim; });
+      const antes = mr.filter((r) => { const d = diaTS(r.created_at); return d < ini && d >= maisDias(ini, -28); });
+      const dias = {};
+      sem.forEach((r) => { dias[diaTS(r.created_at)] = true; });
+      const media = (l, j) => { const v = l.filter((r) => r.jogo === j).map((r) => num(r.pontos)).filter((x) => x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+      const porArea = {};
+      Object.keys(AREA_JOGO).forEach((j) => {
+        const a = media(sem, j), b = media(antes, j);
+        if (a && b) (porArea[AREA_JOGO[j]] = porArea[AREA_JOGO[j]] || []).push((a - b) / b * 100);
+      });
+      const areas = Object.keys(porArea).map((k) => ({ area: k, pct: Math.round(porArea[k].reduce((x, y) => x + y, 0) / porArea[k].length) })).sort((x, y) => y.pct - x.pct);
+      const ult = mr.length ? diaTS(mr[0].created_at) : "";
+      out.mente = { dias, nDias: Object.keys(dias).length, jogos: sem.length, areas, ult, ativo: menteAtiva(st) };
+    }
+    const e = cg.elo;
+    const cur = e && eloAtual(e.mats);
+    if (cur) {
+      const hj = hojeISO();
+      const daCur = e.prog.filter((p) => p.matricula_id === cur.id);
+      const ultimo = daCur.reduce((x, p) => Math.max(x, Number(p.dia) || 0), 0);
+      const sem = e.prog.filter((p) => { const d = diaTS(p.concluido_em); return d >= ini && d <= fim; });
+      const dias = {};
+      sem.forEach((p) => { dias[diaTS(p.concluido_em)] = true; });
+      const ultData = e.prog.reduce((x, p) => { const d = diaTS(p.concluido_em); return d > x ? d : x; }, "");
+      const semAula = difD(hj, ultData || diaTS(cur.created_at) || hj);
+      const mesId = {};
+      e.mats.forEach((x) => { mesId[x.id] = mesElo(x.modelo_id); });
+      const tes = e.tes.filter((t) => mesId[t.matricula_id]).map((t) => Object.assign({ mes: mesId[t.matricula_id] }, t)).sort((a, b) => a.mes - b.mes || a.dia - b.dia);
+      const mes = mesElo(cur.modelo_id);
+      const pag = cur.status === "bloqueado" ? "bloqueado" : cur.pagamento_status === "isento" ? "bônus" : cur.pagamento_status === "pago" ? "pago" : "aguardando pagamento";
+      out.elo = { mes, tema: TEMAS_ELO[mes - 1] || "", dia: ultimo, aulas: sem.length, dias, semAula, parado: cur.status === "ativo" && ultimo < 30 && semAula >= 3, concluiu: ultimo >= 30, primeiro: tes[0] || null, ultimoTeste: tes.length > 1 ? tes[tes.length - 1] : null, pag, inicio: String(cur.inicio || "").slice(0, 10), whatsapp: cur.whatsapp };
+    }
+    return out.mente || out.elo ? out : null;
+  };
+  const Pontos = ({ ini, dias, cor }) => h("div", { style: { display: "flex", gap: 5, marginTop: 8 } }, [0, 1, 2, 3, 4, 5, 6].map((i) => {
+    const d = maisDias(ini, i), on = dias && dias[d];
+    return h("div", { key: i, style: { flex: 1, textAlign: "center", fontSize: 9.5, fontWeight: 700, color: "#94a3b8" } }, h("div", { style: { height: 20, borderRadius: 6, background: on ? cor : "#f1f5f9", marginBottom: 3 } }), DSEM[new Date(d + "T12:00:00").getDay()].slice(0, 1));
+  }));
+  const pctTxt = (p) => (p > 0 ? "+" : p < 0 ? "−" : "") + Math.abs(p) + "%";
+  const IcMente = () => h("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "#7c3aed", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24A2.5 2.5 0 0 1 9.5 2Z" }), h("path", { d: "M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24A2.5 2.5 0 0 0 14.5 2Z" }));
+  const IcElo = () => h("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: LAR, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M9 17H7A5 5 0 0 1 7 7h2" }), h("path", { d: "M15 7h2a5 5 0 1 1 0 10h-2" }), h("path", { d: "M8 12h8" }));
+  const Titulo = ({ ic, txt, pill, pb, pc }) => h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
+    h("div", { style: { display: "flex", alignItems: "center", gap: 7 } }, h(ic), h(Rot, null, txt)),
+    pill && h("span", { style: { fontSize: 10.5, fontWeight: 800, borderRadius: 99, padding: "3px 9px", background: pb, color: pc, whiteSpace: "nowrap" } }, pill));
+  const CaixaMente = ({ m, ini }) => h(Caixa, null,
+    h(Titulo, { ic: IcMente, txt: "Mente Ativa", pill: m.nDias + " " + plural(m.nDias, "dia", "dias"), pb: "#f5f3ff", pc: "#7c3aed" }),
+    h(Pontos, { ini, dias: m.dias, cor: "#7c3aed" }),
+    h("div", { style: g2 },
+      h(Met, { k: "Jogos na semana", v: String(m.jogos), s: m.ult ? "último em " + dm(m.ult) : "nenhum jogo ainda" }),
+      h(Met, { k: m.areas.length ? "Áreas" : "Comparação", v: m.areas.length ? m.areas[0].area + " " + pctTxt(m.areas[0].pct) : "—", s: m.areas.length > 1 ? m.areas.slice(1).map((a) => a.area + " " + pctTxt(a.pct)).join(" · ") : m.areas.length ? "vs. 4 semanas antes" : "precisa de jogos nas semanas anteriores", sc: m.areas.length && m.areas[m.areas.length - 1].pct < 0 ? "#b91c1c" : null })),
+    !m.ativo && h("div", { style: { fontSize: 11.5, color: "#94a3b8", marginTop: 8 } }, "Acesso não está liberado agora. Veja na aba Vitrine."));
+  const CaixaElo = ({ e, ini, st, aberto, onAbre }) => {
+    const wa = () => {
+      let tel = digC(e.whatsapp || st.phone);
+      if (tel && tel.length <= 11) tel = "55" + tel;
+      window.open("https://wa.me/" + tel + "?text=" + encodeURIComponent("Oi, " + primeiroNome(st) + "! Aqui é o Wellington. Senti sua falta nas aulas do Elo 60+. Tudo bem por aí? Bora retomar hoje?"), "_blank");
+    };
+    const T = [["Levantar 30 s", "forca_reps", ""], ["Um pé", "equilibrio_seg", " s"], ["Memória", "memoria_nivel", ""]];
+    const p0 = e.primeiro, p1 = e.ultimoTeste;
+    return h(Caixa, null,
+      h(Titulo, { ic: IcElo, txt: "Elo 60+", pill: "Mês " + e.mes + (e.tema ? " · " + e.tema : ""), pb: "#fff4ee", pc: "#c2410c" }),
+      h("div", { style: { fontSize: 12, color: "#475569", marginTop: 6 } }, (e.concluiu ? "Concluiu o mês" : "Dia " + e.dia + " de 30") + " · " + e.aulas + " " + plural(e.aulas, "aula", "aulas") + " na semana · " + e.pag),
+      h(Pontos, { ini, dias: e.dias, cor: LAR }),
+      e.parado && h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 10, padding: "7px 9px", marginTop: 8, fontSize: 12, color: "#b91c1c", fontWeight: 700 } }, "Sem aula há " + e.semAula + " dias",
+        h("button", { type: "button", onClick: wa, style: { background: "#16A34A", color: "#fff", border: "none", borderRadius: 8, padding: "6px 10px", fontSize: 11.5, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" } }, "WhatsApp")),
+      h(Abre, { titulo: "Testes · dia 1 › agora", resumo: p0 ? (p1 ? "Mês " + p1.mes + " · dia " + p1.dia : "só o dia 1") : "sem teste", aberto, onClick: onAbre }),
+      aberto && (!p0 ? h("div", { style: { fontSize: 12, color: "#94a3b8" } }, "Ainda não fez o teste do dia 1.") : h("div", null,
+        h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 } }, T.map(([n, k, u]) => {
+          const a = p0[k], b = p1 ? p1[k] : null, sobe = b != null && a != null && Number(b) > Number(a);
+          return h("div", { key: k, style: { background: "#f8fafc", borderRadius: 9, padding: "7px 4px", textAlign: "center", fontSize: 11, color: "#64748b" } }, n, h("div", { style: { fontSize: 14, fontWeight: 800, color: "#0f172a" } }, (a == null ? "-" : Number(a) + u) + (p1 ? " › " + (b == null ? "-" : Number(b) + u) : "")), sobe && h("div", { style: { color: "#15803d", fontWeight: 800 } }, "melhorou"));
+        })),
+        (p1 || p0).percepcao != null && h("div", { style: { fontSize: 12, color: "#475569", marginTop: 6 } }, "Como se sente: ", h("b", null, String((p1 || p0).percepcao))))));
+  };
+  const cogMsg = (c, tom) => {
+    if (!c) return { linhas: [], fala: [] };
+    const linhas = [], fala = [];
+    const m = c.mente, e = c.elo;
+    if (m) {
+      linhas.push("• Mente Ativa: " + m.nDias + " de 7 dias · " + m.jogos + " " + plural(m.jogos, "jogo", "jogos") + (m.areas.length && m.areas[0].pct > 0 ? " · " + m.areas[0].area.toLowerCase() + " " + pctTxt(m.areas[0].pct) : ""));
+      if (m.nDias) fala.push("Na Mente Ativa você jogou em " + m.nDias + " " + plural(m.nDias, "dia", "dias") + (m.areas.length && m.areas[0].pct > 0 ? " e a " + m.areas[0].area.toLowerCase() + " subiu " + m.areas[0].pct + "%" : "") + ". 🧠");
+      else if (m.ativo) fala.push("Na Mente Ativa, que tal separar uns minutinhos por dia para os jogos nesta semana? 🧠");
+    }
+    if (e) {
+      linhas.push("• Elo 60+: " + e.aulas + " " + plural(e.aulas, "aula", "aulas") + " · " + (e.concluiu ? "mês " + e.mes + " concluído" : "dia " + e.dia + " de 30 do mês " + e.mes));
+      const a = e.primeiro && num(e.primeiro.forca_reps), b = e.ultimoTeste && num(e.ultimoTeste.forca_reps);
+      const t = [];
+      if (e.aulas) t.push("No Elo 60+ " + plural(e.aulas, "foi 1 aula", "foram " + e.aulas + " aulas") + " nesta semana");
+      if (a && b && b > a) t.push((t.length ? "e você" : "No Elo 60+ você") + " já levanta da cadeira " + b + " vezes, eram " + a + " no começo");
+      if (t.length) fala.push(t.join(" ") + ".");
+      if (e.parado) fala.push("Bora voltar às aulas do Elo 60+ nesta semana?");
+    }
+    return { linhas, fala };
+  };
+  const cogDestaques = (c) => {
+    const d = [];
+    if (!c) return d;
+    if (c.mente && c.mente.ativo && !c.mente.nDias) d.push(["at", "Não jogou a Mente Ativa nesta semana"]);
+    if (c.mente && c.mente.areas.length && c.mente.areas[0].pct >= 5) d.push(["ok", "Mente Ativa: " + c.mente.areas[0].area.toLowerCase() + " " + pctTxt(c.mente.areas[0].pct)]);
+    if (c.mente) c.mente.areas.filter((a) => a.pct <= -5).forEach((a) => d.push(["at", "Mente Ativa: " + a.area.toLowerCase() + " " + pctTxt(a.pct)]));
+    if (c.elo && c.elo.parado) d.push(["at", "Sem aula no Elo 60+ há " + c.elo.semAula + " dias"]);
+    return d;
+  };
+
   const Aba = ({ st, setStudents, assessments }) => {
     const [dados, setDados] = useState(null);
     const [erro, setErro] = useState(false);
@@ -244,6 +404,7 @@
     const [msg, setMsg] = useState("");
     const [editada, setEditada] = useState(false);
     const [aviso, setAviso] = useState("");
+    const [cgDados, setCgDados] = useState(undefined);
     const fim = maisDias(ini, 6);
     const hoje = hojeISO();
     const atual = ini === segundaDe(hoje);
@@ -271,10 +432,20 @@
         vivo = false;
       };
     }, [st && st.id, ini]);
-    const t = dados ? treinosSemana(dados, ini, fim) : null;
     useEffect(() => {
-      if (t && alim !== undefined && !editada) setMsg(mensagem(st, t, alim, tom));
-    }, [dados, alim, tom, ini, editada]);
+      let vivo = true;
+      setCgDados(undefined);
+      if (!st || !st.id || !supa()) { setCgDados(null); return; }
+      api.cognitivo(st).then((d) => vivo && setCgDados(d)).catch(() => vivo && setCgDados(null));
+      return () => {
+        vivo = false;
+      };
+    }, [st && st.id]);
+    const t = dados ? treinosSemana(dados, ini, fim) : null;
+    const cg = cogSemana(cgDados, st, ini, fim);
+    useEffect(() => {
+      if (t && alim !== undefined && !editada) setMsg(mensagem(st, t, alim, tom, cg));
+    }, [dados, alim, tom, ini, editada, cgDados]);
     if (erro) return h(Caixa, { style: { textAlign: "center", color: "#94a3b8" } }, "Não foi possível carregar a jornada agora.");
     if (!t || alim === undefined) return h(Caixa, { style: { textAlign: "center", color: "#94a3b8" } }, "Montando a semana...");
     const envios = st.jornadaEnvios || {};
@@ -307,7 +478,7 @@
       }
     };
     const a = alim;
-    const dest = destaques(t, a);
+    const dest = destaques(t, a).concat(cogDestaques(cg));
     const nm = t.musc.length, nc = t.cardios.length;
     const parc = t.musc.filter((m) => m.status === "parcial").length;
     const cardPrevTxt = t.cardioPrev ? nc + " de " + t.cardioPrev : String(nc);
@@ -335,6 +506,8 @@
         abertos.cardio && t.naoFeitos.map((c, i) => h(Item, { key: "n" + i, st: "nao", titulo: diaSem(c.date) + " " + c.date.slice(8, 10) + " · " + c.ergo, det: c.obs })),
         abertos.cardio && t.resto > 0 && h(Item, { key: "r", st: "nao", titulo: t.resto + " " + plural(t.resto, "cardio previsto", "cardios previstos"), det: atual ? "ainda dá tempo nesta semana" : "não registrados na semana" }),
         !t.musc.length && !t.cardios.length && h("div", { style: { fontSize: 12, color: "#94a3b8", marginTop: 8 } }, "Nenhum treino registrado nesta semana.")),
+      cg && cg.mente && h(CaixaMente, { m: cg.mente, ini }),
+      cg && cg.elo && h(CaixaElo, { e: cg.elo, ini, st, aberto: !!abertos.elo, onAbre: () => alterna("elo") }),
       h(Caixa, null,
         h(Rot, null, "Alimentação"),
         !a ? h("div", { style: { fontSize: 12, color: "#94a3b8", marginTop: 6 } }, "Sem dados de alimentação para esta semana.") :
@@ -391,7 +564,7 @@
         aviso && h("div", { style: { fontSize: 12, fontWeight: 700, color: "#15803d", marginTop: 8, textAlign: "center" } }, aviso)));
   };
 
-  const Lembrete = ({ students, nav }) => {
+  const LembreteFb = ({ students, nav }) => {
     const ini = semanaPassada();
     const pend = (students || []).filter((s) => s && (s.status || "ativo") === "ativo" && !(s.jornadaEnvios && s.jornadaEnvios[ini]));
     if (!pend.length) return null;
@@ -406,6 +579,70 @@
       pend.length > 3 && h("div", { style: { fontSize: 12, color: "#9A3412", fontWeight: 700, marginTop: 4 } }, "e mais " + (pend.length - 3)),
       h("div", { style: { fontSize: 11, color: "#9A3412", marginTop: 6 } }, "Some quando você envia ou marca como feito na aba Jornada."));
   };
+
+  const LembreteCog = ({ students, nav }) => {
+    const [lista, setLista] = useState(null);
+    const chave = (students || []).map((s) => s && s.id).join(",");
+    useEffect(() => {
+      let vivo = true;
+      (async () => {
+        try {
+          if (!supa()) return;
+          const ativos = (students || []).filter((s) => s && (s.status || "ativo") === "ativo");
+          if (!ativos.length) return;
+          const hd = await api.headers();
+          const q = (path) => fetch(SUPA_URL + "/rest/v1/" + path, { headers: hd }).then((r) => r.ok ? r.json() : []).catch(() => []);
+          const hj = hojeISO();
+          const comMente = ativos.filter(menteAtiva);
+          const [mr, mats, prog] = await Promise.all([
+            comMente.length ? q("mente_resultados?select=student_id,created_at&student_id=in.(" + comMente.map((s) => '"' + s.id + '"').join(",") + ")&created_at=gte." + maisDias(hj, -60) + "&order=created_at.desc&limit=5000") : [],
+            q("ma_jornada_matriculas?select=*&" + ELO_F),
+            q("ma_jornada_progresso?select=matricula_id,dia,concluido_em")
+          ]);
+          const ult = {};
+          (mr || []).forEach((r) => { const d = diaTS(r.created_at); if (!ult[r.student_id] || d > ult[r.student_id]) ult[r.student_id] = d; });
+          const out = [];
+          comMente.forEach((s) => {
+            const u = ult[s.id];
+            const base = u || String(s.mente && s.mente.atualizadoEm || "").slice(0, 10);
+            const n = base ? difD(hj, base) : 99;
+            if (n > 5) out.push({ s, txt: "Mente Ativa · " + (u ? n + " dias sem jogar" : "ainda não jogou"), n });
+          });
+          ativos.forEach((s) => {
+            const m0 = (mats || []).find((m) => casaElo(m, s));
+            if (!m0) return;
+            const doAluno = mats.filter((x) => m0.user_id ? x.user_id === m0.user_id : x.id === m0.id);
+            const cur = eloAtual(doAluno);
+            if (!cur || cur.status !== "ativo") return;
+            const ids = {};
+            doAluno.forEach((x) => { ids[x.id] = true; });
+            const meus = (prog || []).filter((p) => ids[p.matricula_id]);
+            const ultimo = meus.filter((p) => p.matricula_id === cur.id).reduce((x, p) => Math.max(x, Number(p.dia) || 0), 0);
+            if (ultimo >= 30) return;
+            const ud = meus.reduce((x, p) => { const d = diaTS(p.concluido_em); return d > x ? d : x; }, "") || diaTS(cur.created_at);
+            const n = ud ? difD(hj, ud) : 0;
+            if (n > 5) out.push({ s, txt: "Elo 60+ · " + n + " dias sem aula", n });
+          });
+          if (vivo) setLista(out.sort((a, b) => b.n - a.n));
+        } catch (e) {
+        }
+      })();
+      return () => {
+        vivo = false;
+      };
+    }, [chave]);
+    if (!lista || !lista.length) return null;
+    const mostra = lista.slice(0, 4);
+    return h("div", { style: { background: "#f5f3ff", border: "1.5px solid #ddd6fe", borderRadius: 14, padding: "12px 14px", marginBottom: 14 } },
+      h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
+        h("div", null,
+          h("div", { style: { fontWeight: 800, fontSize: 14, color: "#0f172a" } }, lista.length + " " + plural(lista.length, "aluno parado", "alunos parados") + " na Mente Ativa ou no Elo 60+"),
+          h("div", { style: { fontSize: 11.5, color: "#6d28d9", marginTop: 2 } }, "mais de 5 dias sem atividade")),
+        h(IcMente)),
+      h("div", { style: { marginTop: 8 } }, mostra.map((x, i) => h("button", { key: x.s.id + i, type: "button", onClick: () => nav("studentDetail", { studentId: x.s.id, initialTab: "jornada" }), style: { display: "flex", justifyContent: "space-between", gap: 8, width: "100%", background: "transparent", border: "none", padding: "6px 0", fontSize: 13, color: "#0f172a", cursor: "pointer", fontFamily: "inherit", borderTop: "1px solid #ede9fe", textAlign: "left" } }, h("span", null, x.s.name, h("span", { style: { display: "block", fontSize: 11.5, color: "#64748b" } }, x.txt)), h("span", { style: { color: "#6d28d9", fontWeight: 800, whiteSpace: "nowrap" } }, "Abrir ›")))),
+      lista.length > 4 && h("div", { style: { fontSize: 12, color: "#6d28d9", fontWeight: 700, marginTop: 4 } }, "e mais " + (lista.length - 4)));
+  };
+  const Lembrete = (p) => h(React.Fragment, null, h(LembreteFb, p), h(LembreteCog, p));
 
   window.LongevusJornada = { Aba, Lembrete, _treinosSemana: treinosSemana, _mensagem: mensagem, _destaques: destaques };
 })();
