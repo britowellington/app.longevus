@@ -24,7 +24,8 @@ const PvContagem = ({ cfg, onClose }) => {
   const [fim, setFim] = React.useState(() => Date.now() + cfg.total * 1e3), [ok, setOk] = React.useState(false);
   pvUseTick(!ok, 200);
   const rest = Math.max(0, (fim - Date.now()) / 1e3);
-  React.useEffect(() => { if (!ok && rest <= 0) { setOk(true); pvBipe(3); const t = setTimeout(onClose, 1800); return () => clearTimeout(t); } });
+  React.useEffect(() => { if (!ok && rest <= 0) { setOk(true); pvBipe(3); } });
+  React.useEffect(() => { if (!ok) return; const t = setTimeout(onClose, 2500); return () => clearTimeout(t); }, [ok]);
   const tot = Math.max(cfg.total, Math.ceil((fim - Date.now()) / 1e3)), frac = cfg.total > 0 ? Math.min(1, rest / Math.max(cfg.total, 1)) : 0, r = 88, C = 2 * Math.PI * r, desc = cfg.modo === "descanso", cor = desc ? "#FF5603" : "#0284c7";
   const b = { flex: 1, border: "1.5px solid #e2e8f0", background: "#fff", color: "#475569", fontWeight: 800, borderRadius: 12, padding: "12px 6px", fontSize: 13.5, cursor: "pointer", fontFamily: "inherit" };
   return h("div", { style: { position: "fixed", inset: 0, zIndex: 1200, background: "rgba(15,23,42,0.45)", display: "flex", alignItems: "flex-end" }, onClick: onClose },
