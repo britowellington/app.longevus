@@ -1697,9 +1697,9 @@
           h("input", { value: ed.nutri || "", onChange: (e) => setEd((p) => ({ ...p, nutri: e.target.value })), placeholder: "Nome do nutricionista", style: inp }),
           h("input", { value: ed.kcalDia || "", inputMode: "numeric", onChange: (e) => setEd((p) => ({ ...p, kcalDia: e.target.value.replace(/\D/g, "") })), placeholder: "kcal do dia", style: inp })),
         h("div", { style: { fontSize: 11.5, color: "#64748b", margin: "6px 0 8px" } }, "Soma dos itens do plano: " + nutriFmt(totDia) + " kcal por dia"),
-        h("div", { style: { display: "flex", gap: 4, background: "#e9edf2", borderRadius: 10, padding: 3, overflowX: "auto" } }, PLANO_TIPOS.map(([k, l]) => {
+        h("div", { style: { display: "flex", gap: 4, background: "#FFF4EE", border: "1.5px solid #FED7AA", borderRadius: 12, padding: 3, overflowX: "auto" } }, PLANO_TIPOS.map(([k, l]) => {
           const on = k === tipoEd, n = (ed.refeicoes[k] || []).length;
-          return h("button", { key: k, type: "button", onClick: () => { setTipoEd(k); setAdd(null); }, style: { flex: "1 0 auto", border: "none", borderRadius: 7, padding: "7px 8px", fontSize: 11.5, fontWeight: 700, background: on ? "#fff" : "transparent", color: on ? "#0f172a" : n ? "#475569" : "#94a3b8", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" } }, l + (n ? " · " + n : ""));
+          return h("button", { key: k, type: "button", onClick: () => { setTipoEd(k); setAdd(null); }, style: { flex: "1 0 auto", border: "none", borderRadius: 7, padding: "7px 8px", fontSize: 11.5, fontWeight: 700, background: on ? NUTRI_LARANJA : "transparent", color: on ? "#fff" : n ? "#C2410C" : "#94a3b8", boxShadow: on ? "0 2px 6px rgba(255,86,3,0.3)" : "none", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" } }, l + (n ? " · " + n : ""));
         })),
         !itens.length && h("div", { style: { fontSize: 12.5, color: "#94a3b8", padding: "12px 0" } }, "Nenhum item nesta refeição."),
         itens.map((i) => h("div", { key: i.id, style: { borderTop: "1px solid #f1f5f9", padding: "10px 0" } },
