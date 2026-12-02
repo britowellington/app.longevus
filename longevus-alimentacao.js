@@ -1442,7 +1442,8 @@
     const treinos = ult14.reduce((t, x) => t + x.treinos, 0);
     const naEtapa = lista.filter((x) => x.d >= iniEt && x.cons > 0 && x.gasto);
     const acumulado = naEtapa.reduce((t, x) => t + (x.gasto - x.cons), 0);
-    const metaDef = Math.round(e.deficitDia / 10) * 10;
+    const metaPlano = plano && plano.objetivo === "emagrecer" && !plano.metaFixa ? nutriNum(plano.ajuste) : 0;
+    const metaDef = Math.round((metaPlano || e.deficitDia) / 10) * 10;
     const prot = info.proteina;
     const diasRest = Math.max(1, Math.round((new Date(e.fimISO + "T12:00:00") - new Date(hoje + "T12:00:00")) / 864e5));
     let previsao = null, atraso = null, status = null;
