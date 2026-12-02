@@ -239,7 +239,110 @@
         throw new Error(det ? msg + "\n\nDetalhe técnico: " + det : msg);
       }
       return j;
+    },
+    async transcrever(audio, mime) {
+      const h = await this.headers();
+      let r, j = null;
+      try {
+        r = await fetch(SUPA_URL + "/functions/v1/transcrever-audio", { method: "POST", headers: h, body: JSON.stringify({ audio, mime }) });
+        j = await r.json();
+      } catch (e) {
+        throw new Error("Não consegui transcrever agora. Tente de novo ou digite.");
+      }
+      if (!r.ok || !j || j.erro) throw new Error(j && j.erro || "Não consegui transcrever agora. Tente de novo ou digite.");
+      return j;
     }
+  };
+  const nutriMimeAudio = () => {
+    try {
+      if (typeof MediaRecorder === "undefined") return null;
+      const op = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus", "audio/aac"];
+      for (const m of op) if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m;
+      return "";
+    } catch (e) {
+      return null;
+    }
+  };
+  const NutriVozTexto = ({ texto, setTexto }) => {
+    const h = React.createElement;
+    const [fase, setFase] = React.useState("parado");
+    const [seg, setSeg] = React.useState(0);
+    const [aviso, setAviso] = React.useState(null);
+    const ref = React.useRef({});
+    React.useEffect(() => () => {
+      const r = ref.current;
+      try { r.timer && clearInterval(r.timer); r.rec && r.rec.state !== "inactive" && r.rec.stop(); r.stream && r.stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+    }, []);
+    const parar = () => {
+      const r = ref.current;
+      if (r.timer) clearInterval(r.timer);
+      try { if (r.rec && r.rec.state !== "inactive") r.rec.stop(); } catch (e) {}
+    };
+    const iniciar = async () => {
+      setAviso(null);
+      const mime = nutriMimeAudio();
+      if (mime === null || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setAviso(["erro", "Este celular não grava áudio aqui. Use o microfone do teclado para ditar."]);
+        return;
+      }
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (e) {
+        setAviso(["erro", "Libere o microfone para o app nas permissões do celular e tente de novo."]);
+        return;
+      }
+      const partes = [];
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      ref.current = { rec, stream, ini: Date.now() };
+      rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) partes.push(ev.data); };
+      rec.onstop = () => {
+        try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+        const tipo = (rec.mimeType || mime || "audio/webm").split(";")[0];
+        const blob = new Blob(partes, { type: tipo });
+        if (Date.now() - ref.current.ini < 800 || !blob.size) {
+          setFase("parado");
+          setAviso(["erro", "Áudio muito curto. Toque no microfone e fale com calma."]);
+          return;
+        }
+        setFase("transcrevendo");
+        const fr = new FileReader();
+        fr.onload = async () => {
+          try {
+            const b64 = String(fr.result || "").split(",")[1] || "";
+            const j = await nutriApi.transcrever(b64, tipo);
+            const t = String(j.texto || "").trim();
+            if (!t) setAviso(["erro", "Não entendi o áudio. Tente de novo, um pouco mais perto do celular."]);
+            else {
+              setTexto((ant) => (ant && ant.trim() ? ant.trim() + " " : "") + t);
+              setAviso(["ok", "Pronto. Confira o texto. Se precisar, corrija ou grave de novo."]);
+            }
+          } catch (e) {
+            setAviso(["erro", e.message || "Não consegui transcrever agora. Tente de novo ou digite."]);
+          }
+          setFase("parado");
+        };
+        fr.onerror = () => { setFase("parado"); setAviso(["erro", "Não consegui ler o áudio. Tente de novo."]); };
+        fr.readAsDataURL(blob);
+      };
+      rec.start();
+      setSeg(0);
+      setFase("gravando");
+      ref.current.timer = setInterval(() => {
+        const s = Math.floor((Date.now() - ref.current.ini) / 1e3);
+        setSeg(s);
+        if (s >= 60) parar();
+      }, 250);
+    };
+    const gravando = fase === "gravando", ocupado = fase === "transcrevendo";
+    const mic = h("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "#fff", strokeWidth: 2.2, strokeLinecap: "round" }, h("rect", { x: 9, y: 2, width: 6, height: 12, rx: 3 }), h("path", { d: "M5 10a7 7 0 0 0 14 0M12 17v4" }));
+    const stop = h("svg", { width: 18, height: 18, viewBox: "0 0 24 24" }, h("rect", { x: 6, y: 6, width: 12, height: 12, rx: 2, fill: "#fff" }));
+    return h("div", { style: { marginBottom: 8 } },
+      h("div", { style: { position: "relative" } },
+        h("textarea", { value: texto, onChange: (e) => setTexto(e.target.value), placeholder: gravando ? "Fale o que comeu..." : "Ex.: 1 concha de feijão, 4 colheres de arroz, 1 filé de frango grelhado", rows: 3, disabled: gravando || ocupado, style: { width: "100%", boxSizing: "border-box", borderRadius: 12, border: "1.5px solid " + (gravando ? "#fca5a5" : aviso && aviso[0] === "ok" ? NUTRI_LARANJA : "#e2e8f0"), padding: "12px 58px 12px 12px", fontSize: 14, fontFamily: "inherit", resize: "vertical", background: gravando ? "#fef2f2" : "#fff", display: "block" } }),
+        h("button", { type: "button", onClick: gravando ? parar : iniciar, disabled: ocupado, "aria-label": gravando ? "Parar gravação" : "Gravar áudio", style: { position: "absolute", right: 8, bottom: 8, width: 44, height: 44, borderRadius: 99, border: "none", background: gravando ? "#dc2626" : "#0f172a", boxShadow: gravando ? "0 0 0 6px rgba(220,38,38,.18)" : "none", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", opacity: ocupado ? 0.5 : 1 } }, gravando ? stop : mic)),
+      h("div", { style: { fontSize: 11.5, marginTop: 6, lineHeight: 1.4, fontWeight: gravando || ocupado || aviso ? 700 : 400, color: gravando ? "#dc2626" : ocupado ? "#64748b" : aviso ? aviso[0] === "ok" ? "#15803d" : "#dc2626" : "#94a3b8" } },
+        gravando ? "● Gravando " + Math.floor(seg / 60) + ":" + String(seg % 60).padStart(2, "0") + " · toque no quadrado para parar" : ocupado ? "Transcrevendo o áudio..." : aviso ? (aviso[0] === "ok" ? "✓ " : "") + aviso[1] : "Toque no microfone e fale o que comeu."));
   };
   const nutriComprimirFoto = (file) => new Promise((resolve, reject) => {
     const fr = new FileReader();
@@ -613,7 +716,7 @@
               } else alert("Não consegui excluir. Tente de novo.");
             }, style: { display: "block", margin: "8px auto 0", background: "transparent", border: "none", color: "#94a3b8", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Excluir marmita"));
         }));
-      })(), aba === "foto" && React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("input", { ref: camRef, type: "file", accept: "image/*", capture: "environment", onChange: onFoto, style: { display: "none" } }), /* @__PURE__ */ React.createElement("input", { ref: galRef, type: "file", accept: "image/*", onChange: onFoto, style: { display: "none" } }), /* @__PURE__ */ React.createElement(NutriBotao, { onClick: () => camRef.current && camRef.current.click() }, /* @__PURE__ */ React.createElement(NutriCamera, null), "Tirar foto do prato"), /* @__PURE__ */ React.createElement(NutriBotao, { tipo: "sec", onClick: () => galRef.current && galRef.current.click(), style: { marginTop: 8 } }, "Escolher foto da galeria"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, margin: "20px 0 12px", color: "#94a3b8", fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { flex: 1, height: 1, background: "#e2e8f0" } }), "ou descreva", /* @__PURE__ */ React.createElement("div", { style: { flex: 1, height: 1, background: "#e2e8f0" } })), /* @__PURE__ */ React.createElement("textarea", { value: texto, onChange: (e) => setTexto(e.target.value), placeholder: "Ex.: 1 concha de feijão, 4 colheres de arroz, 1 filé de frango grelhado", rows: 3, style: { width: "100%", boxSizing: "border-box", borderRadius: 12, border: "1.5px solid #e2e8f0", padding: 12, fontSize: 14, fontFamily: "inherit", resize: "vertical", marginBottom: 8 } }), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#94a3b8", marginBottom: 10 } }, 'Se tirar foto, esse texto ajuda a análise (ex.: "frito no azeite").'), /* @__PURE__ */ React.createElement(NutriBotao, { tipo: "sec", onClick: porTexto }, "Analisar só pela descrição"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: manual, style: { display: "block", margin: "14px auto 0", background: "transparent", border: "none", color: NUTRI_LARANJA_TXT, fontSize: 14, fontWeight: 700, cursor: "pointer", padding: 8, fontFamily: "inherit" } }, "Preencher manualmente")), erro && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 12, fontSize: 13, color: "#dc2626", textAlign: "center", lineHeight: 1.5, whiteSpace: "pre-line", wordBreak: "break-word" } }, erro), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 18, fontSize: 11, color: "#94a3b8", textAlign: "center", lineHeight: 1.5 } }, "Os valores são estimativas para acompanhamento e não substituem a orientação de um nutricionista."));
+      })(), aba === "foto" && React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("input", { ref: camRef, type: "file", accept: "image/*", capture: "environment", onChange: onFoto, style: { display: "none" } }), /* @__PURE__ */ React.createElement("input", { ref: galRef, type: "file", accept: "image/*", onChange: onFoto, style: { display: "none" } }), /* @__PURE__ */ React.createElement(NutriBotao, { onClick: () => camRef.current && camRef.current.click() }, /* @__PURE__ */ React.createElement(NutriCamera, null), "Tirar foto do prato"), /* @__PURE__ */ React.createElement(NutriBotao, { tipo: "sec", onClick: () => galRef.current && galRef.current.click(), style: { marginTop: 8 } }, "Escolher foto da galeria"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, margin: "20px 0 12px", color: "#94a3b8", fontSize: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { flex: 1, height: 1, background: "#e2e8f0" } }), "ou descreva", /* @__PURE__ */ React.createElement("div", { style: { flex: 1, height: 1, background: "#e2e8f0" } })), React.createElement(NutriVozTexto, { texto, setTexto }), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#94a3b8", marginBottom: 10 } }, 'Se tirar foto, esse texto ajuda a análise (ex.: "frito no azeite").'), /* @__PURE__ */ React.createElement(NutriBotao, { tipo: "sec", onClick: porTexto }, "Analisar só pela descrição"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: manual, style: { display: "block", margin: "14px auto 0", background: "transparent", border: "none", color: NUTRI_LARANJA_TXT, fontSize: 14, fontWeight: 700, cursor: "pointer", padding: 8, fontFamily: "inherit" } }, "Preencher manualmente")), erro && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 12, fontSize: 13, color: "#dc2626", textAlign: "center", lineHeight: 1.5, whiteSpace: "pre-line", wordBreak: "break-word" } }, erro), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 18, fontSize: 11, color: "#94a3b8", textAlign: "center", lineHeight: 1.5 } }, "Os valores são estimativas para acompanhamento e não substituem a orientação de um nutricionista."));
     }
     return /* @__PURE__ */ React.createElement("div", { style: { height: PR_ALT, display: "flex", flexDirection: "column", background: PR.fundo } }, /* @__PURE__ */ React.createElement("div", { style: { padding: "12px 16px 8px", flexShrink: 0 } }, cabecalho(nutriTipoNome(tipo), origem === "foto" ? "Foto analisada e descartada. Confira e ajuste." : origem === "texto" ? "Estimativa pela sua descrição. Confira e ajuste." : "Preencha e confira antes de salvar."), obs && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#64748b", marginTop: -6, lineHeight: 1.4 } }, obs)), /* @__PURE__ */ React.createElement("div", { style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "0 16px 6px" } }, itens.map((it) => {
       const v = nutriValores(it);
