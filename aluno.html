@@ -31,6 +31,22 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="aluno-app.js?v=11"></script>
 <script>
+/* Marca o acesso do aluno ao abrir ou voltar ao app (no máximo a cada 10 min) */
+(function(){
+  var ult=0;
+  function marcar(){
+    var sb=window.__LV_SUPA; if(!sb||!sb.rpc||Date.now()-ult<6e5) return;
+    sb.auth.getSession().then(function(r){
+      if(!r||!r.data||!r.data.session) return;
+      ult=Date.now();
+      sb.rpc("rpc_marcar_acesso_aluno").then(function(){},function(){});
+    }).catch(function(){});
+  }
+  var n=0, t=setInterval(function(){ n++; if(window.__LV_SUPA){ marcar(); } if(n>40) clearInterval(t); }, 3000);
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="visible") marcar(); });
+})();
+</script>
+<script>
   // Registro do Service Worker (permite "Adicionar à tela inicial" / instalar como app)
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
