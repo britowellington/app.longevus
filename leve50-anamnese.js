@@ -1,5 +1,5 @@
-// ═══ Anamnese 50+ Leve ═══
-// Aberta pelo longevus-questionario.html quando o questionário do aluno tem modelo "leve50".
+// ═══ Anamnese 50+ Leve e 50+ Forte ═══
+// Aberta pelo longevus-questionario.html quando o questionário do aluno tem modelo "leve50" ou "forte50".
 // As respostas ficam salvas no aparelho (localStorage) até o envio.
 // Para trocar o vídeo de como medir a cintura, cole o link em VIDEO_CINTURA.
 (function () {
@@ -29,7 +29,7 @@
     doencas: [], doencaOutra: "", remedios: "", remedioEmagrecer: "", dor: "", dorNota: "", cirurgias: "", quedas: "", exames: "",
     sonoHoras: "", sonoQualidade: "", estresse: "", refeicoes: "", agua: "", alcool: "", nutri: "", restricoes: "", desafioComida: "",
     jaPraticou: "", musculacao: "", local: "", academia: "", equipamentos: [], pesos: {}, espaco: "", comprarBasico: "", dias: "", tempoTreino: "", aerobico: [], naoGosta: "",
-    peso: "", altura: "", cintura: "", quadril: "", sentarLevantar: "",
+    peso: "", altura: "", cintura: "", quadril: "", braco: "", coxa: "", sentarLevantar: "",
     tentouAntes: "", desiste: "", valeuPena: "", compromisso: "", checkin: "", maisAlgo: "",
     decl: [false, false, false, false]
   };
@@ -67,9 +67,12 @@
     return h("button", { type: "button", onClick: iniciar, style: { flex: 1, height: 48, borderRadius: 12, border: "1.5px solid " + C.escuro, background: rodando ? C.escuro : "#fff", color: rodando ? "#fff" : C.escuro, fontWeight: 800, fontSize: rodando ? 18 : 14, fontFamily: "inherit", cursor: "pointer" } }, txt);
   }
 
-  function Leve50Anamnese({ token, firstName, rpc, onDone }) {
+  function Leve50Anamnese({ token, firstName, rpc, onDone, programa }) {
+    const forte = programa === "forte50";
+    const NOME = forte ? "50+ Forte" : "50+ Leve";
+    const INICIAL = forte ? { ...VAZIO, objetivo: "Ganhar massa muscular" } : VAZIO;
     const chave = "leve50_anamnese_" + token;
-    const [r, setR] = useState(() => { try { const s = JSON.parse(localStorage.getItem(chave) || "null"); return s ? { ...VAZIO, ...s.r } : VAZIO; } catch (e) { return VAZIO; } });
+    const [r, setR] = useState(() => { try { const s = JSON.parse(localStorage.getItem(chave) || "null"); return s ? { ...INICIAL, ...s.r } : INICIAL; } catch (e) { return INICIAL; } });
     const [etapa, setEtapa] = useState(() => { try { const s = JSON.parse(localStorage.getItem(chave) || "null"); return s ? s.etapa || 0 : 0; } catch (e) { return 0; } });
     const [erro, setErro] = useState("");
     const [enviando, setEnviando] = useState(false);
@@ -108,8 +111,8 @@
         goals: [r.objetivo, r.meta].filter(Boolean).join(" · "),
         observations: [r.parqDetalhe, r.maisAlgo].filter(Boolean).join(" · ")
       };
-      const leve50 = { ...r, peso: num(r.peso), altura: num(r.altura), cintura: num(r.cintura), quadril: num(r.quadril), sentarLevantar: num(r.sentarLevantar), enviadoEm: new Date().toISOString() };
-      const respostas = { modelo: "leve50", anamnese, parq, funcRisk: { falls: r.quedas === "Sim" }, leve50 };
+      const leve50 = { ...r, programa: programa || "leve50", braco: num(r.braco), coxa: num(r.coxa), peso: num(r.peso), altura: num(r.altura), cintura: num(r.cintura), quadril: num(r.quadril), sentarLevantar: num(r.sentarLevantar), enviadoEm: new Date().toISOString() };
+      const respostas = { modelo: programa || "leve50", anamnese, parq, funcRisk: { falls: r.quedas === "Sim" }, leve50 };
       const ok = await rpc("rpc_submit_questionario", { p_token: token, p_respostas: respostas });
       setEnviando(false);
       if (ok) { try { localStorage.removeItem(chave); } catch (e) {} onDone(); }
@@ -120,7 +123,7 @@
     if (etapa === 0) {
       return h("div", { style: { minHeight: "100vh", background: C.fundo, display: "flex", flexDirection: "column" } },
         h("div", { style: { background: C.escuro, color: "#fff", padding: "22px 22px 24px", display: "flex", flexDirection: "column", gap: 8 } },
-          h("span", { style: { alignSelf: "flex-start", fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "#FDBA74", border: "1px solid rgba(253,186,116,0.4)", padding: "6px 10px", borderRadius: 999 } }, "50+ Leve"),
+          h("span", { style: { alignSelf: "flex-start", fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "#FDBA74", border: "1px solid rgba(253,186,116,0.4)", padding: "6px 10px", borderRadius: 999 } }, NOME),
           h("div", { style: { fontSize: 15, color: "#CBD5E1", marginTop: 6 } }, "Olá" + (firstName ? ", " + firstName : "")),
           h("div", { style: { fontSize: 26, fontWeight: 800, lineHeight: 1.2 } }, "Vamos montar o seu ponto de partida"),
           h("div", { style: { fontSize: 15, lineHeight: 1.5, color: "#CBD5E1" } }, "É a partir daqui que eu monto o seu treino e registro as medidas que vamos comparar nas semanas 12 e 24.")),
@@ -129,7 +132,7 @@
           h("div", { style: { background: "#fff", borderRadius: 16, padding: "8px 16px" } }, ETAPAS.map((t, i) => h("div", { key: t, style: { display: "flex", alignItems: "center", gap: 12, padding: "8px 0", borderBottom: i < ETAPAS.length - 1 ? "1px solid #F1F5F9" : "none" } },
             h("span", { style: { width: 26, height: 26, borderRadius: 8, background: C.laranjaClaro, color: C.laranjaTxt, fontWeight: 800, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center" } }, i + 1),
             h("span", { style: { fontSize: 15, fontWeight: 600 } }, t)))),
-          h("div", { style: { fontSize: 13, lineHeight: 1.5, color: C.cinza } }, "Depois, você assina o contrato do 50+ Leve e já entra no app.")),
+          h("div", { style: { fontSize: 13, lineHeight: 1.5, color: C.cinza } }, "Depois, você assina o contrato do " + NOME + " e já entra no app.")),
         h("div", { style: { padding: "14px 18px 22px", maxWidth: 520, width: "100%", margin: "0 auto" } },
           h("button", { type: "button", onClick: () => setEtapa(1), style: { width: "100%", height: 56, borderRadius: 16, border: "none", background: C.laranja, color: "#fff", fontWeight: 800, fontSize: 19, fontFamily: "inherit", cursor: "pointer" } }, "Começar")));
     }
@@ -140,8 +143,8 @@
       corpo = [
         h(Campo, { key: "a", t: "Data de nascimento" }, h(Texto, { valor: r.nascimento, onChange: set("nascimento"), tipo: "date" })),
         h(Campo, { key: "b", t: "Profissão e quantas horas por dia passa sentada" }, h(Texto, { valor: r.profissao, onChange: set("profissao"), ph: "Ex.: professora, umas 6 horas" })),
-        h(Campo, { key: "c", t: "Seu principal objetivo nesses 6 meses" }, h(Um, { opcoes: ["Emagrecer", "Diminuir a barriga", "Ganhar força e disposição", "Melhorar exames", "Outro"], valor: r.objetivo, onChange: set("objetivo") })),
-        h(Campo, { key: "d", t: "Quanto gostaria de perder de peso ou de cintura?", extra: "Pode ser uma estimativa" }, h(Texto, { valor: r.meta, onChange: set("meta"), ph: "Ex.: 8 kg, ou 6 cm de cintura" })),
+        h(Campo, { key: "c", t: "Seu principal objetivo nesses 6 meses" }, h(Um, { opcoes: ["Emagrecer", "Diminuir a barriga", "Ganhar massa muscular", "Ganhar força e disposição", "Melhorar exames", "Outro"], valor: r.objetivo, onChange: set("objetivo") })),
+        h(Campo, { key: "d", t: forte ? "Onde mais quer ver o resultado?" : "Quanto gostaria de perder de peso ou de cintura?", extra: forte ? null : "Pode ser uma estimativa" }, h(Texto, { valor: r.meta, onChange: set("meta"), ph: forte ? "Ex.: braços e pernas mais firmes" : "Ex.: 8 kg, ou 6 cm de cintura" })),
         h(Campo, { key: "e", t: "Por que isso é importante para você agora?" }, h(Texto, { valor: r.porque, onChange: set("porque") }))
       ];
     } else if (etapa === 2) {
@@ -204,10 +207,11 @@
       corpo = [
         h(VIDEO_CINTURA ? "a" : "div", { key: "v", href: VIDEO_CINTURA || undefined, target: VIDEO_CINTURA ? "_blank" : undefined, rel: "noopener noreferrer", style: { display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 16, background: C.escuro, color: "#fff", textDecoration: "none" } },
           h("span", { style: { width: 44, height: 44, borderRadius: 22, background: C.laranja, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "#fff", "aria-hidden": "true" }, h("path", { d: "M8 5v14l11-7z" }))),
-          h("span", { style: { display: "flex", flexDirection: "column", gap: 2 } }, h("strong", { style: { fontSize: 15 } }, "Como medir a cintura"), h("span", { style: { fontSize: 12.5, color: "#CBD5E1" } }, VIDEO_CINTURA ? "Vídeo curto · assista antes de medir" : "Vídeo em breve. Siga a explicação abaixo."))),
+          h("span", { style: { display: "flex", flexDirection: "column", gap: 2 } }, h("strong", { style: { fontSize: 15 } }, forte ? "Como tirar as medidas" : "Como medir a cintura"), h("span", { style: { fontSize: 12.5, color: "#CBD5E1" } }, VIDEO_CINTURA ? "Vídeo curto · assista antes de medir" : "Vídeo em breve. Siga a explicação abaixo."))),
         h("div", { key: "m", style: { ...card, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 } },
-          medida("peso", "Peso (kg)"), medida("altura", "Altura (cm)"), medida("cintura", "Cintura (cm)", true), medida("quadril", "Quadril (cm)"),
-          h("div", { style: { gridColumn: "1 / -1", fontSize: 12.5, lineHeight: 1.45, color: C.cinzaClaro } }, "Cintura: em pé, fita na altura do umbigo, sem apertar, no fim de uma expiração normal. Quadril: na parte mais larga do bumbum, pés juntos.")),
+          medida("peso", "Peso (kg)"), medida("altura", "Altura (cm)"), medida("cintura", "Cintura (cm)", !forte), medida("quadril", "Quadril (cm)"),
+          forte ? medida("braco", "Braço (cm)", true) : null, forte ? medida("coxa", "Coxa (cm)", true) : null,
+          h("div", { style: { gridColumn: "1 / -1", fontSize: 12.5, lineHeight: 1.45, color: C.cinzaClaro } }, "Cintura: em pé, fita na altura do umbigo, sem apertar, no fim de uma expiração normal. Quadril: na parte mais larga do bumbum, pés juntos." + (forte ? " Braço: relaxado, no meio entre o ombro e o cotovelo. Coxa: em pé, no meio da coxa, entre o quadril e o joelho. Sempre do lado direito." : ""))),
         h("div", { key: "t", style: card },
           h("div", { style: { display: "flex", gap: 12, alignItems: "center" } },
             h("img", { src: GIF_SENTAR, alt: "Demonstração do teste de sentar e levantar da cadeira", style: { width: 92, height: 92, borderRadius: 12, objectFit: "cover", background: "#F1F5F9", flexShrink: 0 } }),
@@ -218,7 +222,7 @@
           academia ? h("span", { style: { fontSize: 12.5, color: C.cinza } }, "Vai treinar na academia? O teste de força de lá eu combino com você na primeira semana.") : null)
       ];
     } else if (etapa === 7) {
-      const decl = ["As informações são verdadeiras e vou avisar se algo mudar na minha saúde.", "Entendo que o 50+ Leve é um programa de exercícios e não substitui acompanhamento médico ou nutricional.", "Se marquei \"Sim\" na segurança, vou enviar a liberação médica antes de começar.", "Autorizo o uso destes dados de saúde só para montar e acompanhar o meu treino (LGPD)."];
+      const decl = ["As informações são verdadeiras e vou avisar se algo mudar na minha saúde.", "Entendo que o " + NOME + " é um programa de exercícios e não substitui acompanhamento médico ou nutricional.", "Se marquei \"Sim\" na segurança, vou enviar a liberação médica antes de começar.", "Autorizo o uso destes dados de saúde só para montar e acompanhar o meu treino (LGPD)."];
       corpo = [
         h(Campo, { key: "a", t: "O que já tentou antes para emagrecer?", extra: "O que funcionou e o que não" }, h(Texto, { valor: r.tentouAntes, onChange: set("tentouAntes") })),
         h(Campo, { key: "b", t: "O que costuma fazer você desistir?" }, h(Texto, { valor: r.desiste, onChange: set("desiste") })),

@@ -6,7 +6,7 @@
 <title>50+ Leve · Garantir minha vaga</title>
 <meta name="description" content="Consultoria online de 6 meses para mulheres 50+, com o personal Wellington Brito. Musculação e aeróbico, 3 avaliações e acompanhamento semanal."/>
 <meta name="robots" content="noindex"/>
-<meta property="og:title" content="50+ Leve · Consultoria online para mulheres 50+"/>
+<meta property="og:title" content="Consultoria online para mulheres 50+ · Wellington Brito"/>
 <meta property="og:description" content="6 meses de musculação e aeróbico, 3 avaliações e acompanhamento semanal com o Wellington Brito."/>
 <meta property="og:image" content="https://britowellington.github.io/app.longevus/foto-wellington.jpg"/>
 <link rel="icon" type="image/png" href="favicon-32.png"/>
@@ -91,11 +91,11 @@
 
 <main>
   <span class="label">Consultoria online · Mulheres 50+</span>
-  <h1>Garanta a sua vaga no <em>50+ Leve</em></h1>
+  <h1>Garanta a sua vaga no <em id="nomeH1">50+ Leve</em></h1>
   <p class="sub">Leva um minuto. Depois do pagamento, eu te chamo no WhatsApp para a sua avaliação inicial.</p>
 
   <div class="resumo">
-    <div class="nome">50+ Leve · 6 meses</div>
+    <div class="nome" id="nomeResumo">50+ Leve · 6 meses</div>
     <div class="valor" id="valorTopo">R$ 1.497,00</div>
     <div class="det">à vista no Pix sem juros, ou em até 10x no cartão</div>
     <ul>
@@ -152,7 +152,7 @@
 
   <div class="garantia" id="garantia">
     <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B85C38" stroke-width="1.6" style="flex-shrink:0;margin-top:1px"><path d="M12 3l8 3v6c0 4.5-3.4 8.4-8 9-4.6-.6-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
-    <span><b style="font-weight:500">Garantia de resultado.</b> Se na reavaliação da semana 12 você fez os treinos e a sua cintura não diminuiu, eu te acompanho por mais 1 mês sem custo.</span>
+    <span><b style="font-weight:500">Garantia de resultado.</b> Se na reavaliação da semana 12 você fez os treinos e <span id="garantiaTxt">a sua cintura não diminuiu</span>, eu te acompanho por mais 1 mês sem custo.</span>
   </div>
 
   <p class="duvida" id="duvida">Ficou com alguma dúvida? <a id="waDuvida" target="_blank" rel="noopener noreferrer" href="#">Fale comigo no WhatsApp</a></p>
@@ -170,6 +170,12 @@ const SUPA_URL = "https://jpduxfbigcdxmtcozqpp.supabase.co";
 const SUPA_KEY = "sb_publishable_VZSgcxu5ps3eR9UAjuRr4Q_B65WTx_h";
 const PROF_ID = "64f27a4b-4cba-450c-9e52-e799c3c0b8d8";
 const ITEM_ID = new URLSearchParams(location.search).get("i") || "vi_leve50";
+// Os dois programas usam este mesmo checkout: ?i=vi_leve50 (padrão) ou ?i=vi_forte50
+const PRODUTOS = {
+  vi_leve50: { nome: "50+ Leve", txid: "LEVE50", garantia: "a sua cintura não diminuiu" },
+  vi_forte50: { nome: "50+ Forte", txid: "FORTE50", garantia: "o seu teste de força não melhorou" }
+};
+const P = PRODUTOS[ITEM_ID] || PRODUTOS.vi_leve50;
 const VALOR_PADRAO = 1497;
 const WHATS_PADRAO = "5511977431011";
 // Link de pagamento da InfinitePay (cartão em até 10x). Para trocar, cole o novo link aqui.
@@ -213,10 +219,14 @@ rpc("rpc_vitrine_publico", { p_item_id: ITEM_ID }).then((r) => {
 }).catch(() => {}).finally(atualizarWa);
 
 function atualizarWa() {
-  $("waDuvida").href = waLink(pix.whatsapp, "Olá, Wellington! Estou na página de pagamento do 50+ Leve e fiquei com uma dúvida.");
+  $("waDuvida").href = waLink(pix.whatsapp, "Olá, Wellington! Estou na página de pagamento do " + P.nome + " e fiquei com uma dúvida.");
 }
 atualizarWa();
 mostrarValor();
+$("nomeH1").textContent = P.nome;
+$("nomeResumo").textContent = P.nome + " · 6 meses";
+$("garantiaTxt").textContent = P.garantia;
+document.title = P.nome + " · Garantir minha vaga";
 $("ano").textContent = new Date().getFullYear();
 
 $("whats").addEventListener("input", (e) => { e.target.value = fmtTel(e.target.value); erro("erroDados"); });
@@ -236,18 +246,18 @@ $("irCartao").addEventListener("click", async () => {
   enviando = true; $("irCartao").disabled = true; $("irCartao").textContent = "Abrindo o pagamento...";
   const nome = $("nome").value.trim();
   try { if (itemOk) await rpc("rpc_registrar_compra_publica", { p_item_id: ITEM_ID, p_nome: nome + " · cartão", p_whatsapp: soDig($("whats").value), p_presente: null }); } catch (e) {}
-  track("InitiateCheckout", { content_name: "50+ Leve (cartão)", value: valor, currency: "BRL" });
+  track("InitiateCheckout", { content_name: P.nome + " (cartão)", value: valor, currency: "BRL" });
   location.href = LINK_CARTAO;
   setTimeout(() => { enviando = false; $("irCartao").disabled = false; $("irCartao").textContent = "Parcelar em até 10x no cartão"; }, 4000);
 });
 
 $("irPix").addEventListener("click", () => {
   if (!dadosOk()) return;
-  payload = pixPayload({ pixKey: pix.pix_key, merchantName: pix.pix_merchant_name || pix.nome, merchantCity: pix.pix_merchant_city, amount: valor, txid: "LEVE50" });
+  payload = pixPayload({ pixKey: pix.pix_key, merchantName: pix.pix_merchant_name || pix.nome, merchantCity: pix.pix_merchant_city, amount: valor, txid: P.txid });
   const qr = $("qr"); qr.innerHTML = "";
   if (payload && window.QRCode) { new window.QRCode(qr, { text: payload, width: 190, height: 190, colorDark: "#1C1812", colorLight: "#ffffff" }); $("semPix").hidden = true; $("copiar").hidden = false; }
   else { $("semPix").hidden = false; $("copiar").hidden = true; }
-  track("InitiateCheckout", { content_name: "50+ Leve", value: valor, currency: "BRL" });
+  track("InitiateCheckout", { content_name: P.nome, value: valor, currency: "BRL" });
   etapa(2);
 });
 
@@ -266,9 +276,9 @@ $("jaPaguei").addEventListener("click", async () => {
   try {
     if (!itemOk) throw new Error("item");
     await rpc("rpc_registrar_compra_publica", { p_item_id: ITEM_ID, p_nome: nome, p_whatsapp: whats, p_presente: null });
-    track("Purchase", { content_name: "50+ Leve", value: valor, currency: "BRL" });
+    track("Purchase", { content_name: P.nome, value: valor, currency: "BRL" });
     $("tituloFeito").textContent = "Vaga garantida, " + primeiro(nome) + "!";
-    $("comprovante").href = waLink(pix.whatsapp, "Oi, Wellington! Sou " + nome + " e acabei de pagar o 50+ Leve (" + brl(valor) + "). Segue o comprovante.");
+    $("comprovante").href = waLink(pix.whatsapp, "Oi, Wellington! Sou " + nome + " e acabei de pagar o " + P.nome + " (" + brl(valor) + "). Segue o comprovante.");
     etapa(3);
   } catch (e) {
     erro("erroPix", "Não conseguimos enviar o seu aviso. Tente de novo ou mande o comprovante no WhatsApp.");

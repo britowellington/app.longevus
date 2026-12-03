@@ -120,6 +120,7 @@ function App() {
   const [avd, setAvd] = useState({ eating: 2, bathing: 2, dressing: 2, toileting: 2, transferring: 2 });
   const [aivd, setAivd] = useState({ shopping: 2, finance: 2, transport: 2, medication: 2, housework: 2, telephone: 2 });
   const [funcRisk, setFuncRisk] = useState({ falls: false, balance: false, physlim: false, selfhealth: 2 });
+  const [modeloQ, setModeloQ] = useState(null);
   useEffect(() => {
     (async () => {
       if (!token) {
@@ -134,7 +135,8 @@ function App() {
       const fullName = rows[0].aluno_nome || "";
       setFirstName(fullName.trim().split(/\s+/)[0] || "");
       const modelo = await rpc("rpc_get_questionario_modelo", { p_token: token });
-      setStatus(modelo === "leve50" && window.Leve50Anamnese ? "leve50" : "form");
+      setModeloQ(modelo);
+      setStatus((modelo === "leve50" || modelo === "forte50") && window.Leve50Anamnese ? "leve50" : "form");
     })();
   }, [token]);
   const steps = ["Saúde", "Atividade Física", "Hábitos", "Queixas e Objetivos", "PAR-Q", "AVDs", "AIVDs"];
@@ -153,7 +155,7 @@ function App() {
     return React.createElement(Center, null, React.createElement(Card, { style: { textAlign: "center", maxWidth: 380 } }, React.createElement("div", { style: { fontSize: 32, marginBottom: 10 } }, "⚠️"), React.createElement("div", { style: { fontWeight: 700, marginBottom: 6 } }, "Link inválido ou já utilizado"), React.createElement("div", { style: { fontSize: 13, color: "#64748b" } }, "Peça ao seu professor para gerar um novo link.")));
   }
   if (status === "leve50") {
-    return React.createElement(window.Leve50Anamnese, { token, firstName, rpc, onDone: () => setStatus("done") });
+    return React.createElement(window.Leve50Anamnese, { token, firstName, rpc, programa: modeloQ, onDone: () => setStatus("done") });
   }
   if (status === "done") {
     return React.createElement(Center, null, React.createElement(Card, { style: { textAlign: "center", maxWidth: 380 } }, React.createElement("div", { style: { fontSize: 32, marginBottom: 10 } }, "✅"), React.createElement("div", { style: { fontWeight: 700, marginBottom: 6 } }, "Respostas enviadas!"), React.createElement("div", { style: { fontSize: 13, color: "#64748b" } }, "Obrigado por preencher. Seu professor vai revisar tudo antes da avaliação presencial.")));

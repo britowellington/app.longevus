@@ -2521,7 +2521,7 @@ const LEVE50_CAMPOS = [
   ["Saúde da mulher 50+", [["fase", "Fase"], ["reposicao", "Reposição hormonal"], ["sintomas", "Sintomas"], ["osteo", "Osteopenia ou osteoporose"], ["fratura", "Fratura depois dos 40"], ["doencas", "Doenças"], ["doencaOutra", "Outra doença"], ["remedios", "Remédios"], ["remedioEmagrecer", "Remédio para emagrecer"], ["dor", "Dor"], ["dorNota", "Dor (0 a 10)"], ["cirurgias", "Cirurgias"], ["quedas", "Queda nos últimos 12 meses"], ["exames", "Exames recentes"]]],
   ["Rotina, sono e alimentação", [["sonoHoras", "Horas de sono"], ["sonoQualidade", "Qualidade do sono"], ["estresse", "Estresse"], ["refeicoes", "Refeições"], ["agua", "Água"], ["alcool", "Álcool"], ["nutri", "Nutricionista"], ["restricoes", "Restrições"], ["desafioComida", "Maior desafio com a comida"]]],
   ["Onde e com o quê vai treinar", [["jaPraticou", "Atividade física"], ["musculacao", "Musculação"], ["local", "Local"], ["academia", "Academia"], ["equipamentos", "Equipamentos em casa"], ["pesos", "Pesos"], ["espaco", "Espaço em casa"], ["comprarBasico", "Compra o básico?"], ["dias", "Dias por semana"], ["tempoTreino", "Tempo por treino"], ["aerobico", "Aeróbico preferido"], ["naoGosta", "Não gosta ou não consegue"]]],
-  ["Medidas iniciais", [["peso", "Peso (kg)"], ["altura", "Altura (cm)"], ["cintura", "Cintura (cm)"], ["quadril", "Quadril (cm)"], ["sentarLevantar", "Sentar e levantar (30 s)"]]],
+  ["Medidas iniciais", [["peso", "Peso (kg)"], ["altura", "Altura (cm)"], ["cintura", "Cintura (cm)"], ["quadril", "Quadril (cm)"], ["braco", "Braço (cm)"], ["coxa", "Coxa (cm)"], ["sentarLevantar", "Sentar e levantar (30 s)"]]],
   ["O que ela espera", [["tentouAntes", "Já tentou"], ["desiste", "O que faz desistir"], ["valeuPena", "Para valer a pena"], ["compromisso", "Comprometimento (0 a 10)"], ["checkin", "Melhor horário de check-in"], ["maisAlgo", "Mais alguma coisa"]]]
 ];
 const leve50Valor = (v) => {
@@ -2531,7 +2531,7 @@ const leve50Valor = (v) => {
   return String(v);
 };
 const Leve50Respostas = ({ r }) => React.createElement("div", null,
-  React.createElement("div", { style: { display: "inline-block", fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: "#C2410C", background: "#fff4ee", borderRadius: 999, padding: "4px 10px", margin: "14px 0 4px" } }, "Anamnese 50+ Leve"),
+  React.createElement("div", { style: { display: "inline-block", fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: "#C2410C", background: "#fff4ee", borderRadius: 999, padding: "4px 10px", margin: "14px 0 4px" } }, r.programa === "forte50" ? "Anamnese 50+ Forte" : "Anamnese 50+ Leve"),
   LEVE50_CAMPOS.map(([titulo, campos]) => {
     const linhas = campos.map(([k, l]) => [l, leve50Valor(r[k])]).filter(([, v]) => v);
     if (!linhas.length) return null;
@@ -2551,7 +2551,7 @@ const importarMedidasLeve50 = async (item, headers) => {
       const alt = r.altura || null, imc = r.peso && alt ? Math.round(r.peso / Math.pow(alt / 100, 2) * 10) / 10 : null;
       const rcq = r.cintura && r.quadril ? Math.round(r.cintura / r.quadril * 100) / 100 : null;
       const rcest = r.cintura && alt ? Math.round(r.cintura / alt * 100) / 100 : null;
-      await fetch(SUPA_URL + "/rest/v1/avaliacoes_antropometricas", { method: "POST", headers: hd, body: JSON.stringify({ id: "an_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), owner_id: item.owner_id, student_id: item.aluno_id, data: { date: dia, peso: r.peso || null, altura: alt, imc, rcq, rcest, bio: null, dobras: null, tronco: { cintura: r.cintura || null, quadril: r.quadril || null }, membros: {}, sentarLevantar30s: r.sentarLevantar || null, origem: "questionario", status: "conferido", criadoEm: hj, conferidoEm: hj, atualizadoEm: hj, atualizadoPor: "professor" } }) });
+      await fetch(SUPA_URL + "/rest/v1/avaliacoes_antropometricas", { method: "POST", headers: hd, body: JSON.stringify({ id: "an_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), owner_id: item.owner_id, student_id: item.aluno_id, data: { date: dia, peso: r.peso || null, altura: alt, imc, rcq, rcest, bio: null, dobras: null, tronco: { cintura: r.cintura || null, quadril: r.quadril || null }, membros: { ...(r.braco ? { bracoRelaxado: { d: r.braco } } : {}), ...(r.coxa ? { coxa: { d: r.coxa } } : {}) }, sentarLevantar30s: r.sentarLevantar || null, origem: "questionario", status: "conferido", criadoEm: hj, conferidoEm: hj, atualizadoEm: hj, atualizadoPor: "professor" } }) });
     }
   } catch (e) {
     console.warn("Não foi possível importar as medidas do 50+ Leve:", e);
