@@ -58,6 +58,23 @@
   };
   var linhaData = function (a) { if (!a.data) return "Data a combinar"; var d = dt(a.data); return SEMANA_LONGA[d.getDay()] + ", " + ddmm(a.data) + (a.hora ? " às " + a.hora.replace(":00", "h").replace(":", "h") : "") + (a.formato ? " · " + a.formato : ""); };
 
+  // O que a aluna separa para a avaliação feita comigo (vídeo ou presencial)
+  var preparar = function (c) {
+    var forte = c && c.programa === "forte50";
+    return [
+      "Fita métrica de costura" + (forte ? ", para braço, coxa e cintura" : ", para a cintura e o quadril"),
+      "Roupa justa, como legging e top",
+      forte ? "Se treina na academia, eu faço o teste de força na cadeira extensora. Em casa, uma cadeira firme, sem rodinhas" : "Uma cadeira firme, sem rodinhas, para o teste de força",
+      "Se já passou com nutricionista: plano alimentar, bioimpedância e exames à mão"
+    ];
+  };
+  var CardPreparar = function (p) {
+    return h("div", { style: { background: "#fff", borderRadius: 16, padding: "12px 16px", display: "flex", flexDirection: "column", gap: 6 } },
+      h("div", { style: { fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: C.cinza } }, "Para a sua avaliação"),
+      h("span", { style: { fontSize: 13, color: C.cinza, lineHeight: 1.45 } }, "Eu faço as medidas e o teste com você, por vídeo ou pessoalmente. Deixe separado:"),
+      preparar(p.c50).map(function (t, i) { return h("div", { key: i, style: { display: "flex", gap: 8, alignItems: "flex-start", fontSize: 13.5, lineHeight: 1.45 } }, h("span", { style: { color: C.laranja, marginTop: 1 } }, svg(IC.check, { s: 15, w: 2.6 })), h("span", null, t)); }));
+  };
+
   // ── Ícones ──
   var svg = function (paths, p) { p = p || {}; return h("svg", { width: p.s || 20, height: p.s || 20, viewBox: "0 0 24 24", fill: p.fill || "none", stroke: p.fill ? "none" : (p.cor || "currentColor"), strokeWidth: p.w || 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, paths.map(function (d, i) { return h("path", { key: i, d: d }); })); };
   var IC = {
@@ -166,6 +183,7 @@
       h(Lembrete, { key: "l", c50: c }),
       h("span", { key: "t", style: { fontSize: 12.5, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: C.cinza, marginTop: 4 } }, "Suas avaliações"),
       lista.map(linha),
+      (function () { var a = proxima(c), q = quando(a); return a && q && q.d <= 7 ? h(CardPreparar, { key: "p", c50: c }) : null; })(),
       h("span", { key: "n", style: { fontSize: 12.5, color: C.cinza, lineHeight: 1.45, textAlign: "center", padding: "4px 8px" } }, "As datas das reavaliações são uma previsão. Eu confirmo o dia com você perto da semana.")
     ];
     if (p.embutido) return h("div", { style: { padding: "14px 16px 4px", display: "flex", flexDirection: "column", gap: 10 } }, corpo);
@@ -240,7 +258,7 @@
     var ehHoje = !!(qIni && qIni.d === 0);
     var nome = primeiro(p.studentName) || "aluna";
     var titulo = c.status === "recusado" ? "Olá, " + nome : feita ? "Seu treino está em montagem, " + nome : ehHoje ? "Hoje é o dia da sua avaliação, " + nome : "Olá, " + nome + ". Falta só a sua avaliação";
-    var aviso = ehHoje && c.status !== "recusado" ? { cor: "#FB923C", forte: "Hoje" + (ini.hora ? " às " + ini.hora.replace(":00", "h").replace(":", "h") : "") + (ini.formato ? ", " + ini.formato.toLowerCase() : "") + ".", texto: "Tenha uma fita métrica e uma cadeira por perto." } : avisoStatus(c);
+    var aviso = ehHoje && c.status !== "recusado" ? { cor: "#FB923C", forte: "Hoje" + (ini.hora ? " às " + ini.hora.replace(":00", "h").replace(":", "h") : "") + (ini.formato ? ", " + ini.formato.toLowerCase() : "") + ".", texto: "Separe a fita métrica e use roupa justa." } : avisoStatus(c);
     var waAgendar = waLink(p.profPix && p.profPix.whatsapp, "Oi, Wellington! Sou " + (p.studentName || "") + ", do " + nomeProg(c) + ". Já respondi a anamnese e assinei o contrato. Vamos agendar a minha avaliação inicial?");
     var botaoAval = feita ? null : ehHoje && ini.link ? h(Botao, { href: ini.link, externo: true, cor: C.laranja }, "Entrar na chamada")
       : marcada ? null
@@ -255,6 +273,7 @@
           h(Passo, { n: 1, titulo: "Anamnese", sub: "Respondida", estado: "feito" }),
           h(Passo, { n: 2, titulo: "Contrato", sub: "Assinado", estado: "feito" }),
           h(Passo, { n: 3, titulo: "Avaliação inicial", sub: feita ? "Feita em " + ddmm(ini.data) : marcada ? linhaData(ini) : "Medidas e testes, online ou presencial", estado: feita ? "feito" : "agora", ultimo: true, botao: botaoAval })),
+        !feita && c.status !== "recusado" ? h(CardPreparar, { c50: c }) : null,
         h(CardTreino, feita ? { forte: "Seu treino está em montagem.", texto: "Ele aparece aqui em breve, feito a partir da sua avaliação." } : { forte: "Seu treino está em montagem.", texto: "Ele aparece aqui depois da avaliação, feito a partir dela." }),
         h(CardInstalar, null)));
   };
@@ -384,20 +403,72 @@
         f.formato === "Vídeochamada" ? h("input", { placeholder: "Link da chamada (opcional)", value: f.link, onChange: set("link"), style: Object.assign({}, inp, { flex: 1.4 }) }) : null),
       h("div", { style: { display: "flex", gap: 6 } }, btnP("Salvar", salvar, "esc"), btnP("Cancelar", p.onCancelar, "sec")));
   };
+  // Registro da avaliação feita com a aluna (vídeo ou presencial): medidas e teste de força
+  var TESTES = [["extensora", "Cadeira extensora"], ["sentar", "Sentar e levantar 30s"], ["outro", "Outro teste"]];
+  var rmEst = function (carga, reps) { carga = Number(carga) || 0; reps = Number(reps) || 0; if (!carga || !reps) return null; if (reps === 1) return carga; return reps < 37 ? Math.round(carga * 36 / (37 - reps) * 10) / 10 : null; };
+  var numBR = function (v) { var n = parseFloat(String(v == null ? "" : v).replace(",", ".")); return isNaN(n) ? null : n; };
+  var donoDoToken = function (hd) { try { var t = String(hd.Authorization || hd.authorization || "").split(" ")[1].split(".")[1]; return JSON.parse(atob(t.replace(/-/g, "+").replace(/_/g, "/"))).sub; } catch (e) { return null; } };
+  var RegistroAval = function (p) {
+    var a = p.a, c = p.c50 || {}, forte = c.programa === "forte50";
+    var ini = (c.avaliacoes || []).filter(function (x) { return x.id === "inicial" && x.resumo; })[0];
+    var base = (ini && ini.resumo) || {};
+    var _a = useState({ data: a.data && a.data <= hoje() ? a.data : hoje(), peso: "", altura: base.altura || "", cintura: "", quadril: "", braco: "", coxa: "", teste: (base.forca && base.forca.teste) || (forte ? "extensora" : "sentar"), nomeTeste: (base.forca && base.forca.nome) || "", carga: "", reps: "", obs: "" }), f = _a[0], setF = _a[1];
+    var _b = useState(false), salvando = _b[0], setSalvando = _b[1];
+    var set = function (k) { return function (e) { var v = e.target.value; setF(function (x) { var y = Object.assign({}, x); y[k] = v; return y; }); }; };
+    var inp = { height: 40, borderRadius: 9, border: "1.5px solid " + C.borda, padding: "0 8px", fontSize: 15, fontWeight: 700, fontFamily: "inherit", boxSizing: "border-box", width: "100%", background: "#fff" };
+    var campo = function (k, rot) { return h("label", { key: k, style: { display: "flex", flexDirection: "column", gap: 3, fontSize: 11.5, fontWeight: 700, color: C.cinza2, minWidth: 0 } }, rot, h("input", { type: "text", inputMode: "decimal", value: f[k], onChange: set(k), style: inp })); };
+    var rm = f.teste === "sentar" ? null : rmEst(numBR(f.carga), numBR(f.reps));
+    var salvar = async function () {
+      var peso = numBR(f.peso), alt = numBR(f.altura), cin = numBR(f.cintura), qua = numBR(f.quadril), bra = numBR(f.braco), cox = numBR(f.coxa);
+      var reps = numBR(f.reps), carga = numBR(f.carga);
+      if (!peso && !cin) { window.alert("Preencha pelo menos o peso ou a cintura."); return; }
+      if (!reps) { window.alert("Preencha as repetições do teste de força."); return; }
+      setSalvando(true);
+      var hd = await hdrs();
+      var dono = hd ? donoDoToken(hd) : null;
+      var agora = new Date().toISOString();
+      var forca = { teste: f.teste, nome: f.teste === "outro" ? f.nomeTeste : (TESTES.filter(function (t) { return t[0] === f.teste; })[0] || [])[1], carga: f.teste === "sentar" ? null : carga, reps: reps, rmEstimado: rm };
+      if (hd && dono) {
+        var hp = Object.assign({}, hd, { "Content-Type": "application/json", Prefer: "return=minimal" });
+        try {
+          if (peso) await fetch(SUPA + "/rest/v1/registros_peso", { method: "POST", headers: hp, body: JSON.stringify({ id: "peso_" + novoId(), owner_id: dono, student_id: p.st.id, data: { date: f.data, peso: peso, origem: "avaliacao", status: "aprovado", enviadoEm: agora, conferidoEm: agora } }) });
+          var imc = peso && alt ? Math.round(peso / Math.pow(alt / 100, 2) * 10) / 10 : null;
+          var membros = {}; if (bra) membros.bracoRelaxado = { d: bra }; if (cox) membros.coxa = { d: cox };
+          await fetch(SUPA + "/rest/v1/avaliacoes_antropometricas", { method: "POST", headers: hp, body: JSON.stringify({ id: "an_" + novoId(), owner_id: dono, student_id: p.st.id, data: { date: f.data, peso: peso, altura: alt, imc: imc, rcq: cin && qua ? Math.round(cin / qua * 100) / 100 : null, rcest: cin && alt ? Math.round(cin / alt * 100) / 100 : null, bio: null, dobras: null, tronco: { cintura: cin, quadril: qua }, membros: membros, sentarLevantar30s: f.teste === "sentar" ? reps : null, forca: forca, obs: f.obs || "", origem: "consultoria50", avaliacao: a.id, status: "conferido", criadoEm: agora, conferidoEm: agora, atualizadoEm: agora, atualizadoPor: "professor" } }) });
+        } catch (e) { window.alert("Não consegui salvar as medidas na Avaliação. Confira a internet e tente de novo."); setSalvando(false); return; }
+      }
+      p.onSalvar(Object.assign({}, a, { feita: true, confirmada: true, data: f.data, resumo: { peso: peso, altura: alt, cintura: cin, quadril: qua, braco: bra, coxa: cox, forca: forca } }));
+    };
+    var dica = a.id !== "inicial" && base.forca ? "Na avaliação inicial: " + (base.forca.nome || "") + (base.forca.carga ? " · " + base.forca.carga + " kg" : "") + " · " + base.forca.reps + " repetições. Use o mesmo teste para comparar." : null;
+    return h("div", { style: { background: "#F8FAFC", borderRadius: 12, padding: 12, display: "flex", flexDirection: "column", gap: 10 } },
+      h("label", { style: { display: "flex", flexDirection: "column", gap: 3, fontSize: 11.5, fontWeight: 700, color: C.cinza2 } }, "Data da avaliação", h("input", { type: "date", value: f.data, onChange: set("data"), style: inp })),
+      h("div", { style: { fontSize: 12, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: C.cinza } }, "Medidas"),
+      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 } }, campo("peso", "Peso (kg)"), campo("altura", "Altura (cm)"), campo("cintura", "Cintura (cm)"), campo("quadril", "Quadril (cm)"), forte ? campo("braco", "Braço (cm)") : null, forte ? campo("coxa", "Coxa (cm)") : null),
+      h("div", { style: { fontSize: 12, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: C.cinza, marginTop: 2 } }, "Teste de força"),
+      dica ? h("span", { style: { fontSize: 12, color: C.laranjaTxt, lineHeight: 1.45 } }, dica) : null,
+      h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, TESTES.map(function (t) { var on = f.teste === t[0]; return h("button", { key: t[0], type: "button", onClick: function () { setF(function (x) { return Object.assign({}, x, { teste: t[0] }); }); }, style: { padding: "7px 11px", borderRadius: 18, border: "1.5px solid " + (on ? C.escuro : C.borda), background: on ? C.escuro : "#fff", color: on ? "#fff" : C.escuro, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, t[1]); })),
+      f.teste === "outro" ? h("label", { style: { display: "flex", flexDirection: "column", gap: 3, fontSize: 11.5, fontWeight: 700, color: C.cinza2 } }, "Nome do teste", h("input", { value: f.nomeTeste, onChange: set("nomeTeste"), placeholder: "Ex.: leg press 45°", style: Object.assign({}, inp, { fontWeight: 500 }) })) : null,
+      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 } }, f.teste === "sentar" ? null : campo("carga", "Carga (kg)"), campo("reps", f.teste === "sentar" ? "Repetições em 30s" : "Repetições")),
+      rm ? h("span", { style: { fontSize: 12.5, color: C.cinza2 } }, "Força máxima estimada: ", h("b", null, rm + " kg")) : null,
+      h("label", { style: { display: "flex", flexDirection: "column", gap: 3, fontSize: 11.5, fontWeight: 700, color: C.cinza2 } }, "Observações", h("textarea", { value: f.obs, onChange: set("obs"), rows: 2, style: Object.assign({}, inp, { height: "auto", padding: 8, fontWeight: 500, fontSize: 13.5 }) })),
+      h("div", { style: { display: "flex", gap: 6 } }, btnP(salvando ? "Salvando..." : "Salvar avaliação", salvando ? null : salvar, "esc"), btnP("Cancelar", p.onCancelar, "sec")));
+  };
+
   var PainelFicha = function (p) {
     var st = p.st, c = st.consultoria50;
     var _a = useState(null), editando = _a[0], setEditando = _a[1];
+    var _r = useState(null), registrando = _r[0], setRegistrando = _r[1];
     if (!c) return null;
     var lista = avaliacoesDe(c);
     var salvarAval = function (a) {
       atualizar(p.setStudents, st.id, function (x) {
         var c2 = Object.assign({}, x.consultoria50);
         var av = (c2.avaliacoes || []).filter(function (y) { return y.id !== a.id; });
-        var lim = { id: a.id, titulo: a.titulo, data: a.data, hora: a.hora || "", formato: a.formato || "", link: a.link || "", confirmada: !!a.confirmada, feita: !!a.feita };
+        var lim = { id: a.id, titulo: a.titulo, data: a.data, hora: a.hora || "", formato: a.formato || "", link: a.link || "", confirmada: !!a.confirmada, feita: !!a.feita, resumo: a.resumo || null };
         av.push(lim); c2.avaliacoes = av;
         return Object.assign({}, x, { consultoria50: c2 });
       });
-      setEditando(null);
+      setEditando(null); setRegistrando(null);
     };
     var statusTxt = { pendente: "Pagamento a confirmar", confirmado: "Pagamento confirmado · treino ainda não liberado", recusado: "Pagamento marcado como não caiu", liberado: "Treino liberado em " + ddmm(c.liberadoEm) + " · semana " + semanaDe(c) + " de 24" }[c.status] || "";
     return h("div", { style: { background: "#fff", border: "1.5px solid " + C.laranja, borderRadius: 14, padding: "12px 14px", marginBottom: 16, display: "flex", flexDirection: "column", gap: 10 } },
@@ -410,15 +481,16 @@
           h("div", { style: { display: "flex", alignItems: "center", gap: 8 } },
             h("div", { style: { flex: 1, minWidth: 0 } },
               h("div", { style: { fontSize: 13, fontWeight: 700, color: C.escuro } }, a.titulo),
-              h("div", { style: { fontSize: 12, color: a.feita ? C.verde : C.cinza } }, a.feita ? "Feita em " + ddmm(a.data) : a.confirmada ? linhaData(a) : a.data ? "Previsão " + ddmm(a.data) + " · a confirmar" : "A agendar")),
-            editando === a.id ? null : h("button", { type: "button", onClick: function () { setEditando(a.id); }, style: { border: "none", background: "#F1F5F9", borderRadius: 9, height: 32, padding: "0 10px", fontSize: 12.5, fontWeight: 700, color: C.cinza2, cursor: "pointer", fontFamily: "inherit" } }, a.confirmada ? "Mudar" : "Agendar"),
-            a.confirmada && !a.feita && editando !== a.id ? h("button", { type: "button", onClick: function () { salvarAval(Object.assign({}, a, { feita: true, data: a.data <= hoje() ? a.data : hoje() })); }, style: { border: "none", background: C.verdeClaro, borderRadius: 9, height: 32, padding: "0 10px", fontSize: 12.5, fontWeight: 700, color: C.verde, cursor: "pointer", fontFamily: "inherit" } }, "Feita") : null),
-          editando === a.id ? h("div", { style: { marginTop: 8 } }, h(CampoAval, { a: a, onSalvar: salvarAval, onCancelar: function () { setEditando(null); } })) : null);
+              h("div", { style: { fontSize: 12, color: a.feita ? C.verde : C.cinza } }, a.feita ? "Feita em " + ddmm(a.data) + (a.resumo ? [a.resumo.peso ? " · " + a.resumo.peso + " kg" : "", a.resumo.cintura ? " · cintura " + a.resumo.cintura + " cm" : "", a.resumo.forca ? " · " + (a.resumo.forca.nome || "força") + ": " + (a.resumo.forca.carga ? a.resumo.forca.carga + " kg × " : "") + a.resumo.forca.reps : ""].join("") : "") : a.confirmada ? linhaData(a) : a.data ? "Previsão " + ddmm(a.data) + " · a confirmar" : "A agendar")),
+            editando === a.id || registrando === a.id || a.feita || (a.id !== "inicial" && c.status !== "liberado") ? null : h("button", { type: "button", onClick: function () { setEditando(a.id); setRegistrando(null); }, style: { border: "none", background: "#F1F5F9", borderRadius: 9, height: 32, padding: "0 10px", fontSize: 12.5, fontWeight: 700, color: C.cinza2, cursor: "pointer", fontFamily: "inherit" } }, a.confirmada ? "Mudar" : "Agendar"),
+            !a.feita && editando !== a.id && registrando !== a.id && (a.id === "inicial" || c.status === "liberado") ? h("button", { type: "button", onClick: function () { setRegistrando(a.id); setEditando(null); }, style: { border: "none", background: C.verdeClaro, borderRadius: 9, height: 32, padding: "0 10px", fontSize: 12.5, fontWeight: 700, color: C.verde, cursor: "pointer", fontFamily: "inherit" } }, "Registrar") : null),
+          editando === a.id ? h("div", { style: { marginTop: 8 } }, h(CampoAval, { a: a, onSalvar: salvarAval, onCancelar: function () { setEditando(null); } })) : null,
+          registrando === a.id ? h("div", { style: { marginTop: 8 } }, h(RegistroAval, { a: a, c50: c, st: st, onSalvar: salvarAval, onCancelar: function () { setRegistrando(null); } })) : null);
       })),
       c.status === "confirmado" ? h("div", { style: { display: "flex", flexDirection: "column", gap: 6 } },
         btnP("Liberar o treino para ela", function () { liberar(st, p.setStudents); }, "esc"),
         h("span", { style: { fontSize: 11.5, color: C.cinza, lineHeight: 1.45 } }, "Monte o programa antes, na aba Treino. Ao liberar, a semana 1 começa hoje e o Longevus 360 entra incluído por 6 meses.")) : null);
   };
 
-  window.LongevusConsultoria = { Boas: Boas, Espera: Espera, Programacao: Programacao, Faixa: Faixa, Lembrete: Lembrete, PainelInicio: PainelInicio, PainelFicha: PainelFicha, semanaDe: semanaDe, proxima: proxima };
+  window.LongevusConsultoria = { Boas: Boas, Espera: Espera, Programacao: Programacao, Faixa: Faixa, Lembrete: Lembrete, PainelInicio: PainelInicio, PainelFicha: PainelFicha, RegistroAval: RegistroAval, semanaDe: semanaDe, proxima: proxima };
 })();

@@ -9,7 +9,7 @@
   const h = React.createElement;
   const C = { escuro: "#0F172A", laranja: "#FF5603", laranjaTxt: "#C2410C", laranjaClaro: "#FFF4EE", fundo: "#F4F5F7", borda: "#E2E8F0", cinza: "#475569", cinzaClaro: "#64748B", verde: "#16A34A", verdeClaro: "#DCFCE7", vermelho: "#DC2626", vermelhoClaro: "#FEE2E2" };
 
-  const ETAPAS = ["Você e o seu objetivo", "Segurança", "Saúde da mulher 50+", "Rotina, sono e alimentação", "Onde e com o quê vai treinar", "Medidas iniciais", "O que você espera"];
+  const ETAPAS = ["Você e o seu objetivo", "Segurança", "Saúde da mulher 50+", "Rotina, sono e alimentação", "Onde e com o quê vai treinar", "Nutricionista e ponto de partida", "O que você espera"];
   const PARQ = [
     "Um médico já disse que você tem algum problema no coração?",
     "Sente dor no peito quando faz esforço físico?",
@@ -29,7 +29,7 @@
     doencas: [], doencaOutra: "", remedios: "", remedioEmagrecer: "", dor: "", dorNota: "", cirurgias: "", quedas: "", exames: "",
     sonoHoras: "", sonoQualidade: "", estresse: "", refeicoes: "", agua: "", alcool: "", nutri: "", restricoes: "", desafioComida: "",
     jaPraticou: "", musculacao: "", local: "", academia: "", equipamentos: [], pesos: {}, espaco: "", comprarBasico: "", dias: "", tempoTreino: "", aerobico: [], naoGosta: "",
-    peso: "", altura: "", cintura: "", quadril: "", braco: "", coxa: "", sentarLevantar: "",
+    nutriTem: [], peso: "", altura: "", cintura: "", quadril: "", braco: "", coxa: "", sentarLevantar: "",
     tentouAntes: "", desiste: "", valeuPena: "", compromisso: "", checkin: "", maisAlgo: "",
     decl: [false, false, false, false]
   };
@@ -84,7 +84,8 @@
 
     const avancar = () => {
       if (etapa === 2 && r.parq.some((v) => v === null)) return setErro("Responda todas as perguntas de segurança.");
-      if (etapa === 6 && (!r.peso || !r.cintura)) return setErro("Preencha pelo menos o peso e a cintura.");
+      if (etapa === 6 && !r.nutri) return setErro("Conte se já passou com nutricionista.");
+      if (etapa === 6 && r.nutri === "Nunca passei" && (!r.peso || !r.altura)) return setErro("Informe o seu peso e a sua altura, mesmo que aproximados.");
       setErro("");
       setEtapa(etapa + 1);
     };
@@ -126,7 +127,7 @@
           h("span", { style: { alignSelf: "flex-start", fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "#FDBA74", border: "1px solid rgba(253,186,116,0.4)", padding: "6px 10px", borderRadius: 999 } }, NOME),
           h("div", { style: { fontSize: 15, color: "#CBD5E1", marginTop: 6 } }, "Olá" + (firstName ? ", " + firstName : "")),
           h("div", { style: { fontSize: 26, fontWeight: 800, lineHeight: 1.2 } }, "Vamos montar o seu ponto de partida"),
-          h("div", { style: { fontSize: 15, lineHeight: 1.5, color: "#CBD5E1" } }, "É a partir daqui que eu monto o seu treino e registro as medidas que vamos comparar nas semanas 12 e 24.")),
+          h("div", { style: { fontSize: 15, lineHeight: 1.5, color: "#CBD5E1" } }, "É a partir daqui que eu monto o seu treino. As medidas e o teste de força a gente faz junto, na avaliação inicial.")),
         h("div", { style: { flex: 1, padding: "18px 18px 0", display: "flex", flexDirection: "column", gap: 12, maxWidth: 520, width: "100%", margin: "0 auto" } },
           h("div", { style: { background: "#fff", borderRadius: 14, padding: "12px 14px" } }, h("div", { style: { fontSize: 15, fontWeight: 800 } }, "7 etapas rápidas"), h("div", { style: { fontSize: 13, color: C.cinzaClaro, marginTop: 2 } }, "Suas respostas ficam salvas. Se parar, continua de onde parou.")),
           h("div", { style: { background: "#fff", borderRadius: 16, padding: "8px 16px" } }, ETAPAS.map((t, i) => h("div", { key: t, style: { display: "flex", alignItems: "center", gap: 12, padding: "8px 0", borderBottom: i < ETAPAS.length - 1 ? "1px solid #F1F5F9" : "none" } },
@@ -181,7 +182,6 @@
         h(Campo, { key: "d", t: "Quantas refeições faz por dia? Costuma beliscar?" }, h(Texto, { valor: r.refeicoes, onChange: set("refeicoes"), ph: "Ex.: 4 refeições, belisco à tarde" })),
         h(Campo, { key: "e", t: "Quanto de água bebe por dia?" }, h(Um, { opcoes: ["Menos de 1 litro", "1 a 2 litros", "Mais de 2 litros"], valor: r.agua, onChange: set("agua") })),
         h(Campo, { key: "f", t: "Bebida alcoólica" }, h(Um, { opcoes: ["Não bebo", "1 a 2 vezes por semana", "3 ou mais vezes"], valor: r.alcool, onChange: set("alcool") })),
-        h(Campo, { key: "g", t: "Tem acompanhamento com nutricionista?" }, h(Um, { opcoes: ["Sim, envio o plano pelo app", "Não, mas tenho interesse na parceira", "Não"], valor: r.nutri, onChange: set("nutri") })),
         h(Campo, { key: "h", t: "Tem alguma restrição ou alimento que não come?" }, h(Texto, { valor: r.restricoes, onChange: set("restricoes") })),
         h(Campo, { key: "i", t: "Seu maior desafio com a comida hoje" }, h(Texto, { valor: r.desafioComida, onChange: set("desafioComida"), ph: "Ex.: fome à noite, doce, fim de semana" }))
       ];
@@ -202,24 +202,18 @@
         h(Campo, { key: "k", t: "Algum exercício que não gosta ou não consegue fazer?" }, h(Texto, { valor: r.naoGosta, onChange: set("naoGosta") }))
       ];
     } else if (etapa === 6) {
-      sub = "São estes números que vamos comparar nas semanas 12 e 24. Meça de manhã, em jejum, depois de ir ao banheiro.";
-      const medida = (k, t, destaque) => h("label", { style: { display: "flex", flexDirection: "column", gap: 4, fontSize: 12.5, fontWeight: destaque ? 800 : 600, color: destaque ? C.laranjaTxt : C.cinza } }, t, h("input", { type: "text", inputMode: "decimal", value: r[k], onChange: (e) => set(k)(e.target.value.replace(/[^\d,.]/g, "")), style: { ...inputEst, fontSize: 17, fontWeight: 700, border: destaque ? "2px solid " + C.laranja : inputEst.border, background: destaque ? C.laranjaClaro : inputEst.background } }));
+      sub = "As medidas e o teste de força eu faço com você na avaliação inicial, por vídeo ou pessoalmente. Aqui é só para eu me preparar.";
+      const comNutri = r.nutri === "Sim, acompanho hoje" || r.nutri === "Já passei, mas parei";
+      const toggleTem = (o) => set("nutriTem")(r.nutriTem.indexOf(o) >= 0 ? r.nutriTem.filter((x) => x !== o) : (o === "Nenhum desses" ? [o] : r.nutriTem.filter((x) => x !== "Nenhum desses").concat([o])));
+      const medida = (k, t) => h("label", { style: { display: "flex", flexDirection: "column", gap: 4, fontSize: 12.5, fontWeight: 600, color: C.cinza } }, t, h("input", { type: "text", inputMode: "decimal", value: r[k], onChange: (e) => set(k)(e.target.value.replace(/[^\d,.]/g, "")), style: { ...inputEst, fontSize: 17, fontWeight: 700 } }));
       corpo = [
-        h(VIDEO_CINTURA ? "a" : "div", { key: "v", href: VIDEO_CINTURA || undefined, target: VIDEO_CINTURA ? "_blank" : undefined, rel: "noopener noreferrer", style: { display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", borderRadius: 16, background: C.escuro, color: "#fff", textDecoration: "none" } },
-          h("span", { style: { width: 44, height: 44, borderRadius: 22, background: C.laranja, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "#fff", "aria-hidden": "true" }, h("path", { d: "M8 5v14l11-7z" }))),
-          h("span", { style: { display: "flex", flexDirection: "column", gap: 2 } }, h("strong", { style: { fontSize: 15 } }, forte ? "Como tirar as medidas" : "Como medir a cintura"), h("span", { style: { fontSize: 12.5, color: "#CBD5E1" } }, VIDEO_CINTURA ? "Vídeo curto · assista antes de medir" : "Vídeo em breve. Siga a explicação abaixo."))),
-        h("div", { key: "m", style: { ...card, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 } },
-          medida("peso", "Peso (kg)"), medida("altura", "Altura (cm)"), medida("cintura", "Cintura (cm)", !forte), medida("quadril", "Quadril (cm)"),
-          forte ? medida("braco", "Braço (cm)", true) : null, forte ? medida("coxa", "Coxa (cm)", true) : null,
-          h("div", { style: { gridColumn: "1 / -1", fontSize: 12.5, lineHeight: 1.45, color: C.cinzaClaro } }, "Cintura: em pé, fita na altura do umbigo, sem apertar, no fim de uma expiração normal. Quadril: na parte mais larga do bumbum, pés juntos." + (forte ? " Braço: relaxado, no meio entre o ombro e o cotovelo. Coxa: em pé, no meio da coxa, entre o quadril e o joelho. Sempre do lado direito." : ""))),
-        h("div", { key: "t", style: card },
-          h("div", { style: { display: "flex", gap: 12, alignItems: "center" } },
-            h("img", { src: GIF_SENTAR, alt: "Demonstração do teste de sentar e levantar da cadeira", style: { width: 92, height: 92, borderRadius: 12, objectFit: "cover", background: "#F1F5F9", flexShrink: 0 } }),
-            h("div", { style: { display: "flex", flexDirection: "column", gap: 2 } }, h("strong", { style: { fontSize: 14 } }, "Teste de força: sentar e levantar"), h("span", { style: { fontSize: 12.5, lineHeight: 1.45, color: C.cinzaClaro } }, "Cadeira encostada na parede, braços cruzados no peito. Conte quantas vezes levanta em 30 segundos."))),
-          h("div", { style: { display: "flex", gap: 8, alignItems: "flex-end" } }, h(Cronometro, null),
-            h("label", { style: { width: 112, display: "flex", flexDirection: "column", gap: 4, fontSize: 12.5, fontWeight: 600, color: C.cinza } }, "Repetições", h("input", { type: "text", inputMode: "numeric", value: r.sentarLevantar, onChange: (e) => set("sentarLevantar")(e.target.value.replace(/\D/g, "")), style: { ...inputEst, fontSize: 17, fontWeight: 700 } }))),
-          h("span", { style: { fontSize: 12.5, color: "#9A3412" } }, "Se sentir dor, tontura ou falta de ar, pare e me avise."),
-          academia ? h("span", { style: { fontSize: 12.5, color: C.cinza } }, "Vai treinar na academia? O teste de força de lá eu combino com você na primeira semana.") : null)
+        h(Campo, { key: "a", t: "Já passou com nutricionista?" }, h(Um, { larg: true, opcoes: ["Sim, acompanho hoje", "Já passei, mas parei", "Nunca passei"], valor: r.nutri, onChange: set("nutri") })),
+        comNutri ? h(Campo, { key: "b", t: "O que você tem em mãos?", extra: "Marque o que tiver" }, h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 } }, ["Plano alimentar (dieta)", "Bioimpedância", "Exames de sangue recentes", "Nenhum desses"].map((o) => { const on = r.nutriTem.indexOf(o) >= 0; return h("button", { key: o, type: "button", onClick: () => toggleTem(o), style: { padding: "10px 14px", borderRadius: 22, border: "1.5px solid " + (on ? C.laranja : C.borda), background: on ? C.laranjaClaro : "#fff", color: on ? C.laranjaTxt : C.escuro, fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, o); }))) : null,
+        comNutri ? h("div", { key: "c", style: { ...card, background: C.laranjaClaro } }, h("span", { style: { fontSize: 13.5, lineHeight: 1.5, color: "#9A3412" } }, "Deixe esses arquivos à mão para a nossa avaliação inicial. Eu registro tudo para acompanhar junto com o seu treino. Depois, o plano do nutricionista você também envia pelo app, em Calorias.")) : null,
+        r.nutri === "Nunca passei" ? h("div", { key: "d", style: { ...card, background: C.laranjaClaro } }, h("span", { style: { fontSize: 13.5, lineHeight: 1.5, color: "#9A3412" } }, "Sem problema. Depois da avaliação eu te recomendo passar com um nutricionista de confiança, que pode ser online.")) : null,
+        r.nutri ? h("div", { key: "e", style: card },
+          rotulo("Seu peso e a sua altura", r.nutri === "Nunca passei" ? "(podem ser aproximados)" : "(se souber)"),
+          h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 } }, medida("peso", "Peso (kg)"), medida("altura", "Altura (cm)"))) : null
       ];
     } else if (etapa === 7) {
       const decl = ["As informações são verdadeiras e vou avisar se algo mudar na minha saúde.", "Entendo que o " + NOME + " é um programa de exercícios e não substitui acompanhamento médico ou nutricional.", "Se marquei \"Sim\" na segurança, vou enviar a liberação médica antes de começar.", "Autorizo o uso destes dados de saúde só para montar e acompanhar o meu treino (LGPD)."];
