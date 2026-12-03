@@ -2514,6 +2514,49 @@ const fmtDT = (ts) => {
   const d = new Date(ts);
   return isNaN(d) ? "—" : d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 };
+// ── 50+ Leve: respostas da anamnese específica e importação das medidas iniciais ──
+const LEVE50_CAMPOS = [
+  ["Você e o objetivo", [["nascimento", "Nascimento"], ["profissao", "Profissão e horas sentada"], ["objetivo", "Objetivo"], ["meta", "Meta"], ["porque", "Por que agora"]]],
+  ["Segurança", [["parqDetalhe", "Detalhe do Sim no PAR-Q"]]],
+  ["Saúde da mulher 50+", [["fase", "Fase"], ["reposicao", "Reposição hormonal"], ["sintomas", "Sintomas"], ["osteo", "Osteopenia ou osteoporose"], ["fratura", "Fratura depois dos 40"], ["doencas", "Doenças"], ["doencaOutra", "Outra doença"], ["remedios", "Remédios"], ["remedioEmagrecer", "Remédio para emagrecer"], ["dor", "Dor"], ["dorNota", "Dor (0 a 10)"], ["cirurgias", "Cirurgias"], ["quedas", "Queda nos últimos 12 meses"], ["exames", "Exames recentes"]]],
+  ["Rotina, sono e alimentação", [["sonoHoras", "Horas de sono"], ["sonoQualidade", "Qualidade do sono"], ["estresse", "Estresse"], ["refeicoes", "Refeições"], ["agua", "Água"], ["alcool", "Álcool"], ["nutri", "Nutricionista"], ["restricoes", "Restrições"], ["desafioComida", "Maior desafio com a comida"]]],
+  ["Onde e com o quê vai treinar", [["jaPraticou", "Atividade física"], ["musculacao", "Musculação"], ["local", "Local"], ["academia", "Academia"], ["equipamentos", "Equipamentos em casa"], ["pesos", "Pesos"], ["espaco", "Espaço em casa"], ["comprarBasico", "Compra o básico?"], ["dias", "Dias por semana"], ["tempoTreino", "Tempo por treino"], ["aerobico", "Aeróbico preferido"], ["naoGosta", "Não gosta ou não consegue"]]],
+  ["Medidas iniciais", [["peso", "Peso (kg)"], ["altura", "Altura (cm)"], ["cintura", "Cintura (cm)"], ["quadril", "Quadril (cm)"], ["sentarLevantar", "Sentar e levantar (30 s)"]]],
+  ["O que ela espera", [["tentouAntes", "Já tentou"], ["desiste", "O que faz desistir"], ["valeuPena", "Para valer a pena"], ["compromisso", "Comprometimento (0 a 10)"], ["checkin", "Melhor horário de check-in"], ["maisAlgo", "Mais alguma coisa"]]]
+];
+const leve50Valor = (v) => {
+  if (v === null || v === void 0 || v === "") return null;
+  if (Array.isArray(v)) return v.length ? v.join(", ") : null;
+  if (typeof v === "object") { const t = Object.entries(v).filter(([, x]) => x).map(([k, x]) => k + ": " + x).join(" · "); return t || null; }
+  return String(v);
+};
+const Leve50Respostas = ({ r }) => React.createElement("div", null,
+  React.createElement("div", { style: { display: "inline-block", fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase", color: "#C2410C", background: "#fff4ee", borderRadius: 999, padding: "4px 10px", margin: "14px 0 4px" } }, "Anamnese 50+ Leve"),
+  LEVE50_CAMPOS.map(([titulo, campos]) => {
+    const linhas = campos.map(([k, l]) => [l, leve50Valor(r[k])]).filter(([, v]) => v);
+    if (!linhas.length) return null;
+    return React.createElement("div", { key: titulo }, React.createElement("div", { style: { fontWeight: 700, fontSize: 13, color: "#FF5603", marginBottom: 10, marginTop: 14, paddingBottom: 6, borderBottom: "1.5px solid #fff4ee" } }, titulo),
+      linhas.map(([l, v]) => React.createElement("div", { key: l, style: { marginBottom: 8 } }, React.createElement("div", { style: { fontSize: 11, color: "#94a3b8" } }, l), React.createElement("div", { style: { fontSize: 13, color: "#334155" } }, v))));
+  }));
+const importarMedidasLeve50 = async (item, headers) => {
+  const r = item.respostas.leve50 || {};
+  const hj = new Date().toISOString();
+  const dia = (item.filled_at || hj).slice(0, 10);
+  const hd = { ...headers, "Content-Type": "application/json", "Prefer": "return=minimal" };
+  try {
+    if (r.peso) {
+      await fetch(SUPA_URL + "/rest/v1/registros_peso", { method: "POST", headers: hd, body: JSON.stringify({ id: "peso_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), owner_id: item.owner_id, student_id: item.aluno_id, data: { date: dia, peso: r.peso, origem: "questionario", status: "aprovado", enviadoEm: item.filled_at || hj, conferidoEm: hj } }) });
+    }
+    if (r.peso || r.cintura) {
+      const alt = r.altura || null, imc = r.peso && alt ? Math.round(r.peso / Math.pow(alt / 100, 2) * 10) / 10 : null;
+      const rcq = r.cintura && r.quadril ? Math.round(r.cintura / r.quadril * 100) / 100 : null;
+      const rcest = r.cintura && alt ? Math.round(r.cintura / alt * 100) / 100 : null;
+      await fetch(SUPA_URL + "/rest/v1/avaliacoes_antropometricas", { method: "POST", headers: hd, body: JSON.stringify({ id: "an_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4), owner_id: item.owner_id, student_id: item.aluno_id, data: { date: dia, peso: r.peso || null, altura: alt, imc, rcq, rcest, bio: null, dobras: null, tronco: { cintura: r.cintura || null, quadril: r.quadril || null }, membros: {}, sentarLevantar30s: r.sentarLevantar || null, origem: "questionario", status: "conferido", criadoEm: hj, conferidoEm: hj, atualizadoEm: hj, atualizadoPor: "professor" } }) });
+    }
+  } catch (e) {
+    console.warn("Não foi possível importar as medidas do 50+ Leve:", e);
+  }
+};
 const Questionarios = ({ students, nav, onRefreshCount }) => {
   const [items, setItems] = useState(null);
   const [detail, setDetail] = useState(null);
@@ -2537,6 +2580,7 @@ const Questionarios = ({ students, nav, onRefreshCount }) => {
     try {
       LS.set("longevus_prefill_" + item.aluno_id, item.respostas);
       const headers = await DB.authHeaders();
+      if (item.respostas?.leve50) await importarMedidasLeve50(item, headers);
       await fetch(SUPA_URL + "/rest/v1/questionarios_pendentes?id=eq." + item.id, {
         method: "PATCH",
         headers: { ...headers, "Prefer": "return=minimal" },
@@ -2581,5 +2625,5 @@ const Questionarios = ({ students, nav, onRefreshCount }) => {
   }), React.createElement("div", { style: { fontWeight: 700, fontSize: 13, color: "#FF5603", marginBottom: 10, marginTop: 14, paddingBottom: 6, borderBottom: "1.5px solid #fff4ee" } }, "❓ PAR-Q"), qParqLabels.map((l, i) => {
     const v = detail.respostas?.parq?.["q" + (i + 1)];
     return React.createElement("div", { key: i, style: { display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 6 } }, React.createElement("span", { style: { fontSize: 12, color: "#475569", flex: 1 } }, l), React.createElement("span", { style: { fontSize: 12, fontWeight: 700, color: v ? "#dc2626" : "#16a34a" } }, v === null || v === void 0 ? "—" : v ? "SIM" : "NÃO"));
-  }), React.createElement("div", { style: { fontWeight: 700, fontSize: 13, color: "#FF5603", marginBottom: 10, marginTop: 14, paddingBottom: 6, borderBottom: "1.5px solid #fff4ee" } }, "🏠 AVDs"), Object.entries(qAvdLabels).map(([k, l]) => React.createElement("div", { key: k, style: { display: "flex", justifyContent: "space-between", marginBottom: 6 } }, React.createElement("span", { style: { fontSize: 12, color: "#475569" } }, l), React.createElement("span", { style: { fontSize: 12, fontWeight: 700 } }, qScaleLabel(detail.respostas?.avd?.[k])))), React.createElement("div", { style: { fontWeight: 700, fontSize: 13, color: "#FF5603", marginBottom: 10, marginTop: 14, paddingBottom: 6, borderBottom: "1.5px solid #fff4ee" } }, "🚌 AIVDs"), Object.entries(qAivdLabels).map(([k, l]) => React.createElement("div", { key: k, style: { display: "flex", justifyContent: "space-between", marginBottom: 6 } }, React.createElement("span", { style: { fontSize: 12, color: "#475569" } }, l), React.createElement("span", { style: { fontSize: 12, fontWeight: 700 } }, qScaleLabel(detail.respostas?.aivd?.[k])))), React.createElement("div", { style: { marginTop: 16 } }, React.createElement(Btn, { full: true, variant: "secondary", onClick: () => setDetail(null) }, "Fechar"))));
+  }), detail.respostas?.leve50 ? React.createElement(Leve50Respostas, { r: detail.respostas.leve50 }) : React.createElement(React.Fragment, null, React.createElement("div", { style: { fontWeight: 700, fontSize: 13, color: "#FF5603", marginBottom: 10, marginTop: 14, paddingBottom: 6, borderBottom: "1.5px solid #fff4ee" } }, "🏠 AVDs"), Object.entries(qAvdLabels).map(([k, l]) => React.createElement("div", { key: k, style: { display: "flex", justifyContent: "space-between", marginBottom: 6 } }, React.createElement("span", { style: { fontSize: 12, color: "#475569" } }, l), React.createElement("span", { style: { fontSize: 12, fontWeight: 700 } }, qScaleLabel(detail.respostas?.avd?.[k])))), React.createElement("div", { style: { fontWeight: 700, fontSize: 13, color: "#FF5603", marginBottom: 10, marginTop: 14, paddingBottom: 6, borderBottom: "1.5px solid #fff4ee" } }, "🚌 AIVDs"), Object.entries(qAivdLabels).map(([k, l]) => React.createElement("div", { key: k, style: { display: "flex", justifyContent: "space-between", marginBottom: 6 } }, React.createElement("span", { style: { fontSize: 12, color: "#475569" } }, l), React.createElement("span", { style: { fontSize: 12, fontWeight: 700 } }, qScaleLabel(detail.respostas?.aivd?.[k]))))), React.createElement("div", { style: { marginTop: 16 } }, React.createElement(Btn, { full: true, variant: "secondary", onClick: () => setDetail(null) }, "Fechar"))));
 };
