@@ -173,7 +173,7 @@ const ITEM_ID = new URLSearchParams(location.search).get("i") || "vi_leve50";
 // Os dois programas usam este mesmo checkout: ?i=vi_leve50 (padrão) ou ?i=vi_forte50
 const PRODUTOS = {
   vi_leve50: { nome: "50+ Leve", txid: "LEVE50", garantia: "a sua cintura não diminuiu" },
-  vi_forte50: { nome: "50+ Forte", txid: "FORTE50", garantia: "o seu teste de força não melhorou" }
+  vi_forte50: { nome: "50+ Forte", txid: "FORTE50", garantia: "o seu teste de força não melhorou", cartao: "https://link.infinitepay.io/wellington-fabiano-brito/VC1D-3syZIN7dPI-1497,00" }
 };
 const P = PRODUTOS[ITEM_ID] || PRODUTOS.vi_leve50;
 const VALOR_PADRAO = 1497;
@@ -247,7 +247,7 @@ $("irCartao").addEventListener("click", async () => {
   const nome = $("nome").value.trim();
   try { if (itemOk) await rpc("rpc_registrar_compra_publica", { p_item_id: ITEM_ID, p_nome: nome + " · cartão", p_whatsapp: soDig($("whats").value), p_presente: null }); } catch (e) {}
   track("InitiateCheckout", { content_name: P.nome + " (cartão)", value: valor, currency: "BRL" });
-  location.href = LINK_CARTAO;
+  location.href = P.cartao || LINK_CARTAO;
   setTimeout(() => { enviando = false; $("irCartao").disabled = false; $("irCartao").textContent = "Parcelar em até 10x no cartão"; }, 4000);
 });
 
