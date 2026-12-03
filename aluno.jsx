@@ -2599,6 +2599,7 @@ const MeuTreino = ({studentId, ownerId, studentName, studentData, bibCustom, con
       )}
 
       {tab==="clube" && (window.LongevusVitrine && window.LongevusVitrine.ClubeAba ? <window.LongevusVitrine.ClubeAba ownerId={ownerId} studentId={studentId} studentData={studentData} l360={acesso360} mente={acessoMente} onIr={setTab} profNome={profPix && (profPix.nome || profPix.pix_merchant_name)} profWhats={profPix && profPix.whatsapp} onFechar={()=>setTab("inicio")}/> : <div style={{padding:32,textAlign:"center",color:"#94a3b8",fontSize:14}}>Carregando o Clube...</div>)}
+      {tab==="programacao" && window.LongevusConsultoria && studentData && studentData.consultoria50 && React.createElement(window.LongevusConsultoria.Programacao, { c50: studentData.consultoria50, embutido: true })}
       {tab==="programacao" && <TelaProgramacao atividades={atividades} concluidasMap={concluidasMap} onToggleAtividade={toggleConcluidaAtividade} bibCustom={bibCustom} onSalvarExercicios={salvarSessaoAtividade} getSessaoAtividade={getSessaoAtividade}/>}
       {tab==="avaliacao" && <div>{window.LongevusAlunoExtras && <window.LongevusAlunoExtras.AntroAluno studentId={studentId} ownerId={ownerId} studentData={studentData} onIrCalorias={()=>{setTab("alimentacao");window.scrollTo(0,0);}} bloqueado360={!!(acesso360 && acesso360.bloqueado)}/>}<TelaAvaliacao studentId={studentId} studentData={studentData}/></div>}
       {tab==="alimentacao" && acesso360 && acesso360.bloqueado && <Oferta360 acesso={acesso360} profPix={profPix} studentName={studentName} studentId={studentId} ownerId={ownerId} onVoltar={()=>setTab("inicio")}/>}
@@ -3988,6 +3989,7 @@ function App(){
   if(questStatus==="aguardando_preenchimento"){
     const baseQ = window.location.origin+window.location.pathname.replace(/[^/]+$/,"");
     const urlQuest = baseQ+"longevus-questionario.html?token="+questToken;
+    if(window.LongevusConsultoria && studentData && studentData.consultoria50) return React.createElement(window.LongevusConsultoria.Boas, { c50: studentData.consultoria50, studentName, studentData, urlQuest, onLogout, profPix });
     return (
       <div style={{minHeight:"100vh",display:"flex",flexDirection:"column",background:"#f8fafc"}}>
         <div style={{padding:"14px 18px",background:"#fff",borderBottom:"1px solid #f1f5f9"}}>
@@ -4060,6 +4062,10 @@ function App(){
     const pagoOkM = sm.status==="pago" && diasM!==null && diasM >= -toleranciaDias;
     const statusM = sm.status==="bonus" && (!sm.bonusAte || sm.bonusAte>=hoje) ? "bonus" : pagoOkM ? "pago" : "bloqueado";
     acessoMente = { ativo:true, carregado:true, status:statusM, bloqueado:statusM==="bloqueado", dias:diasM, vencido:sm.status==="pago" && !pagoOkM, cfg:cfgMente };
+  }
+
+  if(window.LongevusConsultoria && studentData && studentData.consultoria50 && studentData.consultoria50.status!=="liberado"){
+    return React.createElement(window.LongevusConsultoria.Espera, { c50: studentData.consultoria50, studentName, studentData, onLogout, profPix, studentId, ownerId });
   }
 
   if(billing?.pendente){

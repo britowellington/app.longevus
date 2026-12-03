@@ -760,6 +760,10 @@
     if (itens === null) return null;
     if (!cards.length) return null;
     const indique = cards.find((d) => d.produto === "indique");
+    if (p.soIndique) return indique ? h("div", { style: { flexShrink: 0 } },
+      h("div", { style: { padding: "0 18px", marginBottom: 9 } }, h("span", { style: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", color: COR.cinza, textTransform: "uppercase" } }, "Para você")),
+      h(FaixaIndique, { onAbrir: () => abrir(indique) }),
+      detalhe ? h(Detalhe, { item: detalhe, ctx, ownerId: p.ownerId, studentId: p.studentId, onFechar: () => setDetalhe(null), onClique: () => api.registrar(p.ownerId, detalhe.id, p.studentId, "clique") }) : null) : null;
     const meus = cards.filter((d) => d.tipo !== "parceiro" && d.produto !== "indique");
     const parc = cards.filter((d) => d.tipo === "parceiro");
     const render = (d) => h(CartaoOferta, { key: d.id, item: d, ctx, especial: d.especial, onAbrir: () => abrir(d), onClique: d.id === "__mente" ? () => { api.registrar(p.ownerId, "__mente", p.studentId, "abriu"); window.location.href = "longevus-hub.html"; } : d.especial ? () => { api.registrar(p.ownerId, "__360", p.studentId, "abriu"); p.onIr && p.onIr("alimentacao"); } : () => api.registrar(p.ownerId, d.id, p.studentId, "clique") });

@@ -92,7 +92,7 @@
 <main>
   <span class="label">Consultoria online · Mulheres 50+</span>
   <h1>Garanta a sua vaga no <em id="nomeH1">50+ Leve</em></h1>
-  <p class="sub">Leva um minuto. Depois do pagamento, eu te chamo no WhatsApp para a sua avaliação inicial.</p>
+  <p class="sub">Leva um minuto. Depois do pagamento, o seu app já fica pronto para você começar.</p>
 
   <div class="resumo">
     <div class="nome" id="nomeResumo">50+ Leve · 6 meses</div>
@@ -111,11 +111,17 @@
 
   <!-- ETAPA 1 · DADOS -->
   <section class="card" id="etapaDados">
-    <h2>Seus dados</h2>
-    <p class="ajuda">Uso só para te identificar e combinar a sua avaliação.</p>
+    <h2>Seus dados e o seu acesso</h2>
+    <p class="ajuda">Com este e-mail e esta senha você entra no seu app de treino. Ele fica pronto logo depois do pagamento.</p>
     <div class="erro" id="erroDados" role="alert" hidden></div>
     <label><span>Seu nome</span><input id="nome" autocomplete="name" placeholder="Nome e sobrenome"></label>
     <label><span>Seu WhatsApp</span><input id="whats" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 90000-0000"></label>
+    <label><span>Seu e-mail</span><input id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" placeholder="voce@email.com"></label>
+    <div style="display:flex;gap:10px">
+      <label style="flex:1;min-width:0"><span>Crie uma senha</span><input id="senha" type="password" autocomplete="new-password" placeholder="mínimo 6"></label>
+      <label style="flex:1;min-width:0" id="boxSenha2"><span>Repita a senha</span><input id="senha2" type="password" autocomplete="new-password"></label>
+    </div>
+    <p style="font-size:12.5px;color:var(--muted);margin:-4px 0 16px" id="txtConta">Já tem conta no app? <button type="button" class="link" id="jaTenho" style="display:inline;margin:0;padding:0">Entrar com ela</button></p>
     <button class="btn" type="button" id="irPix">Pix à vista sem juros · <span id="valorBtn">R$ 1.497,00</span></button>
     <div class="ou"><span>ou</span></div>
     <button class="btn sec" type="button" id="irCartao" style="margin-top:0">Parcelar em até 10x no cartão</button>
@@ -137,17 +143,22 @@
     <button class="link" type="button" id="corrigir">Voltar e corrigir os dados</button>
   </section>
 
-  <!-- ETAPA 3 · FEITO -->
+  <!-- ETAPA 3 · PRONTO -->
   <section class="card feito" id="etapaFeito" hidden>
     <div class="selo"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2F6F4E" stroke-width="2.4"><path d="M5 12l4 4 10-10"/></svg></div>
-    <h2 id="tituloFeito">Vaga garantida!</h2>
-    <p class="ajuda" style="margin-bottom:0">Recebi o seu aviso. Agora é comigo.</p>
-    <div class="prox">
-      <div><b>1</b><span>Eu confiro o seu Pix, em até 1 dia útil.</span></div>
-      <div><b>2</b><span>Te chamo no WhatsApp e libero o seu acesso ao app.</span></div>
-      <div><b>3</b><span>Você faz a avaliação inicial, com o vídeo que mostra como medir a cintura.</span></div>
+    <h2 id="tituloFeito">Bem-vinda!</h2>
+    <p class="ajuda" style="margin-bottom:16px" id="txtFeito">Recebi o seu aviso de pagamento. Assim que eu confirmar, te aviso no WhatsApp.</p>
+    <div style="background:var(--dark);color:var(--white);padding:18px;text-align:left">
+      <div style="font-family:'Cormorant Garamond',serif;font-weight:300;font-size:23px;line-height:1.15;margin-bottom:6px">Coloque o app na tela do seu celular</div>
+      <p style="font-size:13.5px;line-height:1.5;color:rgba(253,252,250,.78);margin-bottom:12px">Abre como aplicativo, sem loja. É por ele que vamos treinar juntos nos 6 meses.</p>
+      <a class="btn" href="aluno.html?instalar=1">Baixar o app</a>
     </div>
-    <a class="btn" id="comprovante" target="_blank" rel="noopener noreferrer" href="#">Mandar o comprovante no WhatsApp</a>
+    <div class="prox">
+      <div><b>1</b><span>Responda a anamnese e assine o contrato no app.</span></div>
+      <div><b>2</b><span>Agende comigo a sua avaliação inicial.</span></div>
+      <div><b>3</b><span>Eu monto o seu treino a partir da avaliação.</span></div>
+    </div>
+    <a class="btn sec" href="aluno.html">Abrir o app agora</a>
   </section>
 
   <div class="garantia" id="garantia">
@@ -162,6 +173,7 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 // ═══ 50+ Leve · checkout (Pix + "Já paguei", mesmo fluxo do comprar.html) ═══
 // O valor vem do item da vitrine (ITEM_ID). Para mudar o preço, edite o item no painel.
@@ -236,23 +248,84 @@ const dadosOk = () => {
   const nome = $("nome").value.trim(), whats = $("whats").value;
   if (!nome) { erro("erroDados", "Digite o seu nome."); return false; }
   if (soDig(whats).length < 10) { erro("erroDados", "Digite o seu WhatsApp com DDD."); return false; }
+  if (!/^\S+@\S+\.\S+$/.test($("email").value.trim())) { erro("erroDados", "Digite um e-mail válido."); return false; }
+  if ($("senha").value.length < 6) { erro("erroDados", "A senha precisa ter pelo menos 6 caracteres."); return false; }
+  if (!temConta && $("senha").value !== $("senha2").value) { erro("erroDados", "As senhas não são iguais."); return false; }
   return true;
 };
+
+// ── Acesso ao app: cria a conta (ou entra) e já cadastra a aluna no programa ──
+const supa = window.supabase ? window.supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { storageKey: "lv-aluno-auth", persistSession: true, autoRefreshToken: true } }) : null;
+let temConta = false, contaPronta = false;
+$("jaTenho").addEventListener("click", () => {
+  temConta = !temConta;
+  $("boxSenha2").hidden = temConta;
+  $("senha").setAttribute("autocomplete", temConta ? "current-password" : "new-password");
+  $("senha").previousElementSibling.textContent = temConta ? "Sua senha" : "Crie uma senha";
+  $("jaTenho").textContent = temConta ? "Criar uma conta nova" : "Entrar com ela";
+  $("txtConta").firstChild.textContent = temConta ? "Primeira vez no app? " : "Já tem conta no app? ";
+  erro("erroDados");
+});
+["email", "senha", "senha2"].forEach((id) => $(id).addEventListener("input", () => erro("erroDados")));
+const traduz = (m) => /invalid login/i.test(m) ? "E-mail ou senha não conferem." : /already registered|already exists/i.test(m) ? "Este e-mail já tem conta. Toque em \"Entrar com ela\" e use a sua senha." : /rate limit/i.test(m) ? "Muitas tentativas. Espere um minuto e tente de novo." : "Não conseguimos criar o seu acesso. Confira os dados e tente de novo.";
+const garantirConta = async () => {
+  if (contaPronta) return true;
+  if (!supa) { erro("erroDados", "Sem conexão com o app. Recarregue a página."); return false; }
+  const email = $("email").value.trim().toLowerCase(), password = $("senha").value;
+  try {
+    let sess = null;
+    if (!temConta) {
+      const r = await supa.auth.signUp({ email, password });
+      if (r.error && !/already registered|already exists/i.test(r.error.message)) throw r.error;
+      sess = r.data && r.data.session;
+    }
+    if (!sess) {
+      const r2 = await supa.auth.signInWithPassword({ email, password });
+      if (r2.error) throw (temConta ? r2.error : new Error("already registered"));
+      sess = r2.data && r2.data.session;
+    }
+    if (!sess) throw new Error("sem sessão");
+    const r3 = await fetch(SUPA_URL + "/rest/v1/rpc/rpc_consultoria_signup", { method: "POST", headers: { apikey: SUPA_KEY, Authorization: "Bearer " + sess.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ p_item_id: ITEM_ID, p_nome: $("nome").value.trim(), p_whatsapp: soDig($("whats").value) }) });
+    if (!r3.ok) throw new Error(await r3.text());
+    contaPronta = true;
+    return true;
+  } catch (e) { erro("erroDados", traduz(String(e && e.message || e))); return false; }
+};
+const avisarPago = async (forma) => {
+  if (!supa) return;
+  const { data } = await supa.auth.getSession();
+  const t = data && data.session && data.session.access_token;
+  if (!t) return;
+  await fetch(SUPA_URL + "/rest/v1/rpc/rpc_consultoria_avisar_pago", { method: "POST", headers: { apikey: SUPA_KEY, Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify({ p_forma: forma }) });
+};
+const mostrarPronto = (nome, cartao) => {
+  $("tituloFeito").textContent = "Bem-vinda ao " + P.nome + (nome ? ", " + primeiro(nome) : "") + "!";
+  if (cartao) $("txtFeito").textContent = "Assim que eu confirmar o pagamento no cartão, te aviso no WhatsApp. O seu app já está liberado.";
+  etapa(3);
+};
+try { const f = JSON.parse(localStorage.getItem("c50_feito_" + ITEM_ID) || "null"); if (f && Date.now() - f.t < 3 * 86400000) mostrarPronto(f.nome, f.cartao); } catch (e) {}
 
 // Cartão: registra a intenção no painel (nome com "· cartão") e abre o link da InfinitePay.
 // O pagamento é confirmado no app da InfinitePay.
 $("irCartao").addEventListener("click", async () => {
   if (!dadosOk() || enviando) return;
-  enviando = true; $("irCartao").disabled = true; $("irCartao").textContent = "Abrindo o pagamento...";
+  enviando = true; $("irCartao").disabled = true; $("irCartao").textContent = "Criando o seu acesso...";
   const nome = $("nome").value.trim();
-  try { if (itemOk) await rpc("rpc_registrar_compra_publica", { p_item_id: ITEM_ID, p_nome: nome + " · cartão", p_whatsapp: soDig($("whats").value), p_presente: null }); } catch (e) {}
+  if (!(await garantirConta())) { enviando = false; $("irCartao").disabled = false; $("irCartao").textContent = "Parcelar em até 10x no cartão"; return; }
+  $("irCartao").textContent = "Abrindo o pagamento...";
+  try { await avisarPago("cartao"); } catch (e) {}
+  try { localStorage.setItem("c50_feito_" + ITEM_ID, JSON.stringify({ t: Date.now(), nome, cartao: true })); } catch (e) {}
   track("InitiateCheckout", { content_name: P.nome + " (cartão)", value: valor, currency: "BRL" });
   location.href = P.cartao || LINK_CARTAO;
   setTimeout(() => { enviando = false; $("irCartao").disabled = false; $("irCartao").textContent = "Parcelar em até 10x no cartão"; }, 4000);
 });
 
-$("irPix").addEventListener("click", () => {
-  if (!dadosOk()) return;
+$("irPix").addEventListener("click", async () => {
+  if (!dadosOk() || enviando) return;
+  enviando = true; $("irPix").disabled = true; const txtPix = $("irPix").innerHTML; $("irPix").textContent = "Criando o seu acesso...";
+  const ok = await garantirConta();
+  enviando = false; $("irPix").disabled = false; $("irPix").innerHTML = txtPix;
+  if (!ok) return;
   payload = pixPayload({ pixKey: pix.pix_key, merchantName: pix.pix_merchant_name || pix.nome, merchantCity: pix.pix_merchant_city, amount: valor, txid: P.txid });
   const qr = $("qr"); qr.innerHTML = "";
   if (payload && window.QRCode) { new window.QRCode(qr, { text: payload, width: 190, height: 190, colorDark: "#1C1812", colorLight: "#ffffff" }); $("semPix").hidden = true; $("copiar").hidden = false; }
@@ -274,12 +347,10 @@ $("jaPaguei").addEventListener("click", async () => {
   const nome = $("nome").value.trim(), whats = soDig($("whats").value);
   enviando = true; $("jaPaguei").disabled = true; $("jaPaguei").textContent = "Enviando..."; erro("erroPix");
   try {
-    if (!itemOk) throw new Error("item");
-    await rpc("rpc_registrar_compra_publica", { p_item_id: ITEM_ID, p_nome: nome, p_whatsapp: whats, p_presente: null });
+    await avisarPago("pix");
     track("Purchase", { content_name: P.nome, value: valor, currency: "BRL" });
-    $("tituloFeito").textContent = "Vaga garantida, " + primeiro(nome) + "!";
-    $("comprovante").href = waLink(pix.whatsapp, "Oi, Wellington! Sou " + nome + " e acabei de pagar o " + P.nome + " (" + brl(valor) + "). Segue o comprovante.");
-    etapa(3);
+    try { localStorage.setItem("c50_feito_" + ITEM_ID, JSON.stringify({ t: Date.now(), nome })); } catch (e) {}
+    mostrarPronto(nome, false);
   } catch (e) {
     erro("erroPix", "Não conseguimos enviar o seu aviso. Tente de novo ou mande o comprovante no WhatsApp.");
   }
