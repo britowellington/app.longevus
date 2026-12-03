@@ -552,6 +552,7 @@
     if (!d || d.tipo === "parceiro" || d.produto === "indique" || !d.id || String(d.id).indexOf("__") === 0) return null;
     const q = "?i=" + encodeURIComponent(d.id) + "&ctx=aluno&sid=" + encodeURIComponent(studentId || "") + "&oid=" + encodeURIComponent(ownerId || "");
     if (d.produto === "elo") return baseLink() + "elo60-venda.html" + q;
+    if (d.id === "vi_leve50" || d.id === "vi_forte50") return baseLink() + "leve50-venda.html" + q;
     if (d.produto === "mente" || d.produto === "l360") return baseLink() + "venda.html" + q;
     const txt = (d.planoNome || "") + " " + (d.titulo || "");
     if (/presencial|personal/i.test(txt) && !/consult/i.test(d.titulo || "")) return baseLink() + "venda.html?p=presencial&ctx=aluno";
@@ -1366,7 +1367,7 @@
             h("span", null, vencida ? "Vencida em " + d.validade.split("-").reverse().join("/") : on ? "No app" : "Pausada"),
             h("span", null, h("b", { style: { color: COR.escuro } }, m.viram), " viram · ", h("b", { style: { color: COR.escuro } }, m.abriram || 0), " abriram · ", h("b", { style: { color: COR.escuro } }, m.cliques), m.cliques === 1 ? " chamou" : " chamaram")),
           d.produto === "mente" ? (() => { const sx = (students || []).map((st) => situacaoMente(st, "mente")).filter(Boolean); const ag = sx.filter((x) => x.k === "aguardando").length, pg = sx.filter((x) => x.k === "pago" || x.k === "vencendo").length; return h("button", { type: "button", onClick: () => { setProdItem(d); setProdAba(ag ? "alunos" : "painel"); }, style: { width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, padding: "9px 11px", borderRadius: 10, border: "none", background: ag ? "#FFFBEB" : "#F8FAFC", color: ag ? "#B45309" : COR.escuro, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, h("span", null, pg + (pg === 1 ? " pago" : " pagos") + (ag ? " · " + ag + " aguardando Pix" : "")), h("span", { style: { color: COR.laranjaTxt } }, "Ver alunos e painel ›")); })() : null,
-          d.tipo !== "parceiro" && d.produto !== "indique" ? h(LinkVenda, { url: d.produto === "elo" ? baseLink() + "elo60-venda.html?i=" + encodeURIComponent(d.id) : baseLink() + "comprar.html?i=" + encodeURIComponent(d.id) }) : null);
+          d.tipo !== "parceiro" && d.produto !== "indique" ? h(LinkVenda, { url: d.produto === "elo" ? baseLink() + "elo60-venda.html?i=" + encodeURIComponent(d.id) : d.id === "vi_leve50" || d.id === "vi_forte50" ? baseLink() + "leve50-venda.html?i=" + encodeURIComponent(d.id) : baseLink() + "comprar.html?i=" + encodeURIComponent(d.id) }) : null);
       }));
   };
 
