@@ -143,7 +143,7 @@
       corpo = [
         h(Campo, { key: "a", t: "Data de nascimento" }, h(Texto, { valor: r.nascimento, onChange: set("nascimento"), tipo: "date" })),
         h(Campo, { key: "b", t: "Profissão e quantas horas por dia passa sentada" }, h(Texto, { valor: r.profissao, onChange: set("profissao"), ph: "Ex.: professora, umas 6 horas" })),
-        h(Campo, { key: "c", t: "Seu principal objetivo nesses 6 meses" }, h(Um, { opcoes: ["Emagrecer", "Diminuir a barriga", "Ganhar massa muscular", "Ganhar força e disposição", "Melhorar exames", "Outro"], valor: r.objetivo, onChange: set("objetivo") })),
+        h(Campo, { key: "c", t: "Seu principal objetivo nesses 6 meses" }, h(Um, { opcoes: forte ? ["Ganhar massa muscular", "Ganhar força", "Firmar braços e pernas", "Melhorar a postura", "Melhorar exames", "Outro"] : ["Emagrecer", "Diminuir a barriga", "Ganhar massa muscular", "Ganhar força e disposição", "Melhorar exames", "Outro"], valor: r.objetivo, onChange: set("objetivo") })),
         h(Campo, { key: "d", t: forte ? "Onde mais quer ver o resultado?" : "Quanto gostaria de perder de peso ou de cintura?", extra: forte ? null : "Pode ser uma estimativa" }, h(Texto, { valor: r.meta, onChange: set("meta"), ph: forte ? "Ex.: braços e pernas mais firmes" : "Ex.: 8 kg, ou 6 cm de cintura" })),
         h(Campo, { key: "e", t: "Por que isso é importante para você agora?" }, h(Texto, { valor: r.porque, onChange: set("porque") }))
       ];
@@ -224,7 +224,7 @@
     } else if (etapa === 7) {
       const decl = ["As informações são verdadeiras e vou avisar se algo mudar na minha saúde.", "Entendo que o " + NOME + " é um programa de exercícios e não substitui acompanhamento médico ou nutricional.", "Se marquei \"Sim\" na segurança, vou enviar a liberação médica antes de começar.", "Autorizo o uso destes dados de saúde só para montar e acompanhar o meu treino (LGPD)."];
       corpo = [
-        h(Campo, { key: "a", t: "O que já tentou antes para emagrecer?", extra: "O que funcionou e o que não" }, h(Texto, { valor: r.tentouAntes, onChange: set("tentouAntes") })),
+        h(Campo, { key: "a", t: forte ? "O que já tentou antes para ganhar massa muscular?" : "O que já tentou antes para emagrecer?", extra: "O que funcionou e o que não" }, h(Texto, { valor: r.tentouAntes, onChange: set("tentouAntes") })),
         h(Campo, { key: "b", t: "O que costuma fazer você desistir?" }, h(Texto, { valor: r.desiste, onChange: set("desiste") })),
         h(Campo, { key: "c", t: "Daqui a 6 meses, o que precisa ter mudado para valer a pena?" }, h(Texto, { valor: r.valeuPena, onChange: set("valeuPena") })),
         h(Campo, { key: "d", t: "De 0 a 10, quanto está comprometida agora?" }, h(Um, { opcoes: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], valor: r.compromisso, onChange: set("compromisso") })),
