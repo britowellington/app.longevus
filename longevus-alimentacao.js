@@ -912,8 +912,13 @@
     const fixa = plano.metaFixa ? nutriNum(plano.metaFixa) : null;
     if (fixa) return { tmb: t, fator, rotina, rotinaExtra: rotina - t.v, exercicio: ex, gasto, sinal: 0, ajuste: 0, meta: Math.round(fixa), travou: false, fixa: true };
     let meta = gasto + sinal * ajuste;
+    let bonus = 0;
+    if (sinal < 0 && meta > rotina) {
+      bonus = meta - rotina;
+      meta = rotina;
+    }
     const travou = false;
-    return { tmb: t, fator, rotina, rotinaExtra: rotina - t.v, exercicio: ex, gasto, sinal, ajuste, meta: Math.round(meta), travou };
+    return { tmb: t, fator, rotina, rotinaExtra: rotina - t.v, exercicio: ex, gasto, sinal, ajuste, meta: Math.round(meta), travou, bonus: Math.round(bonus) };
   };
   const EnergiaChip = ({ ativo, onClick, children, style }) => /* @__PURE__ */ React.createElement("button", { type: "button", onClick, style: { minHeight: 44, padding: "0 10px", borderRadius: 12, border: "1.5px solid " + (ativo ? NUTRI_ESCURO : "#e2e8f0"), background: ativo ? NUTRI_ESCURO : "#fff", color: ativo ? "#fff" : NUTRI_ESCURO, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", ...style || {} } }, children);
   const EnergiaPlanoEditor = ({ base, metas, studentId, ownerId, exercicioMedio, onSalvo, onCancelar }) => {
@@ -1335,7 +1340,9 @@
             "meta ", h("b", { style: { color: "#fff" } }, nutriFmt(metaKcal)), h("br", null),
             resta >= 0 ? "faltaram " : "passou ", h("b", { style: { color: resta >= 0 ? "#fff" : "#F87171" } }, nutriFmt(Math.abs(resta))),
             e && !e.semTmb && e.gasto ? h("span", null, h("br", null), "gasto estimado ", h("b", { style: { color: "#fff" } }, nutriFmt(e.gasto))) : null) : null),
-        metaKcal ? h("div", { style: { height: 7, borderRadius: 4, background: "#334155", marginTop: 10, overflow: "hidden" } }, h("div", { style: { width: Math.min(100, Math.round(tot.kcal / metaKcal * 100)) + "%", height: 7, borderRadius: 4, background: resta < 0 ? "#F87171" : resta < metaKcal * 0.15 ? "#FBBF24" : NUTRI_LARANJA } })) : null),
+        metaKcal ? h("div", { style: { height: 7, borderRadius: 4, background: "#334155", marginTop: 10, overflow: "hidden" } }, h("div", { style: { width: Math.min(100, Math.round(tot.kcal / metaKcal * 100)) + "%", height: 7, borderRadius: 4, background: resta < 0 ? "#F87171" : resta < metaKcal * 0.15 ? "#FBBF24" : NUTRI_LARANJA } })) : null,
+        e && !e.semTmb && e.bonus > 0 ? h("div", { style: { marginTop: 10, background: "rgba(134,239,172,0.14)", color: "#86EFAC", borderRadius: 10, padding: "7px 10px", fontSize: 12, fontWeight: 700, lineHeight: 1.4 } }, "Treino passou do déficit planejado em " + nutriFmt(e.bonus) + " kcal. Fica como bônus: o aluno não recebe comida a mais.") : null,
+        e && !e.semTmb && e.sinal < 0 && dia < hoje && tot.kcal > 0 && e.gasto - tot.kcal >= e.ajuste + 500 ? h("div", { style: { marginTop: 8, background: "rgba(251,191,36,0.16)", color: "#FBBF24", borderRadius: 10, padding: "7px 10px", fontSize: 12, fontWeight: 700, lineHeight: 1.4 } }, "Déficit real de " + nutriFmt(e.gasto - tot.kcal) + " kcal, " + nutriFmt(e.gasto - tot.kcal - e.ajuste) + " acima do planejado. Vale conversar com o aluno ou com o nutricionista.") : null),
       h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginTop: 10 } }, NUTRI_MACROS.map((mc) => {
         const v = tot[mc.k], mt = nutriNum(m[mc.k]);
         const es = macroEstado(mc.k, v, mt);
