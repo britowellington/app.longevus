@@ -51,6 +51,11 @@ h1,h2{font-family:Syne,"DM Sans",sans-serif;margin:0;line-height:1.1;text-wrap:b
 .msg{margin-top:12px;border-radius:12px;padding:12px 14px;font-size:15px}
 .msg.ok{background:#123326;color:#9fe3c2}.msg.err{background:#3a1a15;color:#ffb4a6}
 button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.esp{display:inline-block;margin-top:16px;background:var(--or);color:#fff;font-size:12px;font-weight:700;border-radius:999px;padding:4px 11px}
+.att{background:#fff7f2;border:1px solid #f6d3c0;border-radius:18px;padding:18px 20px 8px;margin:0 0 14px}
+.att .h2{font-family:Syne,"DM Sans",sans-serif;font-size:20px;margin:0}
+.fl{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #f3d9cb;font-size:15px;line-height:1.4}
+.fl em{flex:none;font-style:normal;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;margin-top:1px}
 .state{min-height:70vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
 .state h1{font-size:26px;margin:14px 0 8px}.state p{color:var(--mut);max-width:420px;margin:0 auto}
 footer{color:var(--mut);font-size:13px;text-align:center;padding:10px 16px 40px}footer b{color:var(--or);font-weight:500}
@@ -76,36 +81,79 @@ const ring = (i) => { const C = 2 * Math.PI * 30, v = Math.max(0, Math.min(100, 
 const teste = (t) => '<div class="row"><b>' + esc(t.nome) + " · " + esc(t.valor) + (t.unid ? " " + esc(t.unid) : "") + "</b>" + (t.rotulo ? '<em style="color:' + cor(t.cor) + ";background:" + cor(t.cor) + '1f">' + esc(t.rotulo) + "</em>" : "<span></span>") + (t.desc ? "<p>" + esc(t.desc) + "</p>" : "") + "</div>";
 const kv = (l) => '<dl class="kv">' + l.map(([k, v]) => "<dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd>").join("") + "</dl>";
 
+const MOD = {
+  nutricao: { nome: "Nutrição", aneis: ["gordura", "func", "cv"], ordem: ["composicao", "anamnese", "funcional", "cognitivo"], prio: ["gordura", "visceral", "cintura", "preens", "panturr", "diabetes", "sarc"],
+    chips: ["Plano alimentar iniciado", "Ajustar proteína", "Suplementação", "Pedi exames", "Retorno em 30 dias"], campos: [["Meta de proteína", "Ex.: 1,2 g/kg por dia"], ["Meta de calorias", "Ex.: 1.600 kcal"]] },
+  geriatria: { nome: "Geriatria", aneis: ["cv", "func", "cog"], ordem: ["anamnese", "funcional", "cognitivo", "composicao"], prio: ["press", "hipert", "tug", "sppb", "preens", "mmse", "dupla", "quedas", "diabetes"],
+    chips: ["Liberado para treino", "Liberado com restrições", "Ajustei medicação", "Pedi exames", "Encaminhei"], campos: [["Restrições ao exercício", "Ex.: PA acima de 160/100, não treinar"], ["Medicação alterada", "Ex.: suspendi um medicamento"]] },
+  fisioterapia: { nome: "Fisioterapia", aneis: ["func", "fit", "cv"], ordem: ["anamnese", "funcional", "composicao", "cognitivo"], prio: ["dor", "sentar e levantar", "equil", "tug", "alcan", "marcha", "quedas"],
+    chips: ["Palmilha prescrita", "Reabilitação iniciada", "Evitar impacto", "Liberado sem restrições", "Retorno agendado"], campos: [["Evitar no treino", "Ex.: agachamento abaixo de 90°, saltos"], ["Previsão de retorno", "Ex.: palmilha pronta em 20/12"]] },
+  geral: { nome: "", aneis: ["cv", "func", "cog"], ordem: ["anamnese", "funcional", "composicao", "cognitivo"], prio: [],
+    chips: ["Atendimento realizado", "Ajuste de conduta", "Pedi exames", "Encaminhei", "Retorno agendado"], campos: [] }
+};
+const sev = (hex) => { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(String(hex || "")); if (!m) return 0; const r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16); if (g > r) return 0; if (r > 150 && g < 110) return 2; if (r > 150 && b < 120) return 1; return 0; };
+function pontos(s, M) {
+  const c = [];
+  const tst = [].concat((s.funcional && s.funcional.testes) || [], (s.cognitivo && s.cognitivo.testes) || []);
+  tst.forEach((t) => { const v = sev(t.cor); if (v) c.push({ v, txt: t.nome + ": " + t.valor + (t.unid ? " " + t.unid : "") + ". " + (t.rotulo || "") + (t.desc ? ". " + t.desc : "") }); });
+  const an = s.anamnese, cp = s.composicao && s.composicao.num, sx = s.aluno && s.aluno.sexo;
+  if (an) {
+    if (an.dor) c.push({ v: M === MOD.fisioterapia ? 2 : 1, txt: "Dor relatada: " + an.dor + "." });
+    (an.fatores || []).forEach((f) => c.push({ v: 1, txt: f + " informado na anamnese." }));
+    if (an.quedas && !/^(0|n[aã]o|nenhum)/i.test(an.quedas)) c.push({ v: 2, txt: "Quedas no último ano: " + an.quedas + "." });
+  }
+  if (cp) {
+    if (cp.gordura != null && cp.gordura >= (sx === "Masculino" ? 25 : 35)) c.push({ v: 2, txt: "Gordura corporal " + String(cp.gordura).replace(".", ",") + "%, acima da faixa recomendada." });
+    if (cp.visceral != null && cp.visceral >= 10) c.push({ v: cp.visceral >= 13 ? 2 : 1, txt: "Gordura visceral " + cp.visceral + "." });
+    if (cp.cintura != null && cp.cintura >= (sx === "Masculino" ? 102 : 88)) c.push({ v: 1, txt: "Cintura " + cp.cintura + " cm, risco cardiometabólico aumentado." });
+  }
+  const pr = (x) => { const t = x.txt.toLowerCase(); const i = M.prio.findIndex((k) => t.includes(k)); return i < 0 ? 99 : i; };
+  return c.sort((a, b) => pr(a) - pr(b) || b.v - a.v).slice(0, 3);
+}
+function aneis(s, M) {
+  const ind = (s.resumo && s.resumo.indices) || [], cp = s.composicao && s.composicao.num, sx = s.aluno && s.aluno.sexo;
+  const out = [];
+  M.aneis.forEach((k) => {
+    if (k === "gordura") { if (cp && cp.gordura != null) { const lim = sx === "Masculino" ? 25 : 35, alta = cp.gordura >= lim, lim2 = sx === "Masculino" ? 20 : 30; out.push({ nome: "Gordura corporal", valor: cp.gordura, rotulo: alta ? "Alta" : cp.gordura >= lim2 ? "Limite" : "Adequada", cor: alta ? "#d4513a" : cp.gordura >= lim2 ? "#d99a1a" : "#1f9a65" }); } return; }
+    const i = ind.find((x) => x.k === k); if (i) out.push(i);
+  });
+  ind.forEach((i) => { if (out.length < 3 && !out.includes(i) && !M.aneis.includes(i.k)) out.push(i); });
+  return out.slice(0, 3);
+}
 function render(d) {
   const s = d.snapshot || {}, al = s.aluno || {}, p = d.profissional || {}, it = d.itens || [];
+  const M = MOD[s.modelo] || MOD.geral;
   const secs = [];
   const nav = [];
+  const bloco = {};
   if (s.recado) { nav.push(["recado", "Recado"]); secs.push('<section class="card" id="recado"><h2>Recado do personal</h2><p class="sub">Escrito ao compartilhar</p><div class="note">' + esc(s.recado) + "</div></section>"); }
   if (s.anamnese) {
-    nav.push(["anamnese", "Anamnese"]);
     const parq = s.resumo && s.resumo.parq ? [["PAR-Q", s.resumo.parq === "positivo" ? "Positivo, avaliação médica recomendada" : "Negativo, sem contraindicações"]] : [];
-    secs.push('<section class="card" id="anamnese"><h2>Anamnese</h2><p class="sub">Informada na avaliação de ' + esc(dataBR(s.anamnese.data)) + "</p>" + ((s.anamnese.fatores || []).length ? '<div class="tags">' + s.anamnese.fatores.map((f) => '<span class="tag">' + esc(f) + "</span>").join("") + "</div>" : "") + kv(parq.concat(s.anamnese.itens || [])) + "</section>");
+    bloco.anamnese = ["Anamnese", '<section class="card" id="anamnese"><h2>Anamnese</h2><p class="sub">Informada na avaliação de ' + esc(dataBR(s.anamnese.data)) + "</p>" + ((s.anamnese.fatores || []).length ? '<div class="tags">' + s.anamnese.fatores.map((f) => '<span class="tag">' + esc(f) + "</span>").join("") + "</div>" : "") + kv(parq.concat(s.anamnese.itens || [])) + "</section>"];
   }
-  if (s.composicao && (s.composicao.itens || []).length) { nav.push(["composicao", "Composição"]); secs.push('<section class="card" id="composicao"><h2>Composição corporal</h2><p class="sub">Registro de ' + esc(dataBR(s.composicao.data)) + "</p>" + kv(s.composicao.itens) + "</section>"); }
-  if (s.funcional && (s.funcional.testes || []).length) { nav.push(["funcional", "Funcional"]); secs.push('<section class="card" id="funcional"><h2>Capacidade funcional</h2><p class="sub">Testes validados para 50+ · ' + esc(dataBR(s.funcional.data)) + "</p>" + s.funcional.testes.map(teste).join("") + "</section>"); }
-  if (s.cognitivo && (s.cognitivo.testes || []).length) { nav.push(["cognitivo", "Cognitivo"]); secs.push('<section class="card" id="cognitivo"><h2>Avaliação cognitiva</h2><p class="sub">Bateria Longevus · ' + esc(dataBR(s.cognitivo.data)) + "</p>" + s.cognitivo.testes.map(teste).join("") + "</section>"); }
+  if (s.composicao && (s.composicao.itens || []).length) { bloco.composicao = ["Composição", '<section class="card" id="composicao"><h2>Composição corporal</h2><p class="sub">Registro de ' + esc(dataBR(s.composicao.data)) + "</p>" + kv(s.composicao.itens) + "</section>"]; }
+  if (s.funcional && (s.funcional.testes || []).length) { bloco.funcional = ["Funcional", '<section class="card" id="funcional"><h2>Capacidade funcional</h2><p class="sub">Testes validados para 50+ · ' + esc(dataBR(s.funcional.data)) + "</p>" + s.funcional.testes.map(teste).join("") + "</section>"]; }
+  if (s.cognitivo && (s.cognitivo.testes || []).length) { bloco.cognitivo = ["Cognitivo", '<section class="card" id="cognitivo"><h2>Avaliação cognitiva</h2><p class="sub">Bateria Longevus · ' + esc(dataBR(s.cognitivo.data)) + "</p>" + s.cognitivo.testes.map(teste).join("") + "</section>"]; }
+  M.ordem.forEach((k) => { if (bloco[k]) { nav.push([k, bloco[k][0]]); secs.push(bloco[k][1]); } });
+  const pts = pontos(s, M);
+  if (pts.length) secs.unshift('<section class="att" id="destaques"><h2 class="h2">O que importa para você</h2><p class="sub">Destaques da avaliação' + (M.nome ? " para " + esc(M.nome.toLowerCase()) : "") + "</p>" + pts.map((p) => '<div class="fl"><em style="' + (p.v === 2 ? "background:#f9e3df;color:#a8321f" : "background:#fbf1dc;color:#8a5d06") + '">Atenção</em><span>' + esc(p.txt) + "</span></div>").join("") + "</section>");
   if (!secs.length) secs.push('<section class="card"><h2>Sem dados</h2><p class="sub">Os itens compartilhados ainda não têm registros.</p></section>');
   nav.push(["devolutiva", "Devolutiva"]);
   const consent = d.consentimento_modo === "presencial" ? "Autorizado pessoalmente em " + dataBR(d.consentido_em) : "Autorizado pelo aluno no app em " + dataBR(d.consentido_em) + (horaBR(d.consentido_em) ? " às " + horaBR(d.consentido_em) : "");
-  const ind = (s.resumo && s.resumo.indices) || [];
-  const dev = d.devolutiva || {};
-  const CHIPS = ["Plano iniciado", "Ajuste de conduta", "Pedi exames", "Encaminhei a outro profissional", "Retorno agendado"];
+  const ind = aneis(s, M);
+  const dev = d.devolutiva || {}, dc = dev.campos || {};
+  const CHIPS = M.chips;
   app.innerHTML =
     '<header class="hero"><div class="wrap"><div class="brand"><img src="logo-wb-claro.png" alt="Wellington Brito Personal Trainer"><span>Somente leitura</span></div>' +
     '<div class="seal"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E8581A" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><div>Compartilhado com <strong>' + esc(d.parceiro) + "</strong>. " + esc(consent) + ". Link válido até " + esc(dataBR(d.expira_em)) + ".</div></div>" +
-    '<div class="who"><small>Aluno</small><h1>' + esc(al.nome) + "</h1><p>" + esc([al.idade ? al.idade + " anos" : "", al.sexo].filter(Boolean).join(" · ")) + (s.resumo && s.resumo.data ? " · Avaliado em " + esc(dataBR(s.resumo.data)) : "") + "</p></div>" +
-    (ind.length && (it.includes("funcional") || it.includes("anamnese")) ? '<div class="rings">' + ind.map(ring).join("") + "</div>" : "") +
+    '<div class="who">' + (M.nome ? '<span class="esp">Leitura para ' + esc(M.nome) + "</span>" : "") + '<h1 style="margin-top:10px">' + esc(al.nome) + "</h1><p>" + esc([al.idade ? al.idade + " anos" : "", al.sexo].filter(Boolean).join(" · ")) + (s.resumo && s.resumo.data ? " · Avaliado em " + esc(dataBR(s.resumo.data)) : "") + "</p></div>" +
+    (ind.length ? '<div class="rings">' + ind.map(ring).join("") + "</div>" : "") +
     "</div></header>" +
     '<main class="wrap"><nav class="nav" aria-label="Seções">' + nav.map(([id, t]) => '<a href="#' + id + '">' + esc(t) + "</a>").join("") + "</nav>" + secs.join("") +
     '<section class="card dev" id="devolutiva"><h2>Sua devolutiva</h2><p class="sub">Vai direto para a ficha do aluno no painel do personal.' + (d.devolutiva_em ? " Última enviada em " + esc(dataBR(d.devolutiva_em)) + "." : "") + "</p>" +
     '<form id="f"><label for="autor">Seu nome</label><input id="autor" maxlength="120" value="' + esc(dev.autor || "") + '"><label>Conduta</label><div class="chips" id="chips">' +
     CHIPS.map((c) => '<button type="button" aria-pressed="' + ((dev.conduta || []).includes(c) ? "true" : "false") + '">' + esc(c) + "</button>").join("") +
-    '</div><label for="txt">Observações para o treino</label><textarea id="txt" maxlength="3000" placeholder="Ex.: meta de proteína, restrições, cuidados no treino.">' + esc(dev.texto || "") + '</textarea><button class="send" type="submit">Enviar devolutiva</button><div id="ret"></div></form></section></main>' +
+    '</div>' + M.campos.map(([l, ph], i) => '<label for="cp' + i + '">' + esc(l) + '</label><input id="cp' + i + '" data-l="' + esc(l) + '" maxlength="300" placeholder="' + esc(ph) + '" value="' + esc(dc[l] || "") + '">').join("") + '<label for="txt">Observações e recomendações</label><textarea id="txt" maxlength="3000" placeholder="Escreva aqui suas observações ou recomendações.">' + esc(dev.texto || "") + '</textarea><button class="send" type="submit">Enviar devolutiva</button><div id="ret"></div></form></section></main>' +
     "<footer>Avaliação por " + esc(p.nome || "Wellington Brito") + " · Personal Trainer" + (p.cref ? " · CREF " + esc(String(p.cref).replace(/^CREF\s*/i, "")) : "") + " · <b>" + esc(p.especialidade || "Envelhecimento e Longevidade") + "</b><br>Dados de saúde compartilhados com autorização do aluno. Não repasse este link.</footer>";
 
   document.getElementById("chips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"); });
@@ -114,9 +162,10 @@ function render(d) {
     const btn = e.target.querySelector(".send"), ret = document.getElementById("ret");
     const conduta = [...document.querySelectorAll("#chips button[aria-pressed=true]")].map((b) => b.textContent);
     const texto = document.getElementById("txt").value.trim(), autor = document.getElementById("autor").value.trim();
-    if (!texto && !conduta.length) { ret.className = "msg err"; ret.textContent = "Marque uma conduta ou escreva uma observação."; return; }
+    const campos = {}; document.querySelectorAll("input[data-l]").forEach((x) => { if (x.value.trim()) campos[x.dataset.l] = x.value.trim(); });
+    if (!texto && !conduta.length && !Object.keys(campos).length) { ret.className = "msg err"; ret.textContent = "Marque uma conduta ou escreva uma observação."; return; }
     btn.disabled = true; btn.textContent = "Enviando...";
-    rpc("rpc_compart_devolutiva", { p_token: token, p_dados: { conduta, texto, autor } })
+    rpc("rpc_compart_devolutiva", { p_token: token, p_dados: { conduta, campos, texto, autor } })
       .then((r) => { ret.className = r === "ok" ? "msg ok" : "msg err"; ret.textContent = r === "ok" ? "Devolutiva enviada. Obrigado!" : "Este link não aceita mais devolutiva."; })
       .catch(() => { ret.className = "msg err"; ret.textContent = "Não consegui enviar. Tente de novo em instantes."; })
       .finally(() => { btn.disabled = false; btn.textContent = "Enviar devolutiva"; });

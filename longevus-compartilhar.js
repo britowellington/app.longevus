@@ -16,6 +16,14 @@
     ["cognitivo", "Avaliação cognitiva", "MMSE, dupla tarefa, fluência e dígitos"]
   ];
   const VALIDADES = [[15, "15 dias"], [30, "30 dias"], [90, "90 dias"]];
+  const MODELOS = [["nutricao", "Nutrição"], ["geriatria", "Geriatria"], ["fisioterapia", "Fisioterapia"], ["geral", "Geral"]];
+  const adivinharModelo = (t) => {
+    const x = String(t || "").toLowerCase();
+    if (/nutri/.test(x)) return "nutricao";
+    if (/fisio|palmilh|pilates|ortop|quiropr|osteop/.test(x)) return "fisioterapia";
+    if (/geriat|m[eé]dic|cl[ií]nic|cardio|endocrin|neuro/.test(x)) return "geriatria";
+    return "geral";
+  };
 
   const fn = (nome) => { try { const f = eval(nome); return typeof f === "function" ? f : null; } catch (e) { return null; } };
   const cls = (nome, ...args) => { const f = fn(nome); if (!f) return null; try { return f(...args); } catch (e) { return null; } };
@@ -27,16 +35,17 @@
   const wa = (num) => { let d = soDig(num); if (!d) return ""; if (d.length <= 11) d = "55" + d; return d; };
 
   // ---------- Retrato dos dados (montado no painel) ----------
-  function montarSnapshot(st, a, antro, itens, recado) {
+  function montarSnapshot(st, a, antro, itens, recado, modelo) {
     const sex = st.sex || "";
-    const s = { versao: 1, geradoEm: new Date().toISOString(), recado: (recado || "").trim(),
+    const s = { versao: 2, modelo: modelo || "geral", geradoEm: new Date().toISOString(), recado: (recado || "").trim(),
       aluno: { nome: st.name || "", idade: idade(st.dob), sexo: sex === "M" ? "Masculino" : sex === "F" ? "Feminino" : "" } };
     if (a) {
       const cv = Math.max(0, Math.round(100 - ((a.aha && a.aha.score) || 0) / 13 * 100));
       const ind = [];
-      if (a.aha) ind.push({ nome: "Risco cardiovascular", valor: cv, ...tom(cls("classifyCV", cv)) });
-      if (a.functional && a.functional.score) ind.push({ nome: "Capacidade funcional", valor: Math.round(a.functional.score), ...tom(cls("classifyFunctional", a.functional.score)) });
-      if (a.cognitiveData && a.cognitiveData.score > 0 && itens.includes("cognitivo")) ind.push({ nome: "Capacidade cognitiva", valor: Math.round(a.cognitiveData.score), ...tom(cls("classifyCognitive", a.cognitiveData.score)) });
+      if (a.aha) ind.push({ k: "cv", nome: "Risco cardiovascular", valor: cv, ...tom(cls("classifyCV", cv)) });
+      if (a.functional && a.functional.score) ind.push({ k: "func", nome: "Capacidade funcional", valor: Math.round(a.functional.score), ...tom(cls("classifyFunctional", a.functional.score)) });
+      if (a.physical && a.physical.score) ind.push({ k: "fit", nome: "Aptidão física", valor: Math.round(a.physical.score), ...tom(cls("classifyFitness", a.physical.score)) });
+      if (a.cognitiveData && a.cognitiveData.score > 0 && itens.includes("cognitivo")) ind.push({ k: "cog", nome: "Capacidade cognitiva", valor: Math.round(a.cognitiveData.score), ...tom(cls("classifyCognitive", a.cognitiveData.score)) });
       s.resumo = { data: a.date || "", indices: ind, parq: a.parqApplied ? (a.parqFailed ? "positivo" : "negativo") : "" };
     }
     if (itens.includes("anamnese") && a) {
@@ -49,7 +58,7 @@
         ["Alimentação (relato)", an.dietQuality], ["Álcool", [an.alcohol, an.alcoholFreq].filter(tem).join(", ")], ["Tabagismo", an.smoking],
         ["Estresse", an.stressLevel], ["Atividade física", [an.physActivityType, an.physActivityFreq].filter(tem).join(", ")], ["Objetivos", an.goals], ["Observações", an.observations]
       ].filter(([, v]) => tem(v)).map(([k, v]) => [k, String(v)]);
-      s.anamnese = { data: a.date || "", fatores, itens: L };
+      s.anamnese = { data: a.date || "", fatores, itens: L, dor: tem(an.painLocation) ? String(an.painLocation) : "", quedas: a.functional && tem(a.functional.falls) ? String(a.functional.falls) : "" };
     }
     if (itens.includes("funcional") && a) {
       const p = a.physical || {};
@@ -83,7 +92,8 @@
         ["Cintura", r.tronco && tem(r.tronco.cintura) ? r.tronco.cintura + " cm" : tem(ah.waist) ? ah.waist + " cm" : ""], ["Quadril", r.tronco && tem(r.tronco.quadril) ? r.tronco.quadril + " cm" : tem(ah.hip) ? ah.hip + " cm" : ""],
         ["Relação cintura-quadril", r.rcq], ["Relação cintura-estatura", r.rcest]
       ].filter(([, v]) => tem(v)).map(([k, v]) => [k, String(v)]);
-      s.composicao = { data: r.date || (a && a.date) || "", itens: L };
+      const nn = (v) => { const n = parseFloat(String(v == null ? "" : v).replace(",", ".")); return isNaN(n) ? null : n; };
+      s.composicao = { data: r.date || (a && a.date) || "", itens: L, num: { gordura: nn(b.gordura), mmePct: nn(b.mmePct), visceral: nn(b.visceral), cintura: nn(r.tronco && r.tronco.cintura) || nn(ah.waist) } };
     }
     return s;
   }
@@ -150,6 +160,7 @@
           d ? h("div", { style: { marginTop: 10, background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: 10, padding: "10px 12px" } },
             h("div", { style: { fontSize: 11, fontWeight: 800, color: LAR_TXT, marginBottom: 4 } }, "Devolutiva do parceiro · " + dataBR(c.devolutiva_em)),
             (d.conduta || []).length ? h("div", { style: { fontSize: 12.5, fontWeight: 700, color: ESC, marginBottom: 4 } }, d.conduta.join(" · ")) : null,
+            Object.entries(d.campos || {}).map(([k, v]) => h("div", { key: k, style: { fontSize: 12.5, color: "#334155", marginBottom: 3 } }, h("b", null, k + ": "), String(v))),
             d.texto ? h("div", { style: { fontSize: 13, color: "#334155", whiteSpace: "pre-wrap", lineHeight: 1.5 } }, d.texto) : null) : null,
           ativo ? h("div", { style: { display: "flex", gap: 8, marginTop: 12 } },
             h("button", { type: "button", onClick: () => setCriado(c), style: btn(LAR_TXT, "#fff4ee", { flex: 1 }) }, "Enviar link"),
@@ -167,6 +178,7 @@
     const [modo, setModo] = useState(st.portalEmail ? "app" : "presencial");
     const [declaro, setDeclaro] = useState(false);
     const [recado, setRecado] = useState("");
+    const [modelo, setModelo] = useState(() => adivinharModelo(parceiros[0] ? parceiros[0].esp + " " + parceiros[0].nome : ""));
     const [salvando, setSalvando] = useState(false);
     const [erro, setErro] = useState("");
     const par = parceiros.find((p) => p.id === pid);
@@ -191,7 +203,7 @@
           const recs = (r.data || []).map((x) => x.data).filter((x) => x && x.status !== "pendente" && x.status !== "recusado").sort((x, y) => String(y.date || "").localeCompare(String(x.date || "")));
           antro = recs[0] || null;
         }
-        const snapshot = montarSnapshot(st, a, antro, itens, recado);
+        const snapshot = montarSnapshot(st, a, antro, itens, recado, modelo);
         const exp = new Date(); exp.setDate(exp.getDate() + dias);
         const row = { owner_id: uid, student_id: st.id, parceiro_id: par ? par.id : null, parceiro_nome: pNome, parceiro_whatsapp: par ? par.whats : whats, itens, snapshot, expira_em: exp.toISOString(),
           status: modo === "presencial" ? "autorizado" : "aguardando", consentimento_modo: modo === "presencial" ? "presencial" : null, consentido_em: modo === "presencial" ? new Date().toISOString() : null };
@@ -207,12 +219,15 @@
         h("div", { style: { fontWeight: 800, fontSize: 16, color: ESC } }, "Novo compartilhamento"),
         h("button", { type: "button", onClick: onCancelar, style: btn(CINZA, "#f1f5f9", { padding: "8px 12px" }) }, "← Voltar")),
       h("label", { style: lbl }, "Parceiro"),
-      h("select", { value: pid, onChange: (e) => setPid(e.target.value), style: inp },
+      h("select", { value: pid, onChange: (e) => { const v = e.target.value; setPid(v); const p = parceiros.find((x) => x.id === v); if (p) setModelo(adivinharModelo(p.esp + " " + p.nome)); }, style: inp },
         parceiros.map((p) => h("option", { key: p.id, value: p.id }, p.nome + (p.esp ? " · " + p.esp : ""))),
         h("option", { value: "outro" }, "Outro profissional")),
       pid === "outro" ? h("div", null,
-        h("input", { value: nome, onChange: (e) => setNome(e.target.value), placeholder: "Nome e especialidade", style: { ...inp, marginTop: 8 } }),
+        h("input", { value: nome, onChange: (e) => { setNome(e.target.value); setModelo(adivinharModelo(e.target.value)); }, placeholder: "Nome e especialidade", style: { ...inp, marginTop: 8 } }),
         h("input", { value: whats, onChange: (e) => setWhats(e.target.value), placeholder: "WhatsApp (opcional)", inputMode: "tel", style: { ...inp, marginTop: 8 } })) : null,
+      h("label", { style: lbl }, "Página do parceiro"),
+      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6 } }, MODELOS.map(([v, t]) => h("button", { key: v, type: "button", onClick: () => setModelo(v), style: btn(modelo === v ? "#fff" : "#475569", modelo === v ? LAR : "#f1f5f9") }, t))),
+      h("div", { style: { fontSize: 11.5, color: CINZA, marginTop: 6, lineHeight: 1.5 } }, "Muda os destaques, a ordem das seções e as condutas da devolutiva. Escolhido pela especialidade do parceiro."),
       h("label", { style: lbl }, "O que compartilhar"),
       ITENS.map(([k, t, d]) => h("button", { key: k, type: "button", onClick: () => toggle(k), style: { display: "flex", gap: 10, alignItems: "flex-start", width: "100%", textAlign: "left", background: itens.includes(k) ? "#fff4ee" : "#fff", border: "1.5px solid " + (itens.includes(k) ? LAR : BORDA), borderRadius: 10, padding: "10px 12px", marginBottom: 6, cursor: "pointer", fontFamily: "inherit" } },
         h("span", { style: { width: 20, height: 20, borderRadius: 6, flexShrink: 0, background: itens.includes(k) ? LAR : "#fff", border: "1.5px solid " + (itens.includes(k) ? LAR : "#cbd5e1"), color: "#fff", fontSize: 13, lineHeight: "18px", textAlign: "center" } }, itens.includes(k) ? "✓" : ""),
@@ -283,5 +298,5 @@
         h("button", { type: "button", disabled: ocupado === c.id, onClick: () => responder(c.id, "revogar"), style: btn(CINZA, "#f1f5f9", { padding: "8px 10px", fontSize: 12 }) }, "Parar"))));
   }
 
-  window.LongevusCompartilhar = { Painel, Aluno, montarSnapshot };
+  window.LongevusCompartilhar = { Painel, Aluno, montarSnapshot, adivinharModelo };
 })();
