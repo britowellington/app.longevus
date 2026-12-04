@@ -62,6 +62,12 @@
   .garantia{display:flex;gap:12px;align-items:flex-start;margin-top:18px;border:1px solid var(--rust);padding:14px 16px;font-size:13px;line-height:1.55;color:var(--charcoal);font-weight:300}
   .duvida{margin-top:22px;text-align:center;font-size:13px;color:var(--muted)}
   .duvida a{color:var(--muted)}
+  .sobBtn{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;font-size:12px;color:var(--muted)}
+  .sete{display:flex;gap:10px;align-items:center;margin-top:16px;background:var(--white);border:1px solid var(--rust);padding:12px 14px;font-size:13.5px;line-height:1.45;color:var(--charcoal)}
+  .recebedor{background:var(--cream,#F7F3EE);border:1px solid #DDD5C5;padding:12px 14px;margin:0 0 14px;font-size:13.5px;line-height:1.5;color:var(--charcoal);font-weight:300}
+  .recebedor b{font-weight:500;color:var(--dark)}
+  .duvidaPg{margin-top:14px;text-align:center;font-size:13px;color:var(--muted)}
+  .duvidaPg a{color:var(--rust);font-weight:500}
   footer{padding:20px;text-align:center;font-size:11.5px;color:var(--muted);border-top:1px solid var(--border);background:var(--white)}
   .ou{display:flex;align-items:center;gap:12px;margin:14px 0;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
   .ou::before,.ou::after{content:"";flex:1;height:1px;background:var(--border)}
@@ -125,22 +131,29 @@
     <button class="btn" type="button" id="irPix">Pix à vista sem juros · <span id="valorBtn">R$ 1.497,00</span></button>
     <div class="ou"><span>ou</span></div>
     <button class="btn sec" type="button" id="irCartao" style="margin-top:0">Parcelar em até 10x no cartão</button>
-    <div class="seguro">
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B85C38" stroke-width="1.6" style="flex-shrink:0"><path d="M12 3l8 3v6c0 4.5-3.4 8.4-8 9-4.6-.6-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
-      <span>Pix direto para mim, sem taxa. No cartão, o pagamento é pelo ambiente seguro da InfinitePay, que mostra o valor de cada parcela antes de você confirmar. Você tem 7 dias para desistir e receber tudo de volta.</span>
+    <div class="sobBtn"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Pagamento seguro processado pela InfinitePay</div>
+    <div class="sete">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B85C38" stroke-width="1.6" style="flex-shrink:0"><path d="M12 3l8 3v6c0 4.5-3.4 8.4-8 9-4.6-.6-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      <span><b style="font-weight:500">7 dias para desistir.</b> Se não for para você, devolvo tudo, sem perguntas.</span>
     </div>
+    <div class="seguro">
+      <span>No Pix, o pagamento vai direto para mim, sem taxa. No cartão, a InfinitePay mostra o valor de cada parcela antes de você confirmar.</span>
+    </div>
+    <p class="duvidaPg">Ficou com dúvida? <a class="js-wa" target="_blank" rel="noopener noreferrer" href="#">Fale comigo</a></p>
   </section>
 
   <!-- ETAPA 2 · PIX -->
   <section class="card" id="etapaPix" hidden>
     <h2>Pague com Pix</h2>
     <p class="ajuda">Escaneie no app do seu banco ou copie o código. Valor: <b id="valorPix">R$ 1.497,00</b>.</p>
+    <div class="recebedor">Você está pagando para <b>Wellington Fabiano Brito</b>. Confira esse nome no app do banco antes de confirmar.</div>
     <div class="qr" id="qr"></div>
     <div class="erro" id="semPix" hidden>Pix indisponível no momento. Fale comigo no WhatsApp para pagar.</div>
     <button class="btn sec" type="button" id="copiar" style="margin-top:0">Copiar código Pix</button>
     <div class="erro" id="erroPix" role="alert" hidden style="margin-top:12px"></div>
     <button class="btn ok" type="button" id="jaPaguei" style="margin-top:12px">Já paguei</button>
     <button class="link" type="button" id="corrigir">Voltar e corrigir os dados</button>
+    <p class="duvidaPg">Ficou com dúvida? <a class="js-wa" target="_blank" rel="noopener noreferrer" href="#">Fale comigo</a></p>
   </section>
 
   <!-- ETAPA 3 · PRONTO -->
@@ -166,7 +179,7 @@
     <span><b style="font-weight:500">Garantia de resultado.</b> Se na reavaliação da semana 12 você fez os treinos e <span id="garantiaTxt">a sua cintura não diminuiu</span>, eu te acompanho por mais 1 mês sem custo.</span>
   </div>
 
-  <p class="duvida" id="duvida">Ficou com alguma dúvida? <a id="waDuvida" target="_blank" rel="noopener noreferrer" href="#">Fale comigo no WhatsApp</a></p>
+  <p class="duvida" id="duvida" hidden>Ficou com alguma dúvida? <a id="waDuvida" target="_blank" rel="noopener noreferrer" href="#">Fale comigo no WhatsApp</a></p>
 </main>
 
 <footer>© <span id="ano">2026</span> Personal Longevus · Wellington Brito · CREF 089836-G/SP</footer>
@@ -219,7 +232,7 @@ const mostrarValor = () => { $("valorTopo").textContent = brl(valor); $("valorPi
 const etapa = (n) => {
   $("etapaDados").hidden = n !== 1; $("etapaPix").hidden = n !== 2; $("etapaFeito").hidden = n !== 3;
   ["p1", "p2", "p3"].forEach((id, i) => $(id).classList.toggle("on", i < n));
-  $("garantia").hidden = n === 3; $("duvida").hidden = n === 3;
+  $("garantia").hidden = n === 3; $("duvida").hidden = true;
   window.scrollTo({ top: $("p1").offsetTop - 16, behavior: "smooth" });
 };
 const erro = (id, msg) => { const e = $(id); e.textContent = msg || ""; e.hidden = !msg; };
@@ -232,6 +245,7 @@ rpc("rpc_vitrine_publico", { p_item_id: ITEM_ID }).then((r) => {
 
 function atualizarWa() {
   $("waDuvida").href = waLink(pix.whatsapp, "Olá, Wellington! Estou na página de pagamento do " + P.nome + " e fiquei com uma dúvida.");
+  document.querySelectorAll(".js-wa").forEach((a) => { a.href = $("waDuvida").href; });
 }
 atualizarWa();
 mostrarValor();
