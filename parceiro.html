@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Longevus · Avaliação compartilhada</title>
+<link rel="icon" type="image/png" href="favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#14202f;--mut:#5d6b7c;--line:#e3e7ec;--navy:#0f1b2d;--or:#E8581A}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Syne,"DM Sans",sans-serif;margin:0;line-height:1.1;text-wrap:balance}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.hero{background:var(--navy);color:#fff;padding:20px 0 26px}
+.brand{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;color:#c6d0dc}
+.brand img{height:34px;width:auto}
+.seal{margin-top:16px;display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 14px;font-size:14px;color:#dfe6ee}
+.seal svg{flex:none;margin-top:2px}
+.who{margin-top:22px}.who small{color:#9fb0c3;font-size:14px}
+.who h1{font-size:clamp(28px,7vw,40px);margin-top:4px}.who p{margin:6px 0 0;color:#c6d0dc}
+.rings{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin-top:22px}
+.ring{background:rgba(255,255,255,.05);border-radius:16px;padding:14px 8px;text-align:center}
+.ring svg{width:76px;height:76px;display:block;margin:0 auto}
+.ring b{display:block;font-size:14px;margin-top:6px;color:#fff}.ring span{font-size:13px;color:#9fb0c3}
+.nav{display:flex;gap:8px;overflow-x:auto;padding:14px 0;scrollbar-width:none}
+.nav a{flex:none;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:10px 16px;font-size:14px;font-weight:500;min-height:44px;display:flex;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:0 0 14px}
+.card h2{font-size:20px;margin-bottom:4px}.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+.kv{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:10px 16px;border-top:1px solid var(--line);padding-top:12px;margin:0}
+.kv dt{color:var(--mut);font-size:15px}.kv dd{margin:0;font-weight:500;white-space:pre-wrap}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tag{font-size:14px;padding:5px 11px;border-radius:999px;background:#fdeee6;color:#9c3a0e}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.row b{font-weight:500}.row .v{font-weight:700;white-space:nowrap;text-align:right}
+.row em{font-style:normal;font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap;justify-self:end}
+.row p{grid-column:1/-1;margin:0;color:var(--mut);font-size:14px}
+.note{border-left:3px solid var(--or);padding:2px 0 2px 14px;white-space:pre-wrap}
+.dev{background:var(--navy);color:#fff;border:0}.dev .sub{color:#9fb0c3}
+.dev label{display:block;font-size:14px;color:#c6d0dc;margin:12px 0 6px}
+.dev textarea,.dev input{width:100%;border-radius:12px;border:1px solid #2a3c56;background:#14243a;color:#fff;font:16px/1.5 "DM Sans",sans-serif;padding:12px}
+.dev textarea{min-height:110px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{background:#14243a;color:#dfe6ee;border:1px solid #2a3c56;border-radius:999px;padding:8px 14px;font:14px "DM Sans";min-height:44px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff}
+.send{margin-top:14px;width:100%;min-height:50px;border:0;border-radius:14px;background:var(--or);color:#fff;font:700 16px "DM Sans";cursor:pointer}
+.send:disabled{opacity:.6}
+.msg{margin-top:12px;border-radius:12px;padding:12px 14px;font-size:15px}
+.msg.ok{background:#123326;color:#9fe3c2}.msg.err{background:#3a1a15;color:#ffb4a6}
+button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--or);outline-offset:2px}
+.state{min-height:70vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+.state h1{font-size:26px;margin:14px 0 8px}.state p{color:var(--mut);max-width:420px;margin:0 auto}
+footer{color:var(--mut);font-size:13px;text-align:center;padding:10px 16px 40px}footer b{color:var(--or);font-weight:500}
+</style>
+</head>
+<body>
+<div id="app"><div class="state"><p>Carregando avaliação...</p></div></div>
+<script>
+{
+const URL_SB = "https://jpduxfbigcdxmtcozqpp.supabase.co";
+const KEY = "sb_publishable_VZSgcxu5ps3eR9UAjuRr4Q_B65WTx_h";
+const token = new URLSearchParams(location.search).get("t") || "";
+const app = document.getElementById("app");
+const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const cor = (c) => /^#[0-9a-fA-F]{3,8}$/.test(String(c || "")) ? c : "#5d6b7c";
+const dataBR = (s) => { if (!s) return ""; const d = new Date(String(s).length <= 10 ? s + "T12:00:00" : s); return isNaN(d) ? "" : d.toLocaleDateString("pt-BR"); };
+const horaBR = (s) => { const d = new Date(s); return isNaN(d) ? "" : d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); };
+const rpc = (fn, body) => fetch(URL_SB + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.ok ? r.json() : Promise.reject(r.status));
+
+const estado = (titulo, texto) => { app.innerHTML = '<div class="state"><div><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#E8581A" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg><h1>' + esc(titulo) + "</h1><p>" + esc(texto) + "</p></div></div>"; };
+
+const ring = (i) => { const C = 2 * Math.PI * 30, v = Math.max(0, Math.min(100, Number(i.valor) || 0)); return '<div class="ring"><svg viewBox="0 0 76 76"><circle cx="38" cy="38" r="30" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="7"/><circle cx="38" cy="38" r="30" fill="none" stroke="' + cor(i.cor) + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (C * v / 100) + " " + C + '" transform="rotate(-90 38 38)"/><text x="38" y="44" text-anchor="middle" fill="#fff" font-family="Syne" font-size="19" font-weight="700">' + esc(Math.round(v)) + "</text></svg><b>" + esc(i.rotulo) + "</b><span>" + esc(i.nome) + "</span></div>"; };
+const teste = (t) => '<div class="row"><b>' + esc(t.nome) + " · " + esc(t.valor) + (t.unid ? " " + esc(t.unid) : "") + "</b>" + (t.rotulo ? '<em style="color:' + cor(t.cor) + ";background:" + cor(t.cor) + '1f">' + esc(t.rotulo) + "</em>" : "<span></span>") + (t.desc ? "<p>" + esc(t.desc) + "</p>" : "") + "</div>";
+const kv = (l) => '<dl class="kv">' + l.map(([k, v]) => "<dt>" + esc(k) + "</dt><dd>" + esc(v) + "</dd>").join("") + "</dl>";
+
+function render(d) {
+  const s = d.snapshot || {}, al = s.aluno || {}, p = d.profissional || {}, it = d.itens || [];
+  const secs = [];
+  const nav = [];
+  if (s.recado) { nav.push(["recado", "Recado"]); secs.push('<section class="card" id="recado"><h2>Recado do personal</h2><p class="sub">Escrito ao compartilhar</p><div class="note">' + esc(s.recado) + "</div></section>"); }
+  if (s.anamnese) {
+    nav.push(["anamnese", "Anamnese"]);
+    const parq = s.resumo && s.resumo.parq ? [["PAR-Q", s.resumo.parq === "positivo" ? "Positivo, avaliação médica recomendada" : "Negativo, sem contraindicações"]] : [];
+    secs.push('<section class="card" id="anamnese"><h2>Anamnese</h2><p class="sub">Informada na avaliação de ' + esc(dataBR(s.anamnese.data)) + "</p>" + ((s.anamnese.fatores || []).length ? '<div class="tags">' + s.anamnese.fatores.map((f) => '<span class="tag">' + esc(f) + "</span>").join("") + "</div>" : "") + kv(parq.concat(s.anamnese.itens || [])) + "</section>");
+  }
+  if (s.composicao && (s.composicao.itens || []).length) { nav.push(["composicao", "Composição"]); secs.push('<section class="card" id="composicao"><h2>Composição corporal</h2><p class="sub">Registro de ' + esc(dataBR(s.composicao.data)) + "</p>" + kv(s.composicao.itens) + "</section>"); }
+  if (s.funcional && (s.funcional.testes || []).length) { nav.push(["funcional", "Funcional"]); secs.push('<section class="card" id="funcional"><h2>Capacidade funcional</h2><p class="sub">Testes validados para 50+ · ' + esc(dataBR(s.funcional.data)) + "</p>" + s.funcional.testes.map(teste).join("") + "</section>"); }
+  if (s.cognitivo && (s.cognitivo.testes || []).length) { nav.push(["cognitivo", "Cognitivo"]); secs.push('<section class="card" id="cognitivo"><h2>Avaliação cognitiva</h2><p class="sub">Bateria Longevus · ' + esc(dataBR(s.cognitivo.data)) + "</p>" + s.cognitivo.testes.map(teste).join("") + "</section>"); }
+  if (!secs.length) secs.push('<section class="card"><h2>Sem dados</h2><p class="sub">Os itens compartilhados ainda não têm registros.</p></section>');
+  nav.push(["devolutiva", "Devolutiva"]);
+  const consent = d.consentimento_modo === "presencial" ? "Autorizado pessoalmente em " + dataBR(d.consentido_em) : "Autorizado pelo aluno no app em " + dataBR(d.consentido_em) + (horaBR(d.consentido_em) ? " às " + horaBR(d.consentido_em) : "");
+  const ind = (s.resumo && s.resumo.indices) || [];
+  const dev = d.devolutiva || {};
+  const CHIPS = ["Plano iniciado", "Ajuste de conduta", "Pedi exames", "Encaminhei a outro profissional", "Retorno agendado"];
+  app.innerHTML =
+    '<header class="hero"><div class="wrap"><div class="brand"><img src="logo-wb-claro.png" alt="Wellington Brito Personal Trainer"><span>Somente leitura</span></div>' +
+    '<div class="seal"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E8581A" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg><div>Compartilhado com <strong>' + esc(d.parceiro) + "</strong>. " + esc(consent) + ". Link válido até " + esc(dataBR(d.expira_em)) + ".</div></div>" +
+    '<div class="who"><small>Aluno</small><h1>' + esc(al.nome) + "</h1><p>" + esc([al.idade ? al.idade + " anos" : "", al.sexo].filter(Boolean).join(" · ")) + (s.resumo && s.resumo.data ? " · Avaliado em " + esc(dataBR(s.resumo.data)) : "") + "</p></div>" +
+    (ind.length && (it.includes("funcional") || it.includes("anamnese")) ? '<div class="rings">' + ind.map(ring).join("") + "</div>" : "") +
+    "</div></header>" +
+    '<main class="wrap"><nav class="nav" aria-label="Seções">' + nav.map(([id, t]) => '<a href="#' + id + '">' + esc(t) + "</a>").join("") + "</nav>" + secs.join("") +
+    '<section class="card dev" id="devolutiva"><h2>Sua devolutiva</h2><p class="sub">Vai direto para a ficha do aluno no painel do personal.' + (d.devolutiva_em ? " Última enviada em " + esc(dataBR(d.devolutiva_em)) + "." : "") + "</p>" +
+    '<form id="f"><label for="autor">Seu nome</label><input id="autor" maxlength="120" value="' + esc(dev.autor || "") + '"><label>Conduta</label><div class="chips" id="chips">' +
+    CHIPS.map((c) => '<button type="button" aria-pressed="' + ((dev.conduta || []).includes(c) ? "true" : "false") + '">' + esc(c) + "</button>").join("") +
+    '</div><label for="txt">Observações para o treino</label><textarea id="txt" maxlength="3000" placeholder="Ex.: meta de proteína, restrições, cuidados no treino.">' + esc(dev.texto || "") + '</textarea><button class="send" type="submit">Enviar devolutiva</button><div id="ret"></div></form></section></main>' +
+    "<footer>Avaliação por " + esc(p.nome || "Wellington Brito") + " · Personal Trainer" + (p.cref ? " · CREF " + esc(String(p.cref).replace(/^CREF\s*/i, "")) : "") + " · <b>" + esc(p.especialidade || "Envelhecimento e Longevidade") + "</b><br>Dados de saúde compartilhados com autorização do aluno. Não repasse este link.</footer>";
+
+  document.getElementById("chips").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") === "true" ? "false" : "true"); });
+  document.getElementById("f").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector(".send"), ret = document.getElementById("ret");
+    const conduta = [...document.querySelectorAll("#chips button[aria-pressed=true]")].map((b) => b.textContent);
+    const texto = document.getElementById("txt").value.trim(), autor = document.getElementById("autor").value.trim();
+    if (!texto && !conduta.length) { ret.className = "msg err"; ret.textContent = "Marque uma conduta ou escreva uma observação."; return; }
+    btn.disabled = true; btn.textContent = "Enviando...";
+    rpc("rpc_compart_devolutiva", { p_token: token, p_dados: { conduta, texto, autor } })
+      .then((r) => { ret.className = r === "ok" ? "msg ok" : "msg err"; ret.textContent = r === "ok" ? "Devolutiva enviada. Obrigado!" : "Este link não aceita mais devolutiva."; })
+      .catch(() => { ret.className = "msg err"; ret.textContent = "Não consegui enviar. Tente de novo em instantes."; })
+      .finally(() => { btn.disabled = false; btn.textContent = "Enviar devolutiva"; });
+  });
+}
+
+if (!/^[a-f0-9]{32,80}$/.test(token)) estado("Link inválido", "Confira se o link foi copiado inteiro. Se o problema continuar, peça um novo link ao personal.");
+else rpc("rpc_compart_ver", { p_token: token }).then((d) => {
+  if (!d || d.estado === "invalido") return estado("Link inválido", "Confira se o link foi copiado inteiro. Se o problema continuar, peça um novo link ao personal.");
+  if (d.estado === "expirado") return estado("Link expirado", "O prazo deste compartilhamento terminou. Peça um novo link ao personal, se precisar.");
+  if (d.estado === "encerrado") return estado("Acesso encerrado", "Este compartilhamento foi encerrado pelo aluno ou pelo personal.");
+  if (d.estado === "aguardando") return estado("Aguardando autorização", "O aluno ainda não autorizou o compartilhamento no app. Assim que autorizar, os dados aparecem neste mesmo link.");
+  render(d);
+}).catch(() => estado("Não foi possível carregar", "Verifique sua conexão e abra o link de novo."));
+}
+</script>
+</body>
+</html>
