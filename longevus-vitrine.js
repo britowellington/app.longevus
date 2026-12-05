@@ -826,7 +826,8 @@
         parceiro ? h("div", null,
           h(Campo, { rotulo: "Nome do parceiro na mensagem", dica: "Ex.: Dra. Paula" }, h("input", { value: d.parceiro || "", onChange: (e) => set("parceiro")(e.target.value), style: estiloInput })),
           h(Campo, { rotulo: "WhatsApp do parceiro" }, h("input", { inputMode: "tel", value: d.whatsapp || "", onChange: (e) => set("whatsapp")(e.target.value), placeholder: "(11) 90000-0000", style: estiloInput })),
-          h(Campo, { rotulo: "Serviço que o aluno vai pedir", dica: "Ex.: o acompanhamento nutricional" }, h("input", { value: d.servico || "", onChange: (e) => set("servico")(e.target.value), style: estiloInput })))
+          h(Campo, { rotulo: "Serviço que o aluno vai pedir", dica: "Ex.: o acompanhamento nutricional" }, h("input", { value: d.servico || "", onChange: (e) => set("servico")(e.target.value), style: estiloInput })),
+          window.LongevusCompartilhar && window.LongevusCompartilhar.AcordoEditor ? h(window.LongevusCompartilhar.AcordoEditor, { key: d.id || "novo", parceiroId: d.id || null }) : null)
           : d.produto === "elo" ? h("div", { style: { background: "#FFF7ED", border: "1.5px solid #FDE7D3", borderRadius: 14, padding: "12px 14px", marginBottom: 12, fontSize: 12.5, color: "#7C2D12", lineHeight: 1.5 } },
             h("div", { style: { fontWeight: 800, fontSize: 14, color: COR.escuro, marginBottom: 3 } }, "Elo 60+ · jornada de 30 dias"),
             "O aluno toca em \"Quero para mim\" e entra no Elo 60+ com o mesmo login do app. O Pix e a confirmação ficam no painel do Elo 60+. Quem já está na jornada vê em que dia está. O campo Valor abaixo é só o preço exibido no card.")
