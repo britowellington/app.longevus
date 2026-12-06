@@ -130,7 +130,7 @@
       out.push({ id: "pg_" + p.id, fonte: "auto", data: p.dataPagamento, hora: p.horaPagamento || "", valor: Number(p.valorPago) || 0, titulo: al?.name || "Aluno", cat: p.tipo === "mensal" ? "Mensalidade" : "Aula avulsa", conta: contaPadrao?.banco || "", studentId: p.studentId });
     });
     (receitasExtras || []).filter((r) => r.status === "recebido" && r.dataPagamento && r.dataPagamento >= ini && r.dataPagamento <= fim).forEach((r) => {
-      const cat = r.categoriaFin ? catPorId(st, r.categoriaFin)?.nome : ({ produto: "Produto", servico: "Serviço", vitrine: "Vitrine", outro: "Outro" })[r.categoria] || "Extra";
+      const cat = r.categoriaFin ? catPorId(st, r.categoriaFin)?.nome : ({ produto: "Produto", servico: "Serviço", vitrine: "Vitrine", afiliado: "Achadinhos", outro: "Outro" })[r.categoria] || "Extra";
       const conta = r.contaId ? contaPorId(st, r.contaId)?.banco : contaPadrao?.banco;
       out.push({ id: "rx_" + r.id, fonte: r.categoria === "vitrine" ? "auto" : "extra", data: r.dataPagamento, hora: r.hora || "", valor: Number(r.valorPago) || 0, titulo: r.descricao || cat, cat, conta: conta || "", extra: r });
     });
@@ -478,7 +478,7 @@
         }
         store.salvar("saidas", { id, tipo: "saida", valor, data: f.data, hora: f.hora, categoriaId: f.categoriaId, natureza: f.natureza, pessoa: f.pessoa.trim(), forma: f.forma, contaId: f.contaId, obs: f.obs, fixaId: fixaId || null, criadoEm: hoje() });
       } else if (p.setReceitasExtras) {
-        const base = { descricao: f.pessoa.trim() || cat?.nome || "Entrada", pessoa: f.pessoa.trim(), categoria: "outro", categoriaFin: f.categoriaId, forma: f.forma, contaId: f.contaId, hora: f.hora, obs: f.obs };
+        const base = { descricao: f.pessoa.trim() || cat?.nome || "Entrada", pessoa: f.pessoa.trim(), categoria: (f.extra && f.extra.categoria) || "outro", categoriaFin: f.categoriaId, forma: f.forma, contaId: f.contaId, hora: f.hora, obs: f.obs };
         if (f.editando && f.extra) {
           p.setReceitasExtras((lst) => lst.map((r) => r.id !== f.extra.id ? r : (r.status === "previsto" ? { ...r, ...base, dataPrevista: f.data, valorPrevisto: valor } : { ...r, ...base, dataPagamento: f.data, valorPago: valor, dataPrevista: f.data, valorPrevisto: valor })));
         } else {
@@ -553,5 +553,5 @@
     h("button", { type: "button", onClick: () => abrirLancar({ tipo: "saida" }), style: { position: "fixed", right: 16, bottom: "calc(84px + env(safe-area-inset-bottom))", height: 54, padding: "0 20px", borderRadius: 27, border: "none", background: COR.tinta, color: "#fff", display: "flex", alignItems: "center", gap: 8, fontSize: 15, fontWeight: 800, cursor: "pointer", boxShadow: "0 8px 24px rgba(21,23,28,0.28)", zIndex: 150 } }, icone("M12 5v14M5 12h14", 18), "Lançar"),
     h(Lancar, p));
 
-  window.LongevusFinancas = { Resumo, Saidas, Extrato, Fluxo, Ajustes, BotaoLancar, Lancar, abrirLancar };
+  window.LongevusFinancas = { Resumo, Saidas, Extrato, Fluxo, Ajustes, BotaoLancar, Lancar, abrirLancar, store };
 })();
