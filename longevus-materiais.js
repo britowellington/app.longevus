@@ -6,6 +6,8 @@
   const supa = () => window.__LV_SUPA;
   const LS_LOCAL = "lv_materiais_local";
   const LS_SEED = "lv_materiais_seed_v1";
+  const LS_SEED2 = "lv_materiais_seed_achadinhos";
+  const ACHADINHOS = () => ({ titulo: "Achadinhos Longevus", url: base() + "achadinhos.html", categoria: "renda", descricao: "Grupo de ofertas no WhatsApp com lojas oficiais.", mensagem: "Oi! Criei um grupo gratuito no WhatsApp com achadinhos e promoções de lojas oficiais, todo dia de manhã. Se quiser entrar:\n\n{link}", fixo: false });
 
   const COR = { escuro: "#0F172A", laranja: "#FF5603", laranjaTxt: "#C2410C", cinza: "#64748B", borda: "#E2E8F0", fundo: "#F8FAFC" };
 
@@ -14,6 +16,7 @@
     ["app", "Links do app", "#EEF2FF", "#4338CA"],
     ["site", "Site e redes", "#E6F1FB", "#185FA5"],
     ["parceiros", "Parceiros", "#E9F5F2", "#0F6E56"],
+    ["renda", "Renda extra", "#FDF2F8", "#BE185D"],
     ["orientacoes", "Orientações", "#FAEEDA", "#854F0B"],
     ["outros", "Outros", "#F1F5F9", "#475569"]
   ];
@@ -29,6 +32,7 @@
     { titulo: "App do aluno (Meu Treino)", url: base() + "aluno.html", categoria: "app", descricao: "Acesso do aluno ao treino, avaliações e vitrine.", mensagem: "Oi! Este é o link do seu app de treino. Abra no celular e, no menu do navegador, toque em \"Instalar app\" ou \"Adicionar à tela inicial\":\n\n{link}", fixo: true },
     { titulo: "Scanner de risco de queda", url: base() + "longevus-scanner-sarcf.html", categoria: "app", descricao: "Questionário rápido de risco de queda.", mensagem: "Oi! Responda este questionário rápido, leva poucos minutos:\n\n{link}", fixo: false },
     { titulo: "Site Personal Longevus", url: "https://britowellington.github.io/personal-longevus/", categoria: "site", descricao: "Site com serviços e agendamento de avaliação.", mensagem: "Oi! Conheça o meu trabalho e agende sua avaliação física:\n\n{link}", fixo: false },
+    ACHADINHOS(),
     { titulo: "Instagram @britowellington", url: "https://www.instagram.com/britowellington/", categoria: "site", descricao: "Perfil no Instagram.", mensagem: "Me acompanhe no Instagram:\n\n{link}", fixo: false }
   ];
 
@@ -187,6 +191,7 @@
         if (!vivo) return;
         setOwner(uid);
         let lista = uid ? await api.listar(uid) : null;
+        const soLocal = lista === null;
         if (lista === null) {
           setLocal(true);
           lista = lsGet(LS_LOCAL, null);
@@ -197,6 +202,12 @@
           lsSet(LS_SEED, true);
           lista = sug;
         }
+        if (!lsGet(LS_SEED2, false) && !lista.some((m) => /achadinhos\.html/.test(m.url || ""))) {
+          const ach = { ...ACHADINHOS(), id: novoId(), ordem: lista.length };
+          if (soLocal) lsSet(LS_LOCAL, lista.concat([ach])); else await api.salvar(uid, ach);
+          lista = lista.concat([ach]);
+        }
+        lsSet(LS_SEED2, true);
         if (vivo) setItens(lista);
       })();
       return () => { vivo = false; };
