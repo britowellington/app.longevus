@@ -258,6 +258,7 @@
     const [lista, setLista] = useState(null);
     const [verPagos, setVerPagos] = useState(false);
     const [copiado, setCopiado] = useState("");
+    const [edit, setEdit] = useState(null);
     const carregar = () => supa().from("parceiro_repasses").select("*").neq("status", "cancelado").order("created_at", { ascending: false }).limit(300).then((r) => setLista(r.data || []));
     useEffect(() => { carregar(); }, []);
     if (!lista || !lista.length) return null;
@@ -271,6 +272,25 @@
       await supa().from("parceiro_repasses").update({ status: "pago", pago_em: hojeISO() }).in("id", itens.map((r) => r.id));
       carregar();
     };
+    const salvarValor = async (r) => {
+      const v = numBR(edit.valor);
+      if (!v || v <= 0) { setEdit({ ...edit, erro: "Informe um valor maior que zero." }); return; }
+      const res = await supa().from("parceiro_repasses").update({ valor: v }).eq("id", r.id);
+      if (res.error) { setEdit({ ...edit, erro: "Não consegui salvar. Tente de novo." }); return; }
+      setEdit(null); carregar();
+    };
+    const excluir = async (r) => {
+      if (!window.confirm("Excluir este lançamento de " + brl(r.valor) + " (" + (r.aluno_nome || "aluno") + ")? Ele sai do A pagar e dos totais.")) return;
+      const res = await supa().from("parceiro_repasses").update({ status: "cancelado" }).eq("id", r.id);
+      if (res.error) { setEdit({ ...edit, erro: "Não consegui excluir. Tente de novo." }); return; }
+      setEdit(null); carregar();
+    };
+    const desfazer = async (r) => {
+      if (!window.confirm("Desfazer o pagamento de " + brl(r.valor) + "? Ele volta para A pagar.")) return;
+      await supa().from("parceiro_repasses").update({ status: "a_pagar", pago_em: null }).eq("id", r.id);
+      carregar();
+    };
+    const linkS = { border: "none", background: "transparent", color: LAR_TXT, fontWeight: 700, fontSize: 12, padding: "2px 0", cursor: "pointer", fontFamily: "inherit" };
     const copiar = (t) => { const m = /^(CPF|CNPJ|E-?mail|Celular|Telefone|Aleat[oó]ria|Chave)\s+(.+)$/i.exec(String(t)); try { navigator.clipboard.writeText(m ? m[2] : String(t)).then(() => { setCopiado(t); setTimeout(() => setCopiado(""), 3000); }).catch(() => {}); } catch (e) {} };
     return h("div", { style: { margin: "18px 0" } },
       h("div", { style: { fontWeight: 800, fontSize: 17, color: ESC, marginBottom: 10 } }, "Repasses a parceiros"),
@@ -281,14 +301,22 @@
         const r0 = itens[0], tot = itens.reduce((a, r) => a + Number(r.valor), 0);
         return h("div", { key: r0.parceiro_id || r0.parceiro_nome, style: card },
           h("div", { style: { display: "flex", justifyContent: "space-between", gap: 8 } }, h("div", null, h("div", { style: { fontWeight: 800, fontSize: 14.5 } }, r0.parceiro_nome || "Parceiro"), r0.pix ? h("div", { style: { fontSize: 12, color: CINZA } }, "Pix " + r0.pix) : h("div", { style: { fontSize: 12, color: AMBAR } }, "Sem chave Pix no acordo")), h("b", { style: { fontSize: 15 } }, brl(tot))),
-          itens.map((r) => h("div", { key: r.id, style: { display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, padding: "7px 0", borderTop: "1px solid #f1f5f9", marginTop: 6 } }, h("span", { style: { color: "#334155" } }, (r.aluno_nome || "Aluno") + " · " + (r.descricao || "") + " · " + dataBR(r.created_at)), h("b", null, brl(r.valor)))),
+          itens.map((r) => h("div", { key: r.id, style: { fontSize: 13, padding: "7px 0", borderTop: "1px solid #f1f5f9", marginTop: 6 } },
+            h("div", { style: { display: "flex", justifyContent: "space-between", gap: 8 } }, h("span", { style: { color: "#334155" } }, (r.aluno_nome || "Aluno") + " · " + (r.descricao || "") + " · " + dataBR(r.created_at)), h("div", { style: { textAlign: "right", whiteSpace: "nowrap" } }, h("b", null, brl(r.valor)), edit && edit.id === r.id ? null : h("div", null, h("button", { type: "button", onClick: () => setEdit({ id: r.id, valor: String(r.valor).replace(".", ",") }), style: linkS }, "Corrigir")))),
+            edit && edit.id === r.id ? h("div", { style: { background: "#f8fafc", borderRadius: 10, padding: 10, marginTop: 8 } },
+              h("label", { style: lblS }, "Valor correto (R$)", h("input", { inputMode: "decimal", value: edit.valor, onChange: (e) => setEdit({ ...edit, valor: e.target.value, erro: "" }), style: { ...inpS, marginTop: 4 } })),
+              edit.erro ? h("div", { style: { fontSize: 12, color: VERM, marginTop: 6 } }, edit.erro) : null,
+              h("div", { style: { display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap" } },
+                h("button", { type: "button", onClick: () => salvarValor(r), style: btn("#fff", LAR, { flex: "1 1 100px", padding: "9px 12px" }) }, "Salvar"),
+                h("button", { type: "button", onClick: () => excluir(r), style: btn(VERM, "#fef2f2", { flex: "1 1 100px", padding: "9px 12px" }) }, "Excluir lançamento"),
+                h("button", { type: "button", onClick: () => setEdit(null), style: btn(CINZA, "#f1f5f9", { flex: "1 1 100%", padding: "9px 12px" }) }, "Cancelar"))) : null)),
           h("div", { style: { display: "flex", gap: 8, marginTop: 10 } },
             r0.pix ? h("button", { type: "button", onClick: () => copiar(r0.pix), style: btn(LAR_TXT, "#fff4ee", { flex: 1 }) }, copiado === r0.pix ? "Copiado ✓" : "Copiar chave Pix") : null,
             h("button", { type: "button", onClick: () => pagar(itens), style: btn("#fff", LAR, { flex: 1 }) }, "Marcar como pago")));
       }),
       !aPagar.length ? h("div", { style: { ...card, fontSize: 13, color: CINZA, textAlign: "center" } }, "Nenhum repasse pendente.") : null,
       h("button", { type: "button", onClick: () => setVerPagos(!verPagos), style: btn(CINZA, "transparent", { padding: "4px 0", fontSize: 12.5 }) }, verPagos ? "Esconder pagos" : "Ver pagos"),
-      verPagos ? lista.filter((r) => r.status === "pago").map((r) => h("div", { key: r.id, style: { display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12.5, padding: "7px 2px", borderTop: "1px solid " + BORDA } }, h("span", null, (r.parceiro_nome || "") + " · " + (r.aluno_nome || "") + " · pago em " + dataBR(r.pago_em)), h("b", null, brl(r.valor)))) : null);
+      verPagos ? lista.filter((r) => r.status === "pago").map((r) => h("div", { key: r.id, style: { display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12.5, padding: "7px 2px", borderTop: "1px solid " + BORDA } }, h("span", null, (r.parceiro_nome || "") + " · " + (r.aluno_nome || "") + " · pago em " + dataBR(r.pago_em)), h("div", { style: { textAlign: "right", whiteSpace: "nowrap" } }, h("b", null, brl(r.valor)), h("div", null, h("button", { type: "button", onClick: () => desfazer(r), style: linkS }, "Desfazer"))))) : null);
   }
 
   function AlunoPacotes() {
