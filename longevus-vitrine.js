@@ -565,6 +565,7 @@
   };
   const Detalhe = ({ item, ctx, onFechar, onClique, ownerId, studentId }) => {
     if (item && item.produto === "indique") return h(IndiqueTela, { item, ctx, ownerId, studentId, onFechar });
+    if (item && item.produto === "achadinhos") return h(AbrirVenda, { url: urlAchadinhos() + "?ctx=aluno" });
     const urlV = item && !liberado(ctx, item) && !(item.produto === "mente" && !(ctx && ctx.menteBloq)) ? urlVendaAluno(item, ownerId, studentId) : null;
     if (urlV) return h(AbrirVenda, { url: urlV });
     if (item && item.produto === "elo") return h(EloTela, { item, ctx, onFechar, onClique, ownerId, studentId });
@@ -659,7 +660,7 @@
     const [copiado, setCopiado] = useState(null);
     const [detalhe, setDetalhe] = useState(null);
     const lista = (p.itens || []).filter((d) => publicoOk(d, ctx));
-    const proprios = lista.filter((d) => d.tipo !== "parceiro").sort((a, b) => (b.produto === "indique") - (a.produto === "indique"));
+    const proprios = lista.filter((d) => d.tipo !== "parceiro").sort((a, b) => ((b.produto === "indique") - (a.produto === "indique")) || ((a.produto === "achadinhos") - (b.produto === "achadinhos")));
     const parceiros = lista.filter((d) => d.tipo === "parceiro");
     const copiar = (d) => {
       try { navigator.clipboard.writeText(d.cupom).then(() => { setCopiado(d.id); setTimeout(() => setCopiado(null), 2000); }); } catch (e) {}
@@ -671,7 +672,7 @@
           h("div", { style: { fontSize: 14, fontWeight: 800 } }, "Indique um amigo e ganhe prêmios"),
           h("div", { style: { fontSize: 12, opacity: 0.92, marginTop: 1 } }, "Você ganha " + (txtBenef(d.premio) || "um prêmio"))),
         h("span", { style: { background: "#fff", color: COR.laranjaTxt, borderRadius: 10, padding: "7px 11px", fontWeight: 800, fontSize: 12.5, whiteSpace: "nowrap" } }, "Indicar"));
-      const href = linkDoItem(d, ctx);
+      const href = d.produto === "achadinhos" ? urlAchadinhos() + "?ctx=aluno" : linkDoItem(d, ctx);
       return h("div", { key: d.id, style: { background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 16, padding: "12px 13px", marginBottom: 8 } },
         h("div", { onClick: () => { setDetalhe(d); api.registrar(p.ownerId, d.id, p.studentId, "abriu"); }, style: { display: "flex", alignItems: "center", gap: 11, cursor: "pointer" } },
           h(Icone, { item: d }),
@@ -685,7 +686,7 @@
           d.cupom ? h("button", { type: "button", onClick: () => copiar(d), style: { flex: 1, height: 38, borderRadius: 10, border: "1.5px dashed #FDBA74", background: "#FFF7ED", color: COR.laranjaTxt, fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, copiado === d.id ? "Cupom copiado" : "Cupom " + d.cupom) : null,
           d.produto === "elo" ? h("button", { type: "button", onClick: () => { setDetalhe(d); api.registrar(p.ownerId, d.id, p.studentId, "abriu"); }, style: { flex: 1, height: 38, borderRadius: 10, border: "none", background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, "Conhecer o " + (d.titulo || "Elo 60+"))
           : ehPix(d) ? h("button", { type: "button", onClick: () => { setDetalhe(d); api.registrar(p.ownerId, d.id, p.studentId, "abriu"); }, style: { flex: 1, height: 38, borderRadius: 10, border: "none", background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, "Ver e pagar · " + fmtReal(valorPix(d)))
-          : href ? h("a", { href, target: "_blank", rel: "noopener noreferrer", onClick: () => api.registrar(p.ownerId, d.id, p.studentId, "clique"), style: { flex: 1, height: 38, lineHeight: "38px", textAlign: "center", borderRadius: 10, background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 12.5, textDecoration: "none" } }, d.botao || (d.tipo === "parceiro" ? "Chamar no WhatsApp" : "Quero saber mais")) : null));
+          : href ? h("a", { href, target: d.produto === "achadinhos" ? null : "_blank", rel: "noopener noreferrer", onClick: () => api.registrar(p.ownerId, d.id, p.studentId, "clique"), style: { flex: 1, height: 38, lineHeight: "38px", textAlign: "center", borderRadius: 10, background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 12.5, textDecoration: "none" } }, d.botao || (d.tipo === "parceiro" ? "Chamar no WhatsApp" : "Quero saber mais")) : null));
     };
     const secao = (t) => h("div", { style: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", color: COR.cinza, textTransform: "uppercase", margin: "16px 2px 8px" } }, t);
     return h("div", { style: { position: "fixed", inset: 0, bottom: navAluno(), zIndex: 300, background: COR.fundo, overflowY: "auto", WebkitOverflowScrolling: "touch" } },
@@ -751,7 +752,8 @@
     const anunciaMente = false;
     if (ctx.anuncia360) cards.push({ id: "__360", especial: true, tipo: "proprio", foto: (p.l360.cfg && p.l360.cfg.foto) || "", titulo: (p.l360.cfg && p.l360.cfg.nome) || "Longevus 360", texto: "Treino e alimentação conversando todos os dias.", botao: p.l360.vencido ? "Renovar" : "Conhecer" });
     if (anunciaMente) cards.push({ id: "__mente", especial: true, tipo: "proprio", titulo: (p.mente.cfg && p.mente.cfg.nome) || "Mente Ativa", texto: "Memória e atenção, 10 minutos por dia.", botao: p.mente.vencido ? "Renovar" : "Conhecer" });
-    lista.forEach((d) => { if (d.produto !== "indique") cards.push(d); });
+    lista.forEach((d) => { if (d.produto !== "indique" && d.produto !== "achadinhos") cards.push(d); });
+    lista.forEach((d) => { if (d.produto === "achadinhos") cards.push(d); });
     useEffect(() => {
       lista.forEach((d) => registrarVisto(p.ownerId, p.studentId, d.id));
       if (itens && ctx.anuncia360) registrarVisto(p.ownerId, p.studentId, "__360");
@@ -881,6 +883,9 @@
     sobre: "30 dias para ligar o corpo e a mente. Todo dia, uma aula guiada em casa, com vídeo e cronômetro, um exercício de dupla tarefa e um desafio de memória e atenção. Nos dias 1, 15 e 30 você faz testes rápidos e vê a sua evolução.",
     inclui: "Aula do dia guiada, com vídeo e cronômetro\nExercícios de corpo e mente juntos\nJogos da Mente Ativa liberados\nTestes de força, equilíbrio e memória nos dias 1, 15 e 30\nTudo em casa, cerca de 15 minutos por dia",
     atendimento: "online", local: "Em casa, pelo app" };
+  const ACHADINHOS_MODELO = { produto: "achadinhos", tipo: "proprio", categoria: "outro", ativo: true, publico: "todos", destino: "link", link: "achadinhos.html",
+    titulo: "Achadinhos Longevus", texto: "Produtos que eu uso e indico", botao: "Ver os achadinhos", foto: "achadinhos/card-achadinhos.jpg" };
+  const urlAchadinhos = () => window.location.origin + window.location.pathname.replace(/[^/]*$/, "") + "achadinhos.html";
   const PRODUTOS = [
     { col: "l360", nome: "Longevus 360", sigla: "360", met: "__360", aviso: null, quem: "Quem não tem o 360", nBenef: 5,
       ph: "Registro da refeição por foto\nMetas diárias para o seu objetivo\nDéficit dividido entre alimentação e treino\nCardápios práticos com o que tem em casa\nAcompanhamento direto do seu personal",
@@ -1351,6 +1356,10 @@
         h("span", { style: { width: 36, height: 36, borderRadius: 12, background: COR.escuro, color: "#FDBA74", fontWeight: 800, fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, "60+"),
         h("span", { style: { flex: 1 } }, h("span", { style: { display: "block", fontSize: 14, fontWeight: 800, color: COR.escuro } }, "Adicionar o Elo 60+ à vitrine"), h("span", { style: { display: "block", fontSize: 12, color: COR.cinza } }, "Já vem preenchido. Você só confere e salva.")),
         h("span", { style: { color: "#C2410C", fontWeight: 800, fontSize: 13 } }, "+")) : null,
+      itens && !itens.some((x) => x.produto === "achadinhos") ? h("button", { type: "button", onClick: () => setEditando({ ...ACHADINHOS_MODELO }), style: { width: "100%", textAlign: "left", fontFamily: "inherit", cursor: "pointer", background: "#fff", border: "1.5px dashed #FDBA74", borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 11 } },
+        h("img", { src: "achadinhos/card-achadinhos.jpg", alt: "", style: { width: 36, height: 36, borderRadius: 12, objectFit: "cover", flexShrink: 0 } }),
+        h("span", { style: { flex: 1 } }, h("span", { style: { display: "block", fontSize: 14, fontWeight: 800, color: COR.escuro } }, "Adicionar os Achadinhos à vitrine"), h("span", { style: { display: "block", fontSize: 12, color: COR.cinza } }, "Entra por último no Para você e leva ao grupo.")),
+        h("span", { style: { color: "#C2410C", fontWeight: 800, fontSize: 13 } }, "+")) : null,
       PRODUTOS.filter((pr) => pr.col === "l360").map((pr) => cfgs[pr.col] ? h(Cartao360, { key: pr.col, prod: pr, cfg: cfgs[pr.col], cont: contarAcesso(students, pr.col), m: met[pr.met] || { viram: 0, abriram: 0 }, pagaram: contarPagaram(avisos, pr), onAbrir: (aba) => { setProdAba(aba || "painel"); setVerProd(pr.col); }, onAnunciar: () => anunciarProd(pr.col), students }) : null),
       h("div", { style: { background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 14, padding: "12px 14px", marginBottom: 8 } },
         h("div", { style: { fontSize: 14, fontWeight: 800 } }, "Personal presencial"),
@@ -1372,7 +1381,7 @@
             h("span", null, vencida ? "Vencida em " + d.validade.split("-").reverse().join("/") : on ? "No app" : "Pausada"),
             h("span", null, h("b", { style: { color: COR.escuro } }, m.viram), " viram · ", h("b", { style: { color: COR.escuro } }, m.abriram || 0), " abriram · ", h("b", { style: { color: COR.escuro } }, m.cliques), m.cliques === 1 ? " chamou" : " chamaram")),
           d.produto === "mente" ? (() => { const sx = (students || []).map((st) => situacaoMente(st, "mente")).filter(Boolean); const ag = sx.filter((x) => x.k === "aguardando").length, pg = sx.filter((x) => x.k === "pago" || x.k === "vencendo").length; return h("button", { type: "button", onClick: () => { setProdItem(d); setProdAba(ag ? "alunos" : "painel"); }, style: { width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, padding: "9px 11px", borderRadius: 10, border: "none", background: ag ? "#FFFBEB" : "#F8FAFC", color: ag ? "#B45309" : COR.escuro, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, h("span", null, pg + (pg === 1 ? " pago" : " pagos") + (ag ? " · " + ag + " aguardando Pix" : "")), h("span", { style: { color: COR.laranjaTxt } }, "Ver alunos e painel ›")); })() : null,
-          d.tipo !== "parceiro" && d.produto !== "indique" ? h(LinkVenda, { url: d.produto === "elo" ? baseLink() + "elo60-venda.html?i=" + encodeURIComponent(d.id) : d.id === "vi_leve50" || d.id === "vi_forte50" ? baseLink() + "leve50-venda.html?i=" + encodeURIComponent(d.id) : baseLink() + "comprar.html?i=" + encodeURIComponent(d.id) }) : null);
+          d.tipo !== "parceiro" && d.produto !== "indique" ? h(LinkVenda, { url: d.produto === "achadinhos" ? urlAchadinhos() : d.produto === "elo" ? baseLink() + "elo60-venda.html?i=" + encodeURIComponent(d.id) : d.id === "vi_leve50" || d.id === "vi_forte50" ? baseLink() + "leve50-venda.html?i=" + encodeURIComponent(d.id) : baseLink() + "comprar.html?i=" + encodeURIComponent(d.id) }) : null);
       }));
   };
 
