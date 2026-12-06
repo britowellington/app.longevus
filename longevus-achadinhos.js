@@ -305,14 +305,16 @@
           return h("div", { key: pl[0], style: { borderTop: "1px solid " + COR.linha } },
             h("button", { type: "button", onClick: () => setAberta(ab ? null : pl[0]), style: { display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "10px 0", border: "none", background: "none", cursor: "pointer", fontFamily: "inherit", textAlign: "left" } },
               h("span", { style: { width: 9, height: 9, borderRadius: 5, background: pl[2], flexShrink: 0 } }),
-              h("span", { style: { flex: 1, fontSize: 14, color: COR.tinta } }, pl[1], pend ? h("span", { style: { fontSize: 11, color: "#92400E", marginLeft: 6 } }, pend + " a receber") : null),
+              h("span", { style: { flex: 1, fontSize: 14, color: COR.tinta } }, pl[1], itens.length ? h("span", { style: { display: "block", fontSize: 11.5, color: pend ? "#92400E" : COR.cinza } }, (pend ? pend + " a receber · " : "") + (ab ? "toque para fechar" : "toque para ver, editar ou excluir")) : null),
               h("span", { style: { fontSize: 14, fontWeight: 700, color: v ? COR.tinta : COR.cinza2 } }, brlCurto(v)),
               h("span", { style: { fontSize: 11, color: COR.cinza2, width: 10 } }, itens.length ? (ab ? "▴" : "▾") : "")),
             ab && itens.length ? h("div", { style: { paddingBottom: 8 } }, itens.map((r) => h("div", { key: r.id, style: { display: "flex", alignItems: "center", gap: 8, padding: "7px 10px", marginBottom: 6, background: COR.fundo, borderRadius: 10, fontSize: 13 } },
               h("button", { type: "button", onClick: () => setModal({ t: "com", r }), style: { flex: 1, border: "none", background: "none", padding: 0, textAlign: "left", cursor: "pointer", fontFamily: "inherit", fontSize: 13 } },
                 h("div", { style: { fontWeight: 700 } }, brl(valorCom(r))),
                 h("div", { style: { fontSize: 11.5, color: COR.cinza } }, r.status === "recebido" ? "Recebido em " + dataBR(r.dataPagamento) : "Previsto para " + dataBR(r.dataPrevista))),
-              r.status !== "recebido" ? h("button", { type: "button", onClick: () => marcarRecebido(r), style: btn({ height: 32, padding: "0 10px", fontSize: 12, color: COR.ent }) }, "Caiu") : null))) : null);
+              r.status !== "recebido" ? h("button", { type: "button", onClick: () => marcarRecebido(r), style: btn({ height: 32, padding: "0 10px", fontSize: 12, color: COR.ent }) }, "Caiu") : null,
+              h("button", { type: "button", onClick: () => setModal({ t: "com", r }), style: btn({ height: 32, padding: "0 10px", fontSize: 12 }) }, "Editar"),
+              h("button", { type: "button", onClick: () => { if (window.confirm("Excluir a comissão de " + brl(valorCom(r)) + "?")) excluirCom(r); }, style: btn({ height: 32, padding: "0 10px", fontSize: 12, color: "#B91C1C", borderColor: "#FECACA" }) }, "Excluir")))) : null);
         })),
       h("div", { style: { marginTop: 4 } },
         linha("Membros no grupo", reg.membros != null ? reg.membros.toLocaleString("pt-BR") + (novos != null ? " (" + (novos >= 0 ? "+" : "") + novos + " no mês)" : "") : "Não informado", "m"),
