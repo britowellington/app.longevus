@@ -746,6 +746,26 @@
       h("div", { key: "nv", style: { marginTop: 8 } }, btEnviar("Enviar um plano novo", true)),
       erroEl]);
   };
+  const NutriHoraCampo = ({ valor, onMudar, rotulo, style }) => React.createElement("label", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "#fff", border: "1.5px solid #e2e8f0", borderRadius: 14, padding: "6px 8px 6px 14px", ...(style || {}) } }, React.createElement("span", { style: { fontSize: 13, fontWeight: 700, color: "#0f172a" } }, rotulo || "Horário"), React.createElement("input", { type: "time", value: valor || "", onChange: (e) => onMudar(e.target.value), style: { height: 36, border: "none", background: "#F4F5F7", borderRadius: 10, padding: "0 10px", fontSize: 15, fontWeight: 700, color: "#0f172a", fontFamily: "inherit" } }));
+  const NutriEditarRef = ({ refeicao, onSalvar, onCancelar }) => {
+    const [tipo, setTipo] = useState(refeicao.tipo || "almoco");
+    const [hora, setHora] = useState((refeicao.hora || "").slice(0, 5));
+    const [salvando, setSalvando] = useState(false);
+    const mudou = tipo !== refeicao.tipo || hora !== (refeicao.hora || "").slice(0, 5);
+    const salvar = async () => {
+      if (!/^\d{2}:\d{2}$/.test(hora || "")) {
+        alert("Informe o horário.");
+        return;
+      }
+      setSalvando(true);
+      await onSalvar({ tipo, hora });
+      setSalvando(false);
+    };
+    return React.createElement("div", { style: { background: "#F8FAFC", border: "1.5px solid #e2e8f0", borderRadius: 16, padding: 12, marginBottom: 10 } }, React.createElement("div", { style: { fontSize: 13, fontWeight: 800, color: "#0f172a", marginBottom: 8 } }, "Em qual refeição fica?"), React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 } }, NUTRI_TIPOS.map((t) => {
+      const ativo = tipo === t[0];
+      return React.createElement("button", { key: t[0], type: "button", onClick: () => setTipo(t[0]), style: { height: 34, padding: "0 12px", borderRadius: 17, border: "1.5px solid " + (ativo ? NUTRI_ESCURO : "#e2e8f0"), background: ativo ? NUTRI_ESCURO : "#fff", color: ativo ? "#fff" : "#0f172a", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, t[1]);
+    })), React.createElement(NutriHoraCampo, { valor: hora, onMudar: setHora, rotulo: "Horário", style: { marginBottom: 10 } }), React.createElement("div", { style: { display: "flex", gap: 8 } }, React.createElement("button", { type: "button", onClick: onCancelar, style: { flex: 1, height: 42, borderRadius: 21, border: "1.5px solid #e2e8f0", background: "#fff", fontSize: 13, fontWeight: 700, color: "#0f172a", cursor: "pointer", fontFamily: "inherit" } }, "Cancelar"), React.createElement("button", { type: "button", onClick: salvar, disabled: !mudou || salvando, style: { flex: 1, height: 42, borderRadius: 21, border: "none", background: NUTRI_ESCURO, opacity: !mudou || salvando ? 0.5 : 1, fontSize: 13, fontWeight: 800, color: "#fff", cursor: "pointer", fontFamily: "inherit" } }, salvando ? "Salvando..." : "Salvar")));
+  };
   const NutriRegistro = ({ dia, tipoInicial, onCancelar, onSalvo, studentId, ownerId }) => {
     const [aba, setAba] = useState("foto");
     const [marmitas, setMarmitas] = useState(null);
@@ -775,6 +795,10 @@
     }, [aba]);
     const [etapa, setEtapa] = useState("inicio");
     const [tipo, setTipo] = useState(tipoInicial || "almoco");
+    const [horaReg, setHoraReg] = useState(() => {
+      const a = new Date();
+      return String(a.getHours()).padStart(2, "0") + ":" + String(a.getMinutes()).padStart(2, "0");
+    });
     const [texto, setTexto] = useState("");
     const [itens, setItens] = useState([]);
     const [origem, setOrigem] = useState("foto");
@@ -885,7 +909,7 @@
       const refeicao = {
         id: nutriId(),
         date: dia,
-        hora: String(agora.getHours()).padStart(2, "0") + ":" + String(agora.getMinutes()).padStart(2, "0"),
+        hora: /^\d{2}:\d{2}/.test(horaReg || "") ? horaReg.slice(0, 5) : String(agora.getHours()).padStart(2, "0") + ":" + String(agora.getMinutes()).padStart(2, "0"),
         tipo,
         origem: typeof origemOpc === "string" ? origemOpc : origem,
         itens: lista,
@@ -905,12 +929,13 @@
       const ativo = tipo === t[0];
       return /* @__PURE__ */ React.createElement("button", { key: t[0], type: "button", onClick: () => setTipo(t[0]), style: { flexShrink: 0, height: 36, padding: "0 14px", borderRadius: 18, border: "1.5px solid " + (ativo ? NUTRI_ESCURO : "#e2e8f0"), background: ativo ? NUTRI_ESCURO : "#fff", color: ativo ? "#fff" : "#0f172a", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, t[1]);
     }));
+    const chipTipoHora = React.createElement("div", null, chipTipo, React.createElement(NutriHoraCampo, { valor: horaReg, onMudar: setHoraReg, rotulo: "Horário da refeição", style: { marginTop: -6, marginBottom: 14 } }));
     const cabecalho = (titulo, sub) => /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 14 } }, /* @__PURE__ */ React.createElement("button", { type: "button", "aria-label": "Voltar", onClick: onCancelar, style: { width: 40, height: 40, borderRadius: 20, border: "1.5px solid #e2e8f0", background: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("svg", { width: "18", height: "18", viewBox: "0 0 24 24", fill: "none", stroke: "#0f172a", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { d: "M15 5l-7 7 7 7" }))), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 19, fontWeight: 800 } }, titulo), sub && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#64748b" } }, sub)));
     if (etapa === "analisando") {
       return /* @__PURE__ */ React.createElement("div", { style: { padding: "80px 24px", textAlign: "center" } }, /* @__PURE__ */ React.createElement("div", { style: { width: 56, height: 56, borderRadius: 28, border: "4px solid #ffe8d5", borderTopColor: NUTRI_LARANJA, margin: "0 auto 18px", animation: "nutriGira 0.9s linear infinite" } }), /* @__PURE__ */ React.createElement("style", null, "@keyframes nutriGira{to{transform:rotate(360deg)}}"), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 800, fontSize: 16, marginBottom: 6 } }, segundos < 12 ? "Analisando sua refeição" : "Quase lá..."), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#64748b", lineHeight: 1.5 } }, segundos < 12 ? "Identificando os alimentos e as porções. A foto não fica salva." : segundos < 25 ? "Está levando um pouco mais que o normal. Calculando os macros." : "O serviço está mais lento agora. Se passar de 45 segundos, eu aviso e você pode descrever a refeição."));
     }
     if (etapa === "inicio") {
-      return /* @__PURE__ */ React.createElement("div", { style: { padding: "18px 16px 24px" } }, cabecalho("Registrar refeição", dia === nutriHoje() ? "Hoje" : nutriDiaSemana(dia) + ", " + nutriDataCurta(dia)), chipTipo, React.createElement("div", { style: { display: "flex", gap: 6, marginBottom: 14 } }, [["foto", "📷 Foto"], ["marmitas", "🍱 Marmitas"], ["recentes", "🕘 Recentes"]].concat(planoN ? [["plano", "📋 Plano"]] : []).map(([k, l]) => React.createElement("button", { key: k, type: "button", onClick: () => {
+      return /* @__PURE__ */ React.createElement("div", { style: { padding: "18px 16px 24px" } }, cabecalho("Registrar refeição", dia === nutriHoje() ? "Hoje" : nutriDiaSemana(dia) + ", " + nutriDataCurta(dia)), chipTipoHora, React.createElement("div", { style: { display: "flex", gap: 6, marginBottom: 14 } }, [["foto", "📷 Foto"], ["marmitas", "🍱 Marmitas"], ["recentes", "🕘 Recentes"]].concat(planoN ? [["plano", "📋 Plano"]] : []).map(([k, l]) => React.createElement("button", { key: k, type: "button", onClick: () => {
         setAba(k);
         setEscolha(null);
         setErro("");
@@ -1123,6 +1148,7 @@
     const [detalhe, setDetalhe] = useState(null);
     const [grupo, setGrupo] = useState(null);
     const [apagando, setApagando] = useState(false);
+    const [editandoRef, setEditandoRef] = useState(false);
     const [aguaAberta, setAguaAberta] = useState(false);
     const [aguaTxt, setAguaTxt] = useState("");
     const aguaSeq = useRef(0);
@@ -1225,6 +1251,19 @@
     };
     const ehHoje = dia === nutriHoje();
     const tituloDia = ehHoje ? "Hoje" : dia === nutriDiaMais(nutriHoje(), -1) ? "Ontem" : nutriDiaSemana(dia) + ", " + nutriDataCurta(dia);
+    const salvarEdicaoRef = async (mud) => {
+      if (!detalhe) return;
+      const nova = { ...detalhe, tipo: mud.tipo, hora: mud.hora, editadoEm: (/* @__PURE__ */ new Date()).toISOString() };
+      const ok = await nutriApi.salvar(studentId, ownerId, nova);
+      if (!ok) {
+        alert("Não consegui salvar a alteração. Confira a conexão e tente de novo.");
+        return;
+      }
+      setRefeicoes((p) => p.map((r) => r.id === nova.id ? nova : r).sort((a, b) => (a.hora || "").localeCompare(b.hora || "")));
+      setEditandoRef(false);
+      setDetalhe(null);
+      setGrupo(null);
+    };
     const apagar = async () => {
       if (!detalhe || !window.confirm("Apagar este registro?")) return;
       setApagando(true);
@@ -1390,7 +1429,10 @@
           React.createElement("div", { style: { flex: 1, minWidth: 0 } }, React.createElement("div", { style: { fontSize: 14, fontWeight: 800, color: PR.escuro } }, x.ml + " ml"), React.createElement("div", { style: { fontSize: 11.5, color: "#64748b" } }, x.tipo === "a" ? x.antigo ? "registrado antes" : "água" : x.nome)),
           x.tipo === "a" && React.createElement("button", { type: "button", "aria-label": "Remover", onClick: () => removerAgua(x.id), style: { background: "transparent", border: "none", color: "#94a3b8", fontSize: 18, cursor: "pointer", padding: "2px 6px", fontFamily: "inherit" } }, "×"))),
         React.createElement("div", { style: { fontSize: 11, color: "#94a3b8", marginTop: 8, lineHeight: 1.45 } }, "💧 água que você somou · 🍽️ bebida registrada numa refeição. Para tirar uma bebida da refeição, abra a refeição."));
-    })()), grupo && !detalhe && /* @__PURE__ */ React.createElement(Modal, { title: grupo.nome, onClose: () => setGrupo(null) }, grupo.regs.map((r) => /* @__PURE__ */ React.createElement("button", { key: r.id, type: "button", onClick: () => setDetalhe(r), style: { width: "100%", display: "flex", justifyContent: "space-between", gap: 10, padding: "12px 0", border: "none", borderBottom: "1px solid #f1f5f9", background: "transparent", cursor: "pointer", fontFamily: "inherit", color: PR.escuro, textAlign: "left" } }, /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 14, fontWeight: 700 } }, (r.hora || "").slice(0, 5)), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12, color: "#64748b" } }, nutriLinhaMacros(r.totais || {}))), /* @__PURE__ */ React.createElement("b", { style: { fontSize: 14, whiteSpace: "nowrap" } }, nutriFmt((r.totais || {}).kcal), " kcal")))), detalhe && /* @__PURE__ */ React.createElement(Modal, { title: nutriTipoNome(detalhe.tipo) + " · " + (detalhe.hora || ""), onClose: () => setDetalhe(null) }, (detalhe.itens || []).map((i, idx) => /* @__PURE__ */ React.createElement("div", { key: idx, style: { display: "flex", justifyContent: "space-between", gap: 10, padding: "10px 0", borderBottom: "1px solid #f1f5f9" } }, /* @__PURE__ */ React.createElement("div", { style: { minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 700 } }, i.nome), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#64748b" } }, (nutriNum(i.gramas) ? nutriFmt(i.gramas) + " g · " : "") + nutriLinhaMacros(i))), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 14, fontWeight: 700, whiteSpace: "nowrap" } }, nutriFmt(i.kcal), " kcal"))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", padding: "12px 0", fontWeight: 800 } }, /* @__PURE__ */ React.createElement("span", null, "Total"), /* @__PURE__ */ React.createElement("span", null, nutriFmt((detalhe.totais || {}).kcal), " kcal")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#64748b", marginBottom: 16 } }, nutriLinhaMacros(detalhe.totais || {})), React.createElement("div", { style: { display: "flex", gap: 8, marginBottom: 10 } }, React.createElement("button", { type: "button", onClick: () => repetirHoje(detalhe), style: { flex: 1, height: 44, borderRadius: 22, border: "1.5px solid #e2e8f0", background: "#fff", fontSize: 13, fontWeight: 700, color: "#0f172a", cursor: "pointer", fontFamily: "inherit" } }, "🔁 Repetir hoje"), React.createElement("button", { type: "button", onClick: () => salvarComoMarmita(detalhe), style: { flex: 1, height: 44, borderRadius: 22, border: "1.5px solid #FED7AA", background: "#FFF4EE", fontSize: 13, fontWeight: 800, color: "#C2410C", cursor: "pointer", fontFamily: "inherit" } }, "🍱 Salvar como marmita")), /* @__PURE__ */ React.createElement(NutriBotao, { tipo: "sec", onClick: apagar, disabled: apagando, style: { color: "#dc2626" } }, apagando ? "Apagando..." : "Apagar registro")));
+    })()), grupo && !detalhe && /* @__PURE__ */ React.createElement(Modal, { title: grupo.nome, onClose: () => setGrupo(null) }, grupo.regs.map((r) => /* @__PURE__ */ React.createElement("button", { key: r.id, type: "button", onClick: () => setDetalhe(r), style: { width: "100%", display: "flex", justifyContent: "space-between", gap: 10, padding: "12px 0", border: "none", borderBottom: "1px solid #f1f5f9", background: "transparent", cursor: "pointer", fontFamily: "inherit", color: PR.escuro, textAlign: "left" } }, /* @__PURE__ */ React.createElement("span", null, /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 14, fontWeight: 700 } }, (r.hora || "").slice(0, 5)), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 12, color: "#64748b" } }, nutriLinhaMacros(r.totais || {}))), /* @__PURE__ */ React.createElement("b", { style: { fontSize: 14, whiteSpace: "nowrap" } }, nutriFmt((r.totais || {}).kcal), " kcal")))), detalhe && /* @__PURE__ */ React.createElement(Modal, { title: nutriTipoNome(detalhe.tipo) + " · " + (detalhe.hora || ""), onClose: () => {
+      setEditandoRef(false);
+      setDetalhe(null);
+    } }, (detalhe.itens || []).map((i, idx) => /* @__PURE__ */ React.createElement("div", { key: idx, style: { display: "flex", justifyContent: "space-between", gap: 10, padding: "10px 0", borderBottom: "1px solid #f1f5f9" } }, /* @__PURE__ */ React.createElement("div", { style: { minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 14, fontWeight: 700 } }, i.nome), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#64748b" } }, (nutriNum(i.gramas) ? nutriFmt(i.gramas) + " g · " : "") + nutriLinhaMacros(i))), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 14, fontWeight: 700, whiteSpace: "nowrap" } }, nutriFmt(i.kcal), " kcal"))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", padding: "12px 0", fontWeight: 800 } }, /* @__PURE__ */ React.createElement("span", null, "Total"), /* @__PURE__ */ React.createElement("span", null, nutriFmt((detalhe.totais || {}).kcal), " kcal")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#64748b", marginBottom: 16 } }, nutriLinhaMacros(detalhe.totais || {})), editandoRef ? React.createElement(NutriEditarRef, { refeicao: detalhe, onSalvar: salvarEdicaoRef, onCancelar: () => setEditandoRef(false) }) : React.createElement("button", { type: "button", onClick: () => setEditandoRef(true), style: { width: "100%", height: 44, marginBottom: 10, borderRadius: 22, border: "1.5px solid #e2e8f0", background: "#fff", fontSize: 13, fontWeight: 700, color: "#0f172a", cursor: "pointer", fontFamily: "inherit" } }, "✏️ Mudar refeição ou horário"), React.createElement("div", { style: { display: "flex", gap: 8, marginBottom: 10 } }, React.createElement("button", { type: "button", onClick: () => repetirHoje(detalhe), style: { flex: 1, height: 44, borderRadius: 22, border: "1.5px solid #e2e8f0", background: "#fff", fontSize: 13, fontWeight: 700, color: "#0f172a", cursor: "pointer", fontFamily: "inherit" } }, "🔁 Repetir hoje"), React.createElement("button", { type: "button", onClick: () => salvarComoMarmita(detalhe), style: { flex: 1, height: 44, borderRadius: 22, border: "1.5px solid #FED7AA", background: "#FFF4EE", fontSize: 13, fontWeight: 800, color: "#C2410C", cursor: "pointer", fontFamily: "inherit" } }, "🍱 Salvar como marmita")), /* @__PURE__ */ React.createElement(NutriBotao, { tipo: "sec", onClick: apagar, disabled: apagando, style: { color: "#dc2626" } }, apagando ? "Apagando..." : "Apagar registro")));
   };
   const ANTRO_MEMBROS = [["bracoRelaxado", "Braço relaxado"], ["bracoContraido", "Braço contraído"], ["antebraco", "Antebraço"], ["coxa", "Coxa"], ["panturrilha", "Panturrilha"]];
   const ANTRO_TRONCO = [["torax", "Tórax"], ["cintura", "Cintura"], ["abdomen", "Abdômen"], ["quadril", "Quadril"]];
