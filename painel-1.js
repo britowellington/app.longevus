@@ -1473,7 +1473,7 @@ const Avisos360 = ({ students, setStudents, setLeads, nav }) => {
     }, style: { flex: 1, padding: "8px", borderRadius: 9, border: "none", background: "#FF5603", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: "inherit" } }, servico ? "Confirmar pagamento" : "Confirmar e liberar 30 dias"), React.createElement("button", { onClick: () => marcar(a), style: { flex: 0.7, padding: "8px", borderRadius: 9, border: "1.5px solid #fed7aa", background: "#fff", color: "#9a3412", fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: "inherit" } }, "Ainda não caiu")));
   })));
 };
-const Dashboard = ({ students, setStudents, setLeads, assessments, dailyLogs, pagamentos, setPagamentos, receitasExtras, nav, programs, pendenciasLogin, pendingQCount }) => {
+const Dashboard = ({ students, setStudents, setLeads, assessments, dailyLogs, pagamentos, setPagamentos, receitasExtras, nav, programs, pendenciasLogin, pendingQCount, agendaEntries, sessions, atividadesExtras }) => {
   useEffect(() => {
     if (setStudents && students && students.length) sincronizarElo(students, setStudents);
   }, [students && students.length]);
@@ -1559,12 +1559,7 @@ const Dashboard = ({ students, setStudents, setLeads, assessments, dailyLogs, pa
     const bioIds = [...new Set((bioPend || []).map((x) => x.student_id).filter(Boolean))];
     const abrirLista = (ids, fallback) => ids.length === 1 ? nav("studentDetail", { studentId: ids[0] }) : nav(fallback);
     const pend = [
-      (pendenciasLogin || []).length > 0 && { k: "cad", ic: "user", t: "Cadastros para aprovar", n: (pendenciasLogin || []).length, go: () => nav("vincular") },
-      pendingQCount > 0 && { k: "q", ic: "inbox", t: "Questionários para revisar", n: pendingQCount, go: () => nav("questionarios") },
-      bioIds.length > 0 && { k: "bio", ic: "act", t: "Bioimpedância para conferir", n: bioIds.length, go: () => abrirLista(bioIds, "students") },
       ocultos.length > 0 && { k: "oc", ic: "eye", t: "Treinos ocultos para liberar", n: ocultos.length, go: () => abrirLista(ocultos.map((x) => x.id), "students") },
-      reav.length > 0 && { k: "rv", ic: "clip", t: "Reavaliar", n: reav.length, go: () => abrirLista(reav.map((x) => x.id), "students") },
-      vencidosCount > 0 && { k: "pg", ic: "money", t: "Pagamentos em atraso", n: vencidosCount, go: () => nav("financeiro") },
       ...criticos.map((c) => ({ k: "cr" + c.id, ic: "bell", t: c.name + " em status crítico", n: "!", go: () => nav("studentDetail", { studentId: c.id }) }))
     ].filter(Boolean);
     if (!proxTurma && !pend.length) return null;
@@ -1580,23 +1575,7 @@ const Dashboard = ({ students, setStudents, setLeads, assessments, dailyLogs, pa
     const rv = resumoVitrine(rx, students, mesStart, mesEnd);
     if (!rv.vendas.length && !rv.bonus.length) return null;
     return React.createElement(Card, { onClick: () => nav("financeiro"), style: { padding: "10px 12px", marginTop: -6, marginBottom: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } }, React.createElement("div", { style: { fontSize: 12, color: "#334155" } }, "Vitrine no mês: ", React.createElement("b", null, valFin(rv.totalV)), " vendidos"), React.createElement("div", { style: { fontSize: 12, color: "#c2410c", fontWeight: 700, whiteSpace: "nowrap" } }, valFin(rv.totalB), " em bônus"));
-  })(), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 22 } }, (() => {
-    const avMes = assessments.filter((a) => a.date && a.date >= mesStart && a.date <= mesEnd).length;
-    return [
-      { label: "Alunos", sub: ativos.length + " ativo" + (ativos.length === 1 ? "" : "s"), icon: "users", color: "#FF5603", go: () => nav("students") },
-      { label: "Avaliações", sub: avMes + " no mês", icon: "clip", color: "#6366f1", go: () => nav("assessments") },
-      { label: "Circuito", sub: "Turmas e aulas", icon: "timer", color: "#0F6E56", go: () => {
-        window.location.href = "longevus-circuito.html";
-      } },
-      { label: "Vitrine", sub: "Serviços e parceiros", icon: "store", color: "#be185d", go: () => nav("vitrine") },
-      { label: "Condomínios", sub: "Prospecção", icon: "building", color: "#185FA5", go: () => nav("condominios") },
-      { label: "Materiais", sub: "Links e apresentações", icon: "folder", color: "#b45309", go: () => nav("materiais") }
-    ];
-  })().map((m) => React.createElement(Card, { key: m.label, onClick: m.go, style: { display: "flex", alignItems: "center", gap: 11, padding: "13px 12px" } }, React.createElement("div", { style: { width: 38, height: 38, borderRadius: 11, background: m.color + "18", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, React.createElement(I, { n: m.icon, c: m.color, s: 19 })), React.createElement("div", { style: { minWidth: 0 } }, React.createElement("div", { style: { fontWeight: 700, fontSize: 14, color: "#0f172a" } }, m.label), React.createElement("div", { style: { fontSize: 11.5, color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, m.sub))))), recent.length > 0 && React.createElement(React.Fragment, null, React.createElement("div", { style: { fontWeight: 700, fontSize: 15, marginBottom: 10 } }, "Recentes"), React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 9 } }, recent.map((a) => {
-    const st = students.find((s) => s.id === a.studentId);
-    const gc = classifyGlobal(a.globalScore || 0);
-    return React.createElement(Card, { key: a.id, onClick: () => nav("result", { id: a.id }), style: { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px" } }, React.createElement("div", null, React.createElement("div", { style: { fontWeight: 700, fontSize: 14 } }, st?.name || "Aluno"), React.createElement("div", { style: { fontSize: 11, color: "#94a3b8" } }, fmt(a.date))), a.globalScore > 0 && React.createElement(Badge, { color: gc.color, bg: gc.bg }, gc.label));
-  }))));
+  })(), window.LongevusInicio && React.createElement(window.LongevusInicio.Cards, { students, setStudents, assessments, pagamentos, agendaEntries, sessions, dailyLogs, programs, turmas, pendenciasLogin, pendingQCount, bioIds: [...new Set((bioPend || []).map((x) => x.student_id).filter(Boolean))], valFin, nav }), window.LongevusInicio && React.createElement(window.LongevusInicio.Feed, { students, sessions, programs, atividadesExtras, nav }));
 };
 const ChartWrap = ({ series, labels }) => {
   const max = Math.max(1, ...series.flatMap((s) => s.values));
