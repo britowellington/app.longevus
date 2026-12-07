@@ -3765,6 +3765,7 @@ function App(){
         const token = session.access_token || SUPA_KEY;
         const headers = { "apikey": SUPA_KEY, "Authorization": "Bearer "+token, "Content-Type": "application/json" };
         const buscar = async () => {
+          try { await fetch(SUPA_URL+"/rest/v1/rpc/rpc_aluno_sincronizar_email", { method:"POST", headers, body:"{}" }); } catch(e) {}
           const r = await fetch(SUPA_URL+"/rest/v1/students?select=id,owner_id,data&limit=1", { headers });
           if(!r.ok) return null;
           const rows = await r.json();

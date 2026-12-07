@@ -232,6 +232,128 @@
   };
 
   // ---------- Tela do aluno: Meu plano e contrato ----------
+  // ---------- Meus dados (cadastro, e-mail, senha, WhatsApp) ----------
+  const rpc = async (nome, corpo) => {
+    const r = await fetch(LV_URL + "/rest/v1/rpc/" + nome, { method: "POST", headers: await cabecalhos(), body: JSON.stringify(corpo || {}) });
+    if (!r.ok) throw new Error("rpc");
+    return r.json();
+  };
+  const MeusDados = ({ studentData, onWhats }) => {
+    const sd = studentData || {};
+    const [emailAtual, setEmailAtual] = React.useState(sd.portalEmail || sd.email || "");
+    const [modo, setModo] = React.useState(null);
+    const [f, setF] = React.useState({});
+    const [msg, setMsg] = React.useState(null);
+    const [ocupado, setOcupado] = React.useState(false);
+    const [whats, setWhats] = React.useState(sd.whatsapp || sd.phone || "");
+    React.useEffect(() => {
+      try {
+        window.__LV_SUPA.auth.getUser().then((r) => {
+          const u = r && r.data && r.data.user;
+          if (u && u.email) setEmailAtual(u.email);
+        });
+      } catch (e) {
+      }
+    }, []);
+    const ESC = "#0F172A", CINZA = "#64748B", LAR = "#FF5603";
+    const linha = (k, v, acao) => h("div", { style: { display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderTop: "1px solid #F1F5F9", fontSize: 14 } },
+      h("span", { style: { color: CINZA, flexShrink: 0 } }, k),
+      h("span", { style: { flex: 1, minWidth: 0, fontWeight: 700, color: ESC, textAlign: "right", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, v || "—"),
+      acao || null);
+    const linkBtn = (txt, onClick) => h("button", { type: "button", onClick, style: { border: "none", background: "none", color: "#C2410C", fontSize: 13, fontWeight: 700, cursor: "pointer", padding: "4px 0 4px 6px", fontFamily: "inherit", flexShrink: 0 } }, txt);
+    const campo = (k, rot, tipo, ph) => h("label", { key: k, style: { display: "block", marginBottom: 10 } },
+      h("span", { style: { display: "block", fontSize: 12.5, fontWeight: 600, color: "#475569", marginBottom: 5 } }, rot),
+      h("input", { type: tipo, value: f[k] || "", placeholder: ph || "", autoComplete: tipo === "password" ? "new-password" : tipo === "email" ? "email" : "tel", onChange: (e) => setF((x) => ({ ...x, [k]: e.target.value })), style: { width: "100%", boxSizing: "border-box", border: "1.5px solid #E2E8F0", borderRadius: 12, padding: "12px", fontSize: 15, fontFamily: "inherit" } }));
+    const abrir = (m) => {
+      setModo(m);
+      setMsg(null);
+      setF(m === "whats" ? { whats } : {});
+    };
+    const botoes = (txtOk, onOk) => h("div", { style: { display: "flex", gap: 8, marginTop: 4 } },
+      h("button", { type: "button", onClick: () => abrir(null), style: { flex: 1, height: 46, border: "1.5px solid #E2E8F0", background: "#fff", borderRadius: 12, fontSize: 14, fontWeight: 700, color: ESC, cursor: "pointer", fontFamily: "inherit" } }, "Cancelar"),
+      h("button", { type: "button", onClick: onOk, disabled: ocupado, style: { flex: 1.4, height: 46, border: "none", background: LAR, borderRadius: 12, fontSize: 14, fontWeight: 700, color: "#fff", cursor: "pointer", fontFamily: "inherit", opacity: ocupado ? 0.6 : 1 } }, ocupado ? "Salvando..." : txtOk));
+    const trocarEmail = async () => {
+      const novo = String(f.email || "").trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(novo)) return setMsg({ erro: true, t: "Digite um e-mail válido." });
+      if (novo !== String(f.email2 || "").trim().toLowerCase()) return setMsg({ erro: true, t: "Os dois e-mails precisam ser iguais." });
+      if (novo === String(emailAtual).toLowerCase()) return setMsg({ erro: true, t: "Esse já é o seu e-mail de acesso." });
+      setOcupado(true);
+      try {
+        const pr = await rpc("rpc_aluno_preparar_troca_email", { p_novo: novo });
+        if (!pr || !pr.ok) {
+          setOcupado(false);
+          return setMsg({ erro: true, t: pr && pr.erro === "email_em_uso" ? "Esse e-mail já está cadastrado para outra pessoa." : "Não consegui iniciar a troca agora. Tente de novo." });
+        }
+        const { error } = await window.__LV_SUPA.auth.updateUser({ email: novo }, { emailRedirectTo: location.origin + location.pathname });
+        if (error) throw error;
+        setModo(null);
+        setMsg({ t: "Enviamos um link de confirmação para " + novo + ". Abra o e-mail e toque no link. Pode chegar também uma confirmação no e-mail atual. Até confirmar, você continua entrando com " + emailAtual + "." });
+      } catch (e) {
+        setMsg({ erro: true, t: "Não consegui trocar o e-mail agora. Tente de novo em alguns minutos." });
+      }
+      setOcupado(false);
+    };
+    const trocarSenha = async () => {
+      const a = String(f.senha || ""), b = String(f.senha2 || "");
+      if (a.length < 6) return setMsg({ erro: true, t: "A senha precisa ter pelo menos 6 caracteres." });
+      if (a !== b) return setMsg({ erro: true, t: "As duas senhas precisam ser iguais." });
+      setOcupado(true);
+      try {
+        const { error } = await window.__LV_SUPA.auth.updateUser({ password: a });
+        if (error) throw error;
+        try {
+          await rpc("rpc_confirmar_senha_definida", {});
+        } catch (e2) {
+        }
+        setModo(null);
+        setMsg({ t: "Senha alterada. Use a nova senha na próxima vez que entrar." });
+      } catch (e) {
+        setMsg({ erro: true, t: e && /different|same/i.test(String(e.message || "")) ? "A nova senha precisa ser diferente da atual." : "Não consegui alterar a senha agora. Tente de novo." });
+      }
+      setOcupado(false);
+    };
+    const trocarWhats = async () => {
+      const v = String(f.whats || "").trim();
+      const dg = v.replace(/\D/g, "");
+      if (dg.length < 10 || dg.length > 13) return setMsg({ erro: true, t: "Digite o número com DDD, como (11) 98765-4321." });
+      setOcupado(true);
+      try {
+        const r = await rpc("rpc_aluno_atualizar_whatsapp", { p_whatsapp: v });
+        if (!r || !r.ok) throw new Error("x");
+        setWhats(v);
+        if (onWhats) onWhats(v);
+        setModo(null);
+        setMsg({ t: "WhatsApp atualizado." });
+      } catch (e) {
+        setMsg({ erro: true, t: "Não consegui salvar o número agora. Tente de novo." });
+      }
+      setOcupado(false);
+    };
+    const nasc = valida(sd.dob) ? dataBR(sd.dob) : "";
+    const sexo = sd.sex === "F" ? "Feminino" : sd.sex === "M" ? "Masculino" : "";
+    const pend = sd.emailPendente && String(sd.emailPendente).toLowerCase() !== String(emailAtual).toLowerCase() ? sd.emailPendente : null;
+    return h("div", null,
+      linha("Nome", sd.name || sd.nome),
+      linha("E-mail de acesso", emailAtual, linkBtn("Alterar", () => abrir("email"))),
+      pend && !msg ? h("div", { style: { fontSize: 12.5, color: "#B45309", background: "#FEF3C7", borderRadius: 10, padding: "8px 10px", marginBottom: 6 } }, "Troca para " + pend + " aguardando confirmação pelo link enviado ao e-mail.") : null,
+      linha("Senha", "••••••••", linkBtn("Alterar", () => abrir("senha"))),
+      linha("WhatsApp", whats, linkBtn("Alterar", () => abrir("whats"))),
+      nasc ? linha("Nascimento", nasc) : null,
+      sexo ? linha("Sexo", sexo) : null,
+      modo === "email" ? h("div", { style: { background: "#F8FAFC", borderRadius: 14, padding: "12px", marginTop: 8 } },
+        campo("email", "Novo e-mail", "email", "seu@email.com"), campo("email2", "Confirme o novo e-mail", "email"),
+        h("div", { style: { fontSize: 12.5, color: CINZA, marginBottom: 10, lineHeight: 1.45 } }, "Você vai receber um link no novo e-mail para confirmar. Depois disso, ele passa a ser o seu login no app e o contato usado pelo seu personal."),
+        botoes("Trocar e-mail", trocarEmail)) : null,
+      modo === "senha" ? h("div", { style: { background: "#F8FAFC", borderRadius: 14, padding: "12px", marginTop: 8 } },
+        campo("senha", "Nova senha", "password", "Pelo menos 6 caracteres"), campo("senha2", "Repita a nova senha", "password"),
+        botoes("Salvar senha", trocarSenha)) : null,
+      modo === "whats" ? h("div", { style: { background: "#F8FAFC", borderRadius: 14, padding: "12px", marginTop: 8 } },
+        campo("whats", "WhatsApp com DDD", "tel", "(11) 98765-4321"),
+        botoes("Salvar", trocarWhats)) : null,
+      msg ? h("div", { style: { fontSize: 13, lineHeight: 1.45, marginTop: 10, borderRadius: 10, padding: "10px 12px", color: msg.erro ? "#B91C1C" : "#166534", background: msg.erro ? "#FEE2E2" : "#DCFCE7" } }, msg.t) : null,
+      !modo ? h("div", { style: { fontSize: 12, color: "#94A3B8", marginTop: 8 } }, "Para corrigir nome, nascimento ou sexo, fale com o seu personal.") : null);
+  };
+
   const MOTIVOS = ["Mudança de rotina ou horários", "Questões financeiras", "Saúde", "Mudança de cidade", "Não estou satisfeito(a)", "Outro motivo"];
   const MinhaConta = ({ studentId, ownerId, studentData, studentName, profNome, profWhats, onClose }) => {
     const b = studentData && studentData.billing || {};
@@ -295,7 +417,10 @@
       h("div", { style: { maxWidth: 560, margin: "0 auto", padding: "16px 16px 40px" } },
         h("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 16 } },
           h("button", { type: "button", onClick: onClose, "aria-label": "Voltar", style: { width: 40, height: 40, borderRadius: 20, border: "none", background: "#fff", fontSize: 20, color: ESC, cursor: "pointer", boxShadow: "0 1px 3px rgba(15,23,42,0.08)" } }, "‹"),
-          h("div", { style: { fontSize: 20, fontWeight: 800, color: ESC } }, "Meu plano e contrato")),
+          h("div", { style: { fontSize: 20, fontWeight: 800, color: ESC } }, "Minha conta")),
+        h("div", { style: card },
+          h("div", { style: rotulo }, "MEUS DADOS"),
+          h(MeusDados, { studentData })),
         h("div", { style: card },
           h("div", { style: rotulo }, "MEU PLANO"),
           !temPlano ? h("div", { style: { fontSize: 14, color: CINZA, lineHeight: 1.5 } }, "Você ainda não tem um plano ativo. Fale com o " + prof + " para conhecer as opções.") : h(React.Fragment, null,
