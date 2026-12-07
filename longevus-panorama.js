@@ -6,15 +6,39 @@
   const CANCEL = ["cancelada_professor", "cancelada_aluno_prazo", "cancelada_aluno_sem_prazo"];
   const DIAS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
   const DIAS_LONGO = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
-  const PERIODOS = [{ k: "manha", rot: "Manhã", de: 0, ate: 12 }, { k: "tarde", rot: "Tarde", de: 12, ate: 18 }, { k: "noite", rot: "Noite", de: 18, ate: 24 }];
-  const PADRAO = { semana: { de: 6, ate: 21 }, sabado: { ativo: true, de: 7, ate: 13 }, bloqueios: [] };
+  const PERIODOS = [{ k: "manha", rot: "Manhã" }, { k: "tarde", rot: "Tarde" }, { k: "noite", rot: "Noite" }];
+  const PADRAO = {
+    v: 2,
+    semana: { manha: { ativo: true, de: "06:00", ate: "12:00" }, tarde: { ativo: true, de: "13:00", ate: "18:00" }, noite: { ativo: true, de: "18:00", ate: "21:00" }, pausas: [] },
+    sabado: { manha: { ativo: true, de: "07:00", ate: "13:00" }, tarde: { ativo: false, de: "13:00", ate: "18:00" }, noite: { ativo: false, de: "18:00", ate: "21:00" }, pausas: [] }
+  };
+  const min = (t) => {
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ""));
+    return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+  };
+  const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  const curto = (m) => Math.floor(m / 60) + "h" + (m % 60 ? String(m % 60).padStart(2, "0") : "");
+  // Converte a configuração antiga (horário único + bloqueios por hora)
+  const normalizar = (c) => {
+    if (!c) return PADRAO;
+    if (c.v === 2) return c;
+    const g = (de, ate, ativo) => {
+      const r = { ativo: !!ativo, pausas: (c.bloqueios || []).map((x) => ({ de: hhmm(x * 60), ate: hhmm(x * 60 + 60) })) };
+      const faixa = (a, b) => ({ ativo: !!ativo && Math.max(de, a) < Math.min(ate, b), de: hhmm(Math.max(de, a) * 60), ate: hhmm(Math.min(ate, b) * 60) });
+      r.manha = faixa(0, 12);
+      r.tarde = faixa(12, 18);
+      r.noite = faixa(18, 24);
+      return r;
+    };
+    return { v: 2, semana: g(c.semana.de, c.semana.ate, true), sabado: g(c.sabado.de, c.sabado.ate, c.sabado.ativo) };
+  };
   const CHAVE = "lv_agenda_config";
 
   const iso = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const lerLocal = () => {
     try {
       const v = JSON.parse(localStorage.getItem(CHAVE) || "null");
-      return v && v.semana ? v : null;
+      return v && v.semana ? normalizar(v) : null;
     } catch (e) {
       return null;
     }
@@ -58,22 +82,27 @@
     }
   };
 
-  // Horas de atendimento de um dia da semana (0 = domingo)
-  const horasDoDia = (cfg, dow) => {
-    let de, ate;
+  // Vagas (início em minutos) de um período num dia da semana (0 = domingo): blocos de 1 hora
+  const vagas = (cfg, dow, pk) => {
     if (dow === 0) return [];
-    if (dow === 6) {
-      if (!cfg.sabado || !cfg.sabado.ativo) return [];
-      de = cfg.sabado.de;
-      ate = cfg.sabado.ate;
-    } else {
-      de = cfg.semana.de;
-      ate = cfg.semana.ate;
-    }
-    const bl = cfg.bloqueios || [];
+    const g = dow === 6 ? cfg.sabado : cfg.semana;
+    const p = g && g[pk];
+    if (!p || !p.ativo) return [];
+    const a = min(p.de), b = min(p.ate);
+    if (isNaN(a) || isNaN(b)) return [];
+    const pausas = (g.pausas || []).map((x) => [min(x.de), min(x.ate)]).filter((x) => !isNaN(x[0]) && !isNaN(x[1]) && x[1] > x[0]);
     const out = [];
-    for (let x = de; x < ate; x++) if (bl.indexOf(x) < 0) out.push(x);
+    for (let t = a; t + 60 <= b; t += 60) if (!pausas.some(([pa, pb]) => t < pb && t + 60 > pa)) out.push(t);
     return out;
+  };
+  // Em qual período cai um horário fora das vagas
+  const periodoDe = (cfg, dow, m) => {
+    const g = dow === 6 ? cfg.sabado : cfg.semana;
+    for (const p of PERIODOS) {
+      const x = g && g[p.k];
+      if (x && x.ativo && m >= min(x.de) && m < min(x.ate)) return p.k;
+    }
+    return m < 720 ? "manha" : m < 1080 ? "tarde" : "noite";
   };
   const corDe = (n, cap) => {
     if (!cap) return ["#F8FAFC", "#CBD5E1"];
@@ -90,8 +119,9 @@
       let vivo = true;
       api.carregar().then((c) => {
         if (vivo && c && c.semana) {
-          setCfg(c);
-          gravarLocal(c);
+          const n = normalizar(c);
+          setCfg(n);
+          gravarLocal(n);
         }
       });
       return () => {
@@ -105,53 +135,71 @@
       const ld = (leads || []).find((l) => l.id === e.leadId);
       return ld ? String(ld.name || "").trim().split(/\s+/)[0] + " (experimental)" : "Aluno";
     };
-    // ocupação: dia -> hora -> [nomes]
-    const ocup = {};
+    // compromissos por dia: [{ m, nome }]
+    const comp = {};
     (agendaEntries || []).forEach((e) => {
       if (!e || !e.date || CANCEL.indexOf(e.status) >= 0) return;
-      const hr = parseInt(String(e.time || "").slice(0, 2), 10);
-      if (isNaN(hr)) return;
-      const dd = ocup[e.date] = ocup[e.date] || {};
-      const nm = nomeDe(e);
-      dd[hr] = dd[hr] || [];
-      if (dd[hr].indexOf(nm) < 0) dd[hr].push(nm);
+      const m = min(e.time);
+      if (isNaN(m)) return;
+      (comp[e.date] = comp[e.date] || []).push({ m, nome: nomeDe(e) });
     });
+    // monta as vagas de um dia/período com quem ocupa cada uma
+    const montar = (x, pk) => {
+      const lista = (comp[x.iso] || []).slice();
+      const vs = vagas(cfg, x.dow, pk).map((t) => {
+        const dentro = lista.filter((c) => c.m >= t && c.m < t + 60);
+        const nomes = [];
+        dentro.forEach((c) => {
+          if (nomes.indexOf(c.nome) < 0) nomes.push(c.nome);
+        });
+        return { t, nomes, hora: Math.min.apply(null, dentro.map((c) => c.m).concat([t])) };
+      });
+      const usados = new Set();
+      vs.forEach((v) => (comp[x.iso] || []).forEach((c) => {
+        if (c.m >= v.t && c.m < v.t + 60) usados.add(c);
+      }));
+      const fora = [];
+      (comp[x.iso] || []).forEach((c) => {
+        if (usados.has(c) || periodoDe(cfg, x.dow, c.m) !== pk) return;
+        const f = fora.find((y) => y.m === c.m);
+        if (f) {
+          if (f.nomes.indexOf(c.nome) < 0) f.nomes.push(c.nome);
+        } else fora.push({ m: c.m, nomes: [c.nome] });
+      });
+      return { vs, fora };
+    };
     const hoje = iso(new Date());
     const grade = PERIODOS.map((p) => ({ p, cels: dias.map((x) => {
-      const hs = horasDoDia(cfg, x.dow).filter((hr) => hr >= p.de && hr < p.ate);
-      const o = ocup[x.iso] || {};
-      const usados = hs.filter((hr) => o[hr]);
-      const extras = Object.keys(o).map(Number).filter((hr) => hr >= p.de && hr < p.ate && hs.indexOf(hr) < 0);
-      return { x, hs, n: usados.length + extras.length, cap: hs.length, extras };
+      const { vs, fora } = montar(x, p.k);
+      const n = vs.filter((v) => v.nomes.length).length;
+      return { x, vs, fora, n, cap: vs.length };
     }) }));
     let tot = 0, ocupados = 0;
     grade.forEach((g) => g.cels.forEach((c) => {
       tot += c.cap;
-      ocupados += Math.min(c.n, c.cap);
+      ocupados += c.n;
     }));
-    const livres = Math.max(0, tot - ocupados);
+    const livres = tot - ocupados;
     const pct = tot ? Math.round(ocupados / tot * 100) : 0;
     const selCel = sel ? grade[sel.p] && grade[sel.p].cels[sel.d] : null;
 
     const card = { background: "#fff", border: "1px solid #E2E8F0", borderRadius: 16, padding: "14px 12px", marginBottom: 12 };
     const stat = (v, rot, cor) => h("div", { style: { background: "#fff", border: "1px solid #E2E8F0", borderRadius: 14, padding: "11px 10px" } }, h("div", { style: { fontSize: 21, fontWeight: 800, color: cor || ESC } }, v), h("div", { style: { fontSize: 11.5, color: CINZA, fontWeight: 600 } }, rot));
 
-    // horas do período selecionado
     let detalhe = null;
     if (selCel) {
-      const o = ocup[selCel.x.iso] || {};
-      const horas = selCel.hs.concat(selCel.extras).sort((a, b) => a - b);
       const passado = selCel.x.iso < hoje;
-      const nLiv = selCel.hs.filter((hr) => !o[hr]).length;
+      const linhas = selCel.vs.map((v) => ({ k: "v" + v.t, m: v.nomes.length ? v.hora : v.t, nomes: v.nomes, livre: !v.nomes.length, t: v.t })).concat(selCel.fora.map((f) => ({ k: "f" + f.m, m: f.m, nomes: f.nomes, fora: true }))).sort((a, b) => a.m - b.m);
+      const nLiv = selCel.cap - selCel.n;
       detalhe = h("div", { style: { ...card, border: "1.5px solid #FFD2BC", padding: "14px 14px 6px" } },
         h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
           h("div", { style: { fontSize: 15, fontWeight: 800 } }, DIAS_LONGO[selCel.x.dow] + " " + selCel.x.d.getDate() + " · " + grade[sel.p].p.rot),
           h("div", { style: { fontSize: 12, fontWeight: 700, color: "#C2410C" } }, selCel.cap ? nLiv + (nLiv === 1 ? " livre" : " livres") : "")),
-        !horas.length ? h("div", { style: { fontSize: 13, color: CINZA, padding: "10px 0" } }, "Você não atende nesse período.") : null,
-        horas.map((hr) => h("div", { key: hr, style: { display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderTop: "1px solid #F1F5F9" } },
-          h("div", { style: { width: 46, fontSize: 13, fontWeight: 700, color: "#475569" } }, hr + ":00"),
-          o[hr] ? h("div", { style: { flex: 1, fontSize: 13.5, fontWeight: 600 } }, o[hr].join(" e ") + (o[hr].length > 1 ? " · dupla" : "")) : h("div", { style: { flex: 1, fontSize: 13.5, fontWeight: 700, color: "#15803D" } }, "Livre"),
-          !o[hr] && !passado && onAgendar ? h("button", { type: "button", onClick: () => onAgendar(selCel.x.iso, String(hr).padStart(2, "0") + ":00"), style: { border: "none", background: "none", color: "#C2410C", fontWeight: 700, fontSize: 12.5, cursor: "pointer", padding: "6px 0" } }, "Agendar ›") : null)));
+        !linhas.length ? h("div", { style: { fontSize: 13, color: CINZA, padding: "10px 0" } }, "Você não atende nesse período.") : null,
+        linhas.map((l) => h("div", { key: l.k, style: { display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderTop: "1px solid #F1F5F9" } },
+          h("div", { style: { width: 46, fontSize: 13, fontWeight: 700, color: "#475569" } }, hhmm(l.m)),
+          l.livre ? h("div", { style: { flex: 1, fontSize: 13.5, fontWeight: 700, color: "#15803D" } }, "Livre") : h("div", { style: { flex: 1, fontSize: 13.5, fontWeight: 600 } }, l.nomes.join(" e ") + (l.nomes.length > 1 ? " · dupla" : "") + (l.fora ? " · fora do seu horário" : "")),
+          l.livre && !passado && onAgendar ? h("button", { type: "button", onClick: () => onAgendar(selCel.x.iso, hhmm(l.t)), style: { border: "none", background: "none", color: "#C2410C", fontWeight: 700, fontSize: 12.5, cursor: "pointer", padding: "6px 0" } }, "Agendar ›") : null)));
     }
 
     return h("div", null,
@@ -164,19 +212,20 @@
           grade.map((g, pi) => [
             h("div", { key: "r" + pi, style: { fontSize: 12, fontWeight: 700, lineHeight: 1.2 } }, g.p.rot),
             g.cels.map((c, di) => {
-              const [bg, fg] = !c.cap && c.n ? ["#FFE4D4", "#9A3412"] : corDe(c.n, c.cap);
+              const extra = c.fora.length;
+              const [bg, fg] = !c.cap && extra ? ["#FFE4D4", "#9A3412"] : corDe(c.n, c.cap);
               const on = sel && sel.p === pi && sel.d === di;
-              return h("button", { key: pi + "-" + di, type: "button", onClick: () => setSel(on ? null : { p: pi, d: di }), "aria-label": DIAS_LONGO[c.x.dow] + " " + g.p.rot + ": " + c.n + " de " + c.cap, style: { height: 46, borderRadius: 10, border: on ? "2.5px solid " + ESC : "1px solid " + (c.n ? bg : "#E2E8F0"), background: bg, color: fg, fontSize: 12.5, fontWeight: 800, cursor: "pointer", padding: 0, fontFamily: "inherit" } }, c.cap ? c.n + "/" + c.cap : c.n ? "+" + c.n : "—");
+              return h("button", { key: pi + "-" + di, type: "button", onClick: () => setSel(on ? null : { p: pi, d: di }), "aria-label": DIAS_LONGO[c.x.dow] + " " + g.p.rot + ": " + c.n + " de " + c.cap, style: { height: 46, borderRadius: 10, border: on ? "2.5px solid " + ESC : "1px solid " + (c.n || extra ? bg : "#E2E8F0"), background: bg, color: fg, fontSize: 12.5, fontWeight: 800, cursor: "pointer", padding: 0, fontFamily: "inherit" } }, c.cap ? c.n + "/" + c.cap + (extra ? "+" : "") : extra ? "+" + extra : "—");
             })
           ])),
         h("div", { style: { display: "flex", alignItems: "center", gap: 12, marginTop: 12, fontSize: 11, color: CINZA, flexWrap: "wrap" } },
           [["#F1F5F9", "Livre"], ["#FFE4D4", "Até 40%"], ["#FFA071", "Até 75%"], ["#C2410C", "Cheio"]].map(([c, t]) => h("span", { key: t, style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 12, height: 12, borderRadius: 4, background: c, border: "1px solid #E2E8F0" } }), t)),
-          h("span", null, "· toque num período"))),
+          h("span", null, "+ = aula fora do seu horário"))),
       detalhe,
       h("div", { style: { display: "flex", gap: 8, marginBottom: 12 } },
         h("button", { type: "button", onClick: () => setEnviar(true), style: { flex: 1.5, height: 46, border: "none", background: LAR, color: "#fff", borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Enviar horários livres"),
         h("button", { type: "button", onClick: () => setAjustar(true), style: { flex: 1, height: 46, border: "1.5px solid #E2E8F0", background: "#fff", color: ESC, borderRadius: 12, fontSize: 13.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Meus horários")),
-      enviar ? h(EnviarLivres, { dias, cfg, ocup, hoje, onClose: () => setEnviar(false) }) : null,
+      enviar ? h(EnviarLivres, { dias, grade, hoje, onClose: () => setEnviar(false) }) : null,
       ajustar ? h(Ajustes, { cfg, onClose: () => setAjustar(false), onSalvo: (c) => {
         setCfg(c);
         gravarLocal(c);
@@ -184,16 +233,12 @@
       } }) : null);
   };
 
-  const EnviarLivres = ({ dias, cfg, ocup, hoje, onClose }) => {
+  const EnviarLivres = ({ dias, grade, hoje, onClose }) => {
     const [per, setPer] = useState("todos");
     const [copiado, setCopiado] = useState(false);
-    const lista = dias.filter((x) => x.iso >= hoje).map((x) => {
-      const o = ocup[x.iso] || {};
-      const hs = horasDoDia(cfg, x.dow).filter((hr) => !o[hr]).filter((hr) => per === "todos" || PERIODOS.find((p) => p.k === per && hr >= p.de && hr < p.ate));
-      return { x, hs };
-    });
+    const lista = dias.map((x, di) => ({ x, ts: grade.filter((g) => per === "todos" || g.p.k === per).reduce((a, g) => a.concat(g.cels[di].vs.filter((v) => !v.nomes.length).map((v) => v.t)), []).sort((a, b) => a - b) })).filter((l) => l.x.iso >= hoje);
     const rotPer = { todos: "", manha: " de manhã", tarde: " à tarde", noite: " à noite" }[per];
-    const msg = "Oi! Estes são meus horários livres" + rotPer + " nesta semana:\n" + lista.filter((l) => l.hs.length).map((l) => DIAS[l.x.dow] + " " + l.x.d.getDate() + ": " + l.hs.map((hr) => hr + "h").join(", ")).join("\n") + "\nQual fica melhor para você?";
+    const msg = "Oi! Estes são meus horários livres" + rotPer + " nesta semana:\n" + lista.filter((l) => l.ts.length).map((l) => DIAS[l.x.dow] + " " + l.x.d.getDate() + ": " + l.ts.map(curto).join(", ")).join("\n") + "\nQual fica melhor para você?";
     const copiar = async () => {
       try {
         await navigator.clipboard.writeText(msg);
@@ -206,8 +251,8 @@
     return h(Modal, { title: "Horários livres", onClose },
       h("div", { style: { display: "flex", gap: 6, marginBottom: 12 } }, filtro("todos", "Todos"), filtro("manha", "Manhã"), filtro("tarde", "Tarde"), filtro("noite", "Noite")),
       lista.map((l) => h("div", { key: l.x.iso, style: { padding: "9px 0", borderTop: "1px solid #F1F5F9" } },
-        h("div", { style: { display: "flex", justifyContent: "space-between", marginBottom: 6 } }, h("span", { style: { fontSize: 13.5, fontWeight: 800 } }, DIAS_LONGO[l.x.dow] + " " + l.x.d.getDate()), h("span", { style: { fontSize: 12, fontWeight: 700, color: "#15803D" } }, l.hs.length + (l.hs.length === 1 ? " livre" : " livres"))),
-        h("div", { style: { display: "flex", flexWrap: "wrap", gap: 5 } }, l.hs.length ? l.hs.map((hr) => h("span", { key: hr, style: { fontSize: 12.5, fontWeight: 700, padding: "5px 9px", borderRadius: 8, background: "#ECFDF5", color: "#166534" } }, hr + "h")) : h("span", { style: { fontSize: 12.5, color: CINZA } }, "Sem horário livre")))),
+        h("div", { style: { display: "flex", justifyContent: "space-between", marginBottom: 6 } }, h("span", { style: { fontSize: 13.5, fontWeight: 800 } }, DIAS_LONGO[l.x.dow] + " " + l.x.d.getDate()), h("span", { style: { fontSize: 12, fontWeight: 700, color: "#15803D" } }, l.ts.length + (l.ts.length === 1 ? " livre" : " livres"))),
+        h("div", { style: { display: "flex", flexWrap: "wrap", gap: 5 } }, l.ts.length ? l.ts.map((t) => h("span", { key: t, style: { fontSize: 12.5, fontWeight: 700, padding: "5px 9px", borderRadius: 8, background: "#ECFDF5", color: "#166534" } }, curto(t))) : h("span", { style: { fontSize: 12.5, color: CINZA } }, "Sem horário livre")))),
       h("div", { style: { fontSize: 12, fontWeight: 800, letterSpacing: "0.06em", color: CINZA, margin: "14px 0 6px" } }, "MENSAGEM PRONTA"),
       h("div", { style: { fontSize: 13, lineHeight: 1.5, color: "#334155", whiteSpace: "pre-line", background: "#F8FAFC", borderRadius: 10, padding: "10px 12px" } }, msg),
       h("div", { style: { display: "flex", gap: 8, marginTop: 10 } },
@@ -216,16 +261,23 @@
   };
 
   const Ajustes = ({ cfg, onClose, onSalvo }) => {
-    const [c, setC] = useState(() => JSON.parse(JSON.stringify(cfg)));
+    const [c, setC] = useState(() => JSON.parse(JSON.stringify(normalizar(cfg))));
+    const [grupo, setGrupo] = useState("semana");
     const [salvando, setSalvando] = useState(false);
-    const horas = [];
-    for (let x = 5; x <= 23; x++) horas.push(x);
-    const sel = (val, onChange) => h("select", { value: val, onChange: (e) => onChange(Number(e.target.value)), style: { width: "100%", border: "1.5px solid #E2E8F0", borderRadius: 10, padding: "9px 10px", fontSize: 14, fontFamily: "inherit", background: "#fff" } }, horas.map((x) => h("option", { key: x, value: x }, x + "h")));
-    const rot = { fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 5 };
-    const bl = c.bloqueios || [];
+    const g = c[grupo];
+    const setG = (patch) => setC((x) => ({ ...x, [grupo]: { ...x[grupo], ...patch } }));
+    const campoHora = (val, onChange, rot) => h("label", { style: { flex: 1, display: "block" } },
+      h("span", { style: { display: "block", fontSize: 11.5, fontWeight: 600, color: "#475569", marginBottom: 4 } }, rot),
+      h("input", { type: "time", step: 900, value: val || "", onChange: (e) => onChange(e.target.value), style: { width: "100%", boxSizing: "border-box", border: "1.5px solid #E2E8F0", borderRadius: 10, padding: "9px 8px", fontSize: 14, fontFamily: "inherit", background: "#fff" } }));
+    const caixa = { border: "1px solid #E2E8F0", borderRadius: 12, padding: "10px 12px", marginBottom: 10 };
+    const erros = [];
+    PERIODOS.forEach((p) => ["semana", "sabado"].forEach((k) => {
+      const x = c[k][p.k];
+      if (x.ativo && !(min(x.ate) > min(x.de))) erros.push(p.rot + (k === "sabado" ? " de sábado" : " da semana") + ": o fim precisa ser depois do início.");
+    }));
     const salvar = async () => {
-      if (c.semana.ate <= c.semana.de || c.sabado.ativo && c.sabado.ate <= c.sabado.de) {
-        alert("O horário de término precisa ser depois do início.");
+      if (erros.length) {
+        alert(erros[0]);
         return;
       }
       setSalvando(true);
@@ -234,23 +286,33 @@
       if (!ok) alert("Salvei só neste aparelho. Não consegui salvar na sua conta agora.");
       onSalvo(c);
     };
+    const nVagas = (x) => {
+      const dow = grupo === "sabado" ? 6 : 1;
+      return PERIODOS.reduce((a, p) => a + vagas(c, dow, p.k).length, 0);
+    };
+    const aba = (k, rot) => h("button", { key: k, type: "button", onClick: () => setGrupo(k), style: { flex: 1, height: 40, border: "none", borderRadius: 9, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", background: grupo === k ? LAR : "transparent", color: grupo === k ? "#fff" : "#475569" } }, rot);
     return h(Modal, { title: "Meus horários de atendimento", onClose },
-      h("div", { style: { fontSize: 13, fontWeight: 800, marginBottom: 8 } }, "Segunda a sexta"),
-      h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 } },
-        h("div", null, h("div", { style: rot }, "Começo"), sel(c.semana.de, (v) => setC({ ...c, semana: { ...c.semana, de: v } }))),
-        h("div", null, h("div", { style: rot }, "Último horário termina"), sel(c.semana.ate, (v) => setC({ ...c, semana: { ...c.semana, ate: v } })))),
-      h("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 800, marginBottom: 8, cursor: "pointer" } },
-        h("input", { type: "checkbox", checked: !!c.sabado.ativo, onChange: (e) => setC({ ...c, sabado: { ...c.sabado, ativo: e.target.checked } }) }), "Atendo aos sábados"),
-      c.sabado.ativo ? h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 } },
-        h("div", null, h("div", { style: rot }, "Começo"), sel(c.sabado.de, (v) => setC({ ...c, sabado: { ...c.sabado, de: v } }))),
-        h("div", null, h("div", { style: rot }, "Último horário termina"), sel(c.sabado.ate, (v) => setC({ ...c, sabado: { ...c.sabado, ate: v } })))) : null,
-      h("div", { style: { fontSize: 13, fontWeight: 800, marginBottom: 4 } }, "Horários bloqueados"),
-      h("div", { style: { fontSize: 12, color: CINZA, marginBottom: 8 } }, "Almoço, deslocamento ou outro compromisso fixo. Não contam como vaga."),
-      h("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 16 } }, horas.slice(0, -1).map((x) => {
-        const on = bl.indexOf(x) >= 0;
-        return h("button", { key: x, type: "button", onClick: () => setC({ ...c, bloqueios: on ? bl.filter((y) => y !== x) : bl.concat([x]).sort((a, b) => a - b) }), style: { minWidth: 48, height: 38, borderRadius: 9, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", border: on ? "none" : "1px solid #E2E8F0", background: on ? "#334155" : "#fff", color: on ? "#fff" : "#475569" } }, x + "h");
-      })),
-      h("div", { style: { fontSize: 12, color: CINZA, marginBottom: 12 } }, "Cada horário de 1 hora é uma vaga. Dupla ocupa um horário só."),
+      h("div", { style: { display: "flex", gap: 4, background: "#F1F5F9", padding: 4, borderRadius: 12, marginBottom: 14 } }, aba("semana", "Segunda a sexta"), aba("sabado", "Sábado")),
+      PERIODOS.map((p) => {
+        const x = g[p.k];
+        return h("div", { key: p.k, style: { ...caixa, background: x.ativo ? "#fff" : "#F8FAFC" } },
+          h("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 800, cursor: "pointer", marginBottom: x.ativo ? 8 : 0 } },
+            h("input", { type: "checkbox", checked: !!x.ativo, onChange: (e) => setG({ [p.k]: { ...x, ativo: e.target.checked } }) }), p.rot,
+            !x.ativo ? h("span", { style: { fontSize: 12, fontWeight: 600, color: CINZA } }, "· não atendo") : null),
+          x.ativo ? h("div", { style: { display: "flex", gap: 10 } },
+            campoHora(x.de, (v) => setG({ [p.k]: { ...x, de: v } }), "Início"),
+            campoHora(x.ate, (v) => setG({ [p.k]: { ...x, ate: v } }), "Fim")) : null);
+      }),
+      h("div", { style: { ...caixa } },
+        h("div", { style: { fontSize: 14, fontWeight: 800 } }, "Pausas fixas"),
+        h("div", { style: { fontSize: 12, color: CINZA, margin: "2px 0 8px" } }, "Intervalos dentro de um período, como seu treino ou um deslocamento. Almoço e jantar já ficam de fora quando um período termina antes do outro começar."),
+        (g.pausas || []).map((pa, i) => h("div", { key: i, style: { display: "flex", gap: 8, alignItems: "flex-end", marginBottom: 8 } },
+          campoHora(pa.de, (v) => setG({ pausas: g.pausas.map((y, j) => j === i ? { ...y, de: v } : y) }), "De"),
+          campoHora(pa.ate, (v) => setG({ pausas: g.pausas.map((y, j) => j === i ? { ...y, ate: v } : y) }), "Até"),
+          h("button", { type: "button", "aria-label": "Remover pausa", onClick: () => setG({ pausas: g.pausas.filter((_, j) => j !== i) }), style: { width: 44, height: 42, border: "1.5px solid #FECACA", background: "#fff", color: "#DC2626", borderRadius: 10, fontSize: 18, cursor: "pointer" } }, "×"))),
+        h("button", { type: "button", onClick: () => setG({ pausas: (g.pausas || []).concat([{ de: "12:00", ate: "13:00" }]) }), style: { border: "1.5px dashed #CBD5E1", background: "#fff", borderRadius: 10, padding: "9px 12px", fontSize: 13, fontWeight: 700, color: "#334155", cursor: "pointer", fontFamily: "inherit" } }, "+ Adicionar pausa")),
+      h("div", { style: { fontSize: 12.5, color: "#334155", background: "#FFF7ED", borderRadius: 10, padding: "10px 12px", marginBottom: 12 } }, "Cada aula ocupa 1 hora a partir do início do período. " + (grupo === "sabado" ? "No sábado" : "Em cada dia de semana") + " você fica com " + nVagas() + " horários de aula."),
+      erros.length ? h("div", { style: { fontSize: 12.5, color: "#DC2626", marginBottom: 10 } }, erros[0]) : null,
       h(Btn, { full: true, onClick: salvar, disabled: salvando }, salvando ? "Salvando..." : "Salvar"));
   };
 
