@@ -159,6 +159,57 @@
   const faltaSup = (a) => a && a.objetivo === "massa" && a.metaAjuste && a.deficitMedio != null && -a.deficitMedio < a.metaAjuste * 0.8 ? Math.round(a.metaAjuste + a.deficitMedio) : 0;
   const r10 = (n) => Math.round(n / 10) * 10;
   const fmtK = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  // Sugestões para fechar as calorias que faltaram, só com alimentos do plano da nutricionista
+  const SUG_FORA = /\bch[aá]\b|^[aá]gua|azeite|salada|legumes|molho|caf[eé]\b/i;
+  const REF_NOME = { cafe: "o café da manhã", almoco: "o almoço", jantar: "o jantar" };
+  const sugestoes = (plano, falta, protBaixa, seed) => {
+    if (!plano || !falta || falta < 80) return [];
+    const ok = (x) => x && x.nome && num(x.kcal) >= 40 && !SUG_FORA.test(x.nome);
+    const uniq = (l) => l.filter((x, i) => l.findIndex((y) => y.nome.toLowerCase() === x.nome.toLowerCase()) === i);
+    const ord = (l) => l.slice().sort(protBaixa ? (a, b) => num(b.prot) / num(b.kcal) - num(a.prot) / num(a.kcal) : (a, b) => num(b.kcal) - num(a.kcal));
+    const gira = (l, k) => l.length ? l.slice(k % l.length).concat(l.slice(0, k % l.length)) : l;
+    const monta = (l) => {
+      const out = [];
+      let k = 0, p = 0;
+      for (const x of l) {
+        if (out.length >= 4 || k >= falta * 0.85) break;
+        if (k + num(x.kcal) > falta) continue;
+        out.push(x); k += num(x.kcal); p += num(x.prot);
+      }
+      return out.length && k >= falta * 0.5 ? { itens: out, kcal: k, prot: p } : null;
+    };
+    const res = [];
+    // Lanche: no máximo uma opção de cada item do plano (o item ou uma das substituições dele)
+    const slots = gira((plano.lanche_tarde || []).concat(plano.lanche_manha || []).map((i) => [i].concat(i.subs || []).filter(ok)).filter((l) => l.length), seed);
+    let lanche = null;
+    {
+      const out = [];
+      let k = 0, p = 0;
+      slots.forEach((op, si) => {
+        if (out.length >= 4 || k >= falta * 0.85) return;
+        const x = gira(ord(op), Math.floor(seed / Math.max(1, slots.length)) + si).find((o) => k + num(o.kcal) <= falta && !out.some((y) => y.nome.toLowerCase() === o.nome.toLowerCase()));
+        if (x) { out.push(x); k += num(x.kcal); p += num(x.prot); }
+      });
+      if (out.length && k >= falta * 0.5) lanche = { itens: out, kcal: k, prot: p };
+    }
+    if (lanche) res.push({ tipo: "Um lanche a mais", ...lanche });
+    const refs = ["cafe", "almoco", "jantar"];
+    for (let i = 0; i < refs.length && res.length < 2; i++) {
+      const r = refs[(i + seed) % refs.length];
+      const c = monta(ord(uniq((plano[r] || []).filter(ok)).filter((x) => !lanche || !lanche.itens.some((y) => y.nome === x.nome))));
+      if (c) res.push({ tipo: (res.length ? "Ou reforçar " : "Reforçar ") + REF_NOME[r] + " com mais", ...c });
+    }
+    return res;
+  };
+  const itemTxt = (x) => x.nome.charAt(0).toLowerCase() + x.nome.slice(1) + (x.qtd ? " (" + x.qtd + ")" : "");
+  const listaTxt = (l) => l.length > 1 ? l.slice(0, -1).join(", ") + " e " + l[l.length - 1] : l[0] || "";
+  const sugTxt = (s) => s.tipo + ": " + listaTxt(s.itens.map(itemTxt)) + ". Dá cerca de " + r10(s.kcal) + " kcal e " + Math.round(s.prot) + " g de proteína";
+  const faltaKcal = (a) => {
+    const mf = metaFixa(a);
+    return mf && mf.st === "faltou" ? -mf.dif : faltaSup(a);
+  };
+  const sugDe = (a, seed) => sugestoes(a && a.planoRefeicoes, faltaKcal(a), !!(a && a.protMedia != null && a.metaProt && a.protMedia < a.metaProt), seed || 0);
+
   // Meta fixa do plano (nutricionista): compara o consumo médio com as kcal do plano
   const metaFixa = (a) => {
     if (!a || a.objetivo !== "fixa" || !a.metaKcal || !a.kcalMedia) return null;
@@ -211,7 +262,8 @@
     if (kc > 0) f.unshift(f.splice(kc, 1)[0]);
     return f.slice(0, 2);
   };
-  const mensagem = (st, t, a, tom, cg) => {
+  const mensagem = (st, t, a, tom, cg, seed) => {
+    const sug = faltaKcal(a) ? sugDe(a, seed) : [];
     const cm = cogMsg(cg, tom);
     const nome = primeiroNome(st);
     const nm = t.musc.length, np = t.freq, nc = t.cardios.length, cp = t.cardioPrev;
@@ -231,6 +283,7 @@
         if (a.aguaMeta) l.push("• Água na meta: " + a.aguaDiasMeta + " de 7 dias");
         if (a.pesoVar != null) l.push("• Peso: " + (a.pesoVar > 0 ? "+" : a.pesoVar < 0 ? "−" : "") + fmtKg(Math.abs(a.pesoVar)) + " kg");
       }
+      sug.forEach((s) => l.push("• " + sugTxt(s)));
       cm.linhas.forEach((x) => l.push(x));
       const foco = focoAluno(t, a);
       return nome + ", resumo da semana:\n\n" + l.join("\n") + (foco.length ? "\n\nFoco desta semana: " + foco.join(" e ") + "." : "\n\nSemana redonda. Vamos manter!");
@@ -260,6 +313,12 @@
       if (mf && mf.st === "faltou") p.push("A meta do seu plano é " + fmtK(mf.meta) + " kcal por dia, então ficaram faltando cerca de " + r10(-mf.dif) + " kcal por dia." + (a.objetivoBase === "massa" ? " Para ganhar massa, esse é o ponto principal a acertar." : ""));
       if (mf && mf.st === "passou") p.push("A meta do seu plano é " + fmtK(mf.meta) + " kcal por dia, então passou cerca de " + r10(mf.dif) + " kcal por dia.");
       if (fs) p.push(balanco(a).st === "baixo" ? "Você ficou com " + r10(balanco(a).abs) + " kcal de sobra por dia. Está no caminho, faltam só uns " + r10(fs) + " kcal para a meta." : "Para ganhar massa, a meta é comer " + a.metaAjuste + " kcal a mais do que você gasta. Na média, ficaram faltando cerca de " + r10(fs) + " kcal por dia, então o corpo empatou o que gastou e não sobrou energia para construir músculo.");
+      if (faltaKcal(a)) {
+        if (sug.length) {
+          p.push((sug.length > 1 ? "Duas ideias" : "Uma ideia") + " com alimentos do seu próprio plano para fechar essa diferença:");
+          p.push(sug.map((s) => "• " + sugTxt(s) + ".").join("\n\n"));
+        } else p.push("Vale alinhar com a sua nutricionista, ou comigo, o melhor jeito de encaixar isso na rotina.");
+      }
       if (balanco(a) && balanco(a).st === "acima") p.push("Só não precisa apertar mais que isso: com a proteína em dia, esse ritmo já traz resultado e preserva a sua massa muscular.");
       if (a.pesoVar != null && a.pesoVar < 0) p.push("Na balança, foram " + fmtKg(Math.abs(a.pesoVar)) + " kg a menos. 👏");
     }
@@ -470,6 +529,7 @@
     const [tom, setTom] = useState("a");
     const [msg, setMsg] = useState("");
     const [editada, setEditada] = useState(false);
+    const [ideia, setIdeia] = useState(0);
     const [aviso, setAviso] = useState("");
     const [cgDados, setCgDados] = useState(undefined);
     const fim = maisDias(ini, 6);
@@ -511,8 +571,8 @@
     const t = dados ? treinosSemana(dados, ini, fim) : null;
     const cg = cogSemana(cgDados, st, ini, fim);
     useEffect(() => {
-      if (t && alim !== undefined && !editada) setMsg(mensagem(st, t, alim, tom, cg));
-    }, [dados, alim, tom, ini, editada, cgDados]);
+      if (t && alim !== undefined && !editada) setMsg(mensagem(st, t, alim, tom, cg, ideia));
+    }, [dados, alim, tom, ini, editada, cgDados, ideia]);
     if (erro) return h(Caixa, { style: { textAlign: "center", color: "#94a3b8" } }, "Não foi possível carregar a jornada agora.");
     if (!t || alim === undefined) return h(Caixa, { style: { textAlign: "center", color: "#94a3b8" } }, "Montando a semana...");
     const envios = st.jornadaEnvios || {};
@@ -624,6 +684,10 @@
           setEditada(true);
         }, style: { width: "100%", boxSizing: "border-box", minHeight: 190, marginTop: 8, border: "1.5px solid #e2e8f0", borderRadius: 10, padding: 10, fontFamily: "inherit", fontSize: 13, lineHeight: 1.5, color: "#0f172a", resize: "vertical" } }),
         h("div", { style: { fontSize: 11, color: "#94a3b8", marginTop: 4 } }, editada ? "Editada por você. Trocar o tom ou a semana gera de novo." : "Gerada com os números da semana. Você pode editar antes de enviar."),
+        alim && sugDe(alim, 0).length > 0 && h("button", { type: "button", onClick: () => {
+          setIdeia((i) => i + 1);
+          setEditada(false);
+        }, style: { marginTop: 8, border: "1.5px solid #e2e8f0", background: "#fff", color: "#475569", borderRadius: 99, padding: "6px 12px", fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" } }, "🔄 Trocar ideias de alimentação"),
         h("div", { style: { display: "flex", gap: 8, marginTop: 10 } },
           h("button", { type: "button", onClick: enviarWhats, style: btn("#16A34A", { flex: 1.4 }) }, "Enviar pelo WhatsApp"),
           h("button", { type: "button", onClick: copiar, style: btn(null) }, "Copiar")),

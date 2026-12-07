@@ -2075,6 +2075,7 @@
     return {
       dias: dias.length, registrados: reg.length, deficitMedio: media(defs),
       kcalMedia: media(reg.map((d) => porDia[d].kcal)), metaKcal: plano && plano.metaFixa ? nutriNum(plano.metaFixa) || null : null, objetivoBase: plano ? plano.objetivo : null,
+      planoRefeicoes: metas.planoNutri && metas.planoNutri.liberado !== false && metas.planoNutri.refeicoes || null,
       metaDeficit: plano && plano.objetivo === "emagrecer" ? nutriNum(plano.ajuste) || null : null,
       protMedia: media(reg.map((d) => porDia[d].prot)), metaProt: nutriNum(metas.prot) || null,
       aguaMeta, aguaDiasMeta: aguaMeta ? dias.filter((d) => aguaDe(d) >= aguaMeta).length : 0, aguaReg: comAgua.length,
