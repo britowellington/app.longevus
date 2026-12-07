@@ -2172,6 +2172,7 @@
     if (!meta) return null;
     const p = (v || 0) / meta;
     if (k === "carb" || k === "gord") {
+      if (Math.round(Math.abs((v || 0) - meta)) < 1) return { cor: "#16A34A", txt: "#15803D", bg: "#F0FDF4", borda: "#BBF7D0", rot: "meta atingida" };
       if (p > 1) return { cor: "#DC2626", txt: "#B91C1C", bg: "#FEF2F2", borda: "#FECACA", rot: "+" + nutriFmt((v || 0) - meta) + "g acima" };
       if (p >= 0.85) return { cor: "#F59E0B", txt: "#B45309", bg: "#FFFBEB", borda: "#FDE68A", rot: "faltam " + nutriFmt(meta - (v || 0)) + "g" };
       return null;
