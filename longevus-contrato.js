@@ -246,6 +246,7 @@
     const [msg, setMsg] = React.useState(null);
     const [ocupado, setOcupado] = React.useState(false);
     const [whats, setWhats] = React.useState(sd.whatsapp || sd.phone || "");
+    const [ver, setVer] = React.useState({});
     React.useEffect(() => {
       try {
         window.__LV_SUPA.auth.getUser().then((r) => {
@@ -261,13 +262,25 @@
       h("span", { style: { flex: 1, minWidth: 0, fontWeight: 700, color: ESC, textAlign: "right", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, v || "—"),
       acao || null);
     const linkBtn = (txt, onClick) => h("button", { type: "button", onClick, style: { border: "none", background: "none", color: "#C2410C", fontSize: 13, fontWeight: 700, cursor: "pointer", padding: "4px 0 4px 6px", fontFamily: "inherit", flexShrink: 0 } }, txt);
-    const campo = (k, rot, tipo, ph) => h("label", { key: k, style: { display: "block", marginBottom: 10 } },
-      h("span", { style: { display: "block", fontSize: 12.5, fontWeight: 600, color: "#475569", marginBottom: 5 } }, rot),
-      h("input", { type: tipo, value: f[k] || "", placeholder: ph || "", autoComplete: tipo === "password" ? "new-password" : tipo === "email" ? "email" : "tel", onChange: (e) => setF((x) => ({ ...x, [k]: e.target.value })), style: { width: "100%", boxSizing: "border-box", border: "1.5px solid #E2E8F0", borderRadius: 12, padding: "12px", fontSize: 15, fontFamily: "inherit" } }));
+    const olho = (aberto) => h("svg", { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "#64748B", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" },
+      h("path", { d: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" }), h("circle", { cx: 12, cy: 12, r: 3 }), aberto ? null : h("path", { d: "M3 3l18 18" }));
+    const campo = (k, rot, tipo, ph) => {
+      const senha = tipo === "password";
+      const mostrar = senha && ver[k];
+      return h("label", { key: k, style: { display: "block", marginBottom: 10 } },
+        h("span", { style: { display: "block", fontSize: 12.5, fontWeight: 600, color: "#475569", marginBottom: 5 } }, rot),
+        h("div", { style: { position: "relative" } },
+          h("input", { type: mostrar ? "text" : tipo, value: f[k] || "", placeholder: ph || "", autoComplete: senha ? "new-password" : tipo === "email" ? "email" : "tel", autoCapitalize: "none", autoCorrect: "off", spellCheck: false, onChange: (e) => setF((x) => ({ ...x, [k]: e.target.value })), style: { width: "100%", boxSizing: "border-box", border: "1.5px solid #E2E8F0", borderRadius: 12, padding: senha ? "12px 52px 12px 12px" : "12px", fontSize: 15, fontFamily: "inherit" } }),
+          senha ? h("button", { type: "button", onClick: (e) => {
+            e.preventDefault();
+            setVer((v) => ({ ...v, [k]: !v[k] }));
+          }, "aria-label": mostrar ? "Esconder senha" : "Mostrar senha", style: { position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)", width: 44, height: 44, border: "none", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" } }, olho(!!mostrar)) : null));
+    };
     const abrir = (m) => {
       setModo(m);
       setMsg(null);
       setF(m === "whats" ? { whats } : {});
+      setVer({});
     };
     const botoes = (txtOk, onOk) => h("div", { style: { display: "flex", gap: 8, marginTop: 4 } },
       h("button", { type: "button", onClick: () => abrir(null), style: { flex: 1, height: 46, border: "1.5px solid #E2E8F0", background: "#fff", borderRadius: 12, fontSize: 14, fontWeight: 700, color: ESC, cursor: "pointer", fontFamily: "inherit" } }, "Cancelar"),
