@@ -2637,7 +2637,7 @@ const MeuTreino = ({studentId, ownerId, studentName, studentData, bibCustom, con
           </Card>
         </div>
       )}
-      {tab==="treino" && !prog && !progFuturo && !treinoOculto && !(studentData?.billing?.ativo) && (()=>{
+      {tab==="treino" && !prog && !progFuturo && !treinoOculto && !(studentData?.billing?.ativo||studentData?.billing?.cortesia) && (()=>{
         const temL360 = !!(acesso360 && acesso360.ativo && !acesso360.bloqueado);
         const temMente = !!(acessoMente && acessoMente.carregado && !acessoMente.bloqueado);
         const elo = studentData?.eloAcesso; const temElo = !!(elo && elo.status && elo.status!=="bloqueado");
@@ -2665,7 +2665,7 @@ const MeuTreino = ({studentId, ownerId, studentName, studentData, bibCustom, con
           </Card>
         </div>);
       })()}
-      {tab==="treino" && !prog && !progFuturo && !treinoOculto && !!(studentData?.billing?.ativo) && (
+      {tab==="treino" && !prog && !progFuturo && !treinoOculto && !!(studentData?.billing?.ativo||studentData?.billing?.cortesia) && (
         <div style={{padding:"24px 18px"}}>
           <Card style={{padding:"28px 22px",textAlign:"center"}}>
             <div style={{width:56,height:56,borderRadius:16,background:"#fff4ee",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 14px"}}><Icon name="note" size={26} color="#FF5603"/></div>
@@ -3070,7 +3070,7 @@ const MeuTreino = ({studentId, ownerId, studentName, studentData, bibCustom, con
       )}
 
       <BottomNav tab={tab} setTab={setTab} trava360={!!(acesso360 && acesso360.bloqueado)} perfil={{
-        temTreino: !!prog || !!progFuturo || !!treinoOculto || !!(studentData?.billing?.ativo),
+        temTreino: !!prog || !!progFuturo || !!treinoOculto || !!(studentData?.billing?.ativo||studentData?.billing?.cortesia),
         tem360: !!(acesso360 && acesso360.ativo && !acesso360.bloqueado),
         temMente: !!(acessoMente && acessoMente.carregado && !acessoMente.bloqueado),
         temElo: !!(studentData?.eloAcesso && studentData.eloAcesso.status && studentData.eloAcesso.status!=="bloqueado")
