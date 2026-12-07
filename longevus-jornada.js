@@ -156,6 +156,8 @@
     const alvo = obj === "emagrecer" && meta ? "déficit de " + meta + " kcal" : obj === "massa" && meta ? "superávit de " + meta + " kcal" : obj === "manter" ? "manter o peso" : null;
     return { tipo: v >= 0 ? "Déficit" : "Superávit", abs: Math.abs(v), alvo, st: balSt(obj, meta, v), obj, meta };
   };
+  const faltaSup = (a) => a && a.objetivo === "massa" && a.metaAjuste && a.deficitMedio != null && -a.deficitMedio < a.metaAjuste * 0.8 ? Math.round(a.metaAjuste + a.deficitMedio) : 0;
+  const r10 = (n) => Math.round(n / 10) * 10;
   const BAL_COR = { ok: "#15803d", acima: "#15803d", excesso: "#b45309", baixo: "#b45309", contra: "#b91c1c" };
   const destaques = (t, a) => {
     const out = [];
@@ -174,7 +176,9 @@
       if (a.registrados >= 5) ok("Registrou a alimentação em " + a.registrados + " de 7 dias");
       else at("Alimentação registrada em " + a.registrados + " de 7 dias");
       const b = balanco(a);
-      if (b && b.alvo) b.st === "acima" ? ok(b.tipo + " médio de " + b.abs + " kcal, acima da meta (" + b.alvo + ")") : b.st === "excesso" ? at(b.tipo + " médio de " + b.abs + " kcal, bem acima da meta (" + b.alvo + "). Atenção à massa muscular") : b.st === "ok" ? ok(b.tipo + " médio de " + b.abs + " kcal, dentro da meta (" + b.alvo + ")") : at(b.tipo + " médio de " + b.abs + " kcal, e a meta é " + b.alvo);
+      const fs = faltaSup(a);
+      if (fs) at(b.st === "baixo" ? "Superávit médio de " + b.abs + " kcal, faltam " + fs + " kcal/dia para a meta de " + a.metaAjuste : "Faltaram " + fs + " kcal/dia para o superávit de " + a.metaAjuste + " kcal (comeu " + b.abs + " kcal abaixo do gasto)");
+      else if (b && b.alvo) b.st === "acima" ? ok(b.tipo + " médio de " + b.abs + " kcal, acima da meta (" + b.alvo + ")") : b.st === "excesso" ? at(b.tipo + " médio de " + b.abs + " kcal, bem acima da meta (" + b.alvo + "). Atenção à massa muscular") : b.st === "ok" ? ok(b.tipo + " médio de " + b.abs + " kcal, dentro da meta (" + b.alvo + ")") : at(b.tipo + " médio de " + b.abs + " kcal, e a meta é " + b.alvo);
       if (a.protMedia != null && a.metaProt) a.protMedia >= a.metaProt ? ok("Proteína média de " + a.protMedia + " g, dentro da meta") : at("Proteína média de " + a.protMedia + " g, abaixo da meta de " + a.metaProt + " g");
       if (a.aguaMeta) a.aguaReg ? a.aguaDiasMeta >= 5 ? ok("Bateu a meta de água em " + a.aguaDiasMeta + " dias") : at("Meta de água em " + a.aguaDiasMeta + " de 7 dias") : at("Não registrou a água na semana");
       if (a.pesoVar != null && a.pesoVar < 0) ok("Peso " + fmtKg(Math.abs(a.pesoVar)) + " kg menor desde a última pesagem");
@@ -189,6 +193,7 @@
     if (faltaC > 0) f.push("encaixar " + (faltaC === 1 ? "mais 1 cardio" : "mais " + faltaC + " cardios"));
     if (t.freq && t.musc.length < t.freq) f.push("completar os " + t.freq + " treinos de musculação");
     if (a && a.registrados < 5) f.push("registrar a alimentação todos os dias");
+    else if (faltaSup(a)) f.push("acrescentar cerca de " + r10(faltaSup(a)) + " kcal por dia, como um lanche a mais do seu plano");
     else if (balanco(a) && balanco(a).st === "excesso") f.push("comer um pouco mais para ficar perto do déficit de " + a.metaAjuste + " kcal e preservar a massa muscular");
     else if (balanco(a) && balanco(a).st && balanco(a).st !== "ok" && balanco(a).st !== "acima") f.push(a.objetivo === "massa" ? "comer um pouco mais para chegar ao superávit de " + a.metaAjuste + " kcal" : a.objetivo === "emagrecer" ? "chegar mais perto do déficit de " + a.metaAjuste + " kcal" : "equilibrar a alimentação para manter o peso");
     if (a && a.aguaMeta && a.aguaDiasMeta < 5) f.push("beber mais água ao longo do dia");
@@ -207,7 +212,8 @@
       if (t.extras.length) l.push("• Dias ativos: " + t.diasAtivos + " de " + t.diasSemana);
       if (a) {
         l.push("• Alimentação registrada: " + a.registrados + " de 7 dias");
-        if (balanco(a)) l.push("• " + balanco(a).tipo + " médio: " + balanco(a).abs + " kcal" + (balanco(a).alvo ? " (meta: " + balanco(a).alvo + ")" : ""));
+        if (faltaSup(a)) l.push("• Faltaram " + faltaSup(a) + " kcal/dia para o superávit de " + a.metaAjuste + " kcal");
+        else if (balanco(a)) l.push("• " + balanco(a).tipo + " médio: " + balanco(a).abs + " kcal" + (balanco(a).alvo ? " (meta: " + balanco(a).alvo + ")" : ""));
         if (a.protMedia != null) l.push("• Proteína média: " + a.protMedia + " g" + (a.metaProt ? " (meta " + a.metaProt + " g)" : ""));
         if (a.aguaMeta) l.push("• Água na meta: " + a.aguaDiasMeta + " de 7 dias");
         if (a.pesoVar != null) l.push("• Peso: " + (a.pesoVar > 0 ? "+" : a.pesoVar < 0 ? "−" : "") + fmtKg(Math.abs(a.pesoVar)) + " kg");
@@ -234,8 +240,10 @@
     if (a) {
       const t2 = [];
       if (a.registrados) t2.push("registrou as refeições em " + a.registrados + " de 7 dias");
-      if (balanco(a)) t2.push("seu " + balanco(a).tipo.toLowerCase() + " ficou em " + balanco(a).abs + " kcal por dia" + (balanco(a).alvo ? balanco(a).st === "acima" ? ", acima da meta de " + a.metaAjuste + ". Disciplina total! 👏" : balanco(a).st === "excesso" ? ", bem acima da meta de " + a.metaAjuste : balanco(a).st === "ok" ? ", dentro da meta" : " (a meta é " + balanco(a).alvo + ")" : ""));
+      const fs = faltaSup(a);
+      if (balanco(a) && !fs) t2.push("seu " + balanco(a).tipo.toLowerCase() + " ficou em " + balanco(a).abs + " kcal por dia" + (balanco(a).alvo ? balanco(a).st === "acima" ? ", acima da meta de " + a.metaAjuste + ". Disciplina total! 👏" : balanco(a).st === "excesso" ? ", bem acima da meta de " + a.metaAjuste : balanco(a).st === "ok" ? ", dentro da meta" : " (a meta é " + balanco(a).alvo + ")" : ""));
       if (t2.length) p.push(("Você " + t2.join(" e ") + ".").replace("👏.", "👏"));
+      if (fs) p.push(balanco(a).st === "baixo" ? "Você ficou com " + r10(balanco(a).abs) + " kcal de sobra por dia. Está no caminho, faltam só uns " + r10(fs) + " kcal para a meta." : "Para ganhar massa, a meta é comer " + a.metaAjuste + " kcal a mais do que você gasta. Na média, ficaram faltando cerca de " + r10(fs) + " kcal por dia, então o corpo empatou o que gastou e não sobrou energia para construir músculo.");
       if (balanco(a) && balanco(a).st === "acima") p.push("Só não precisa apertar mais que isso: com a proteína em dia, esse ritmo já traz resultado e preserva a sua massa muscular.");
       if (a.pesoVar != null && a.pesoVar < 0) p.push("Na balança, foram " + fmtKg(Math.abs(a.pesoVar)) + " kg a menos. 👏");
     }
@@ -559,6 +567,7 @@
           (() => {
             const b = balanco(a);
             const metaTxt = a.objetivo === "fixa" ? "meta do nutricionista" : a.objetivo === "massa" && a.metaAjuste ? "meta: superávit " + a.metaAjuste : a.objetivo === "emagrecer" && a.metaAjuste ? "meta: déficit " + a.metaAjuste : a.objetivo === "manter" ? "meta: manter o peso" : "sem meta definida";
+            if (faltaSup(a)) return h(Met, { k: "Faltou por dia", v: faltaSup(a) + " kcal", s: metaTxt, sc: "#c2410c" });
             return h(Met, { k: b ? b.tipo + " médio" : a.objetivo === "massa" ? "Superávit médio" : "Déficit médio", v: b ? b.abs + " kcal" : "—", s: metaTxt, sc: b && b.st ? BAL_COR[b.st] : null });
           })(),
           h(Met, { k: "Proteína média", v: a.protMedia != null ? a.protMedia + " g" : "—", s: a.metaProt ? "meta " + a.metaProt + " g" : "sem meta" }),
@@ -571,7 +580,7 @@
           const aguaOk = !a.aguaMeta || d.agua >= a.aguaMeta;
           const ok = reg && defOk && protOk && aguaOk;
           return h(Item, { key: "d" + d.date, st: !reg ? "nao" : ok ? "completo" : "parcial", rot: !reg ? "sem registro" : ok ? "na meta" : "atenção", titulo: diaSem(d.date) + " " + d.date.slice(8, 10),
-            det: reg ? [fmtN(d.kcal) + " kcal", d.def != null ? (d.def >= 0 ? "déficit " : "superávit ") + fmtN(Math.abs(d.def)) : null, "proteína " + d.prot + " g", d.agua ? "água " + fmtL(d.agua) : "água não registrada"].filter(Boolean).join(" · ") : d.agua ? "nenhuma refeição lançada · água " + fmtL(d.agua) : "nenhuma refeição lançada" });
+            det: reg ? [fmtN(d.kcal) + " kcal", d.def != null ? a.objetivo === "massa" && a.metaAjuste && -d.def < a.metaAjuste ? "faltaram " + fmtN(Math.round(a.metaAjuste + d.def)) : (d.def >= 0 ? "déficit " : "superávit ") + fmtN(Math.abs(d.def)) : null, "proteína " + d.prot + " g", d.agua ? "água " + fmtL(d.agua) : "água não registrada"].filter(Boolean).join(" · ") : d.agua ? "nenhuma refeição lançada · água " + fmtL(d.agua) : "nenhuma refeição lançada" });
         })),
       h(Caixa, null,
         h(Rot, null, "Corpo e bem-estar"),
