@@ -8,6 +8,14 @@
   const LAR = "#FF5603";
   const NOMES = { A: "Treino A", B: "Treino B", C: "Treino C", D: "Treino D", FB: "Full Body", FBA: "Full Body A", FBB: "Full Body B", FBC: "Full Body C", FBD: "Full Body D", FBE: "Full Body E", SUP: "Superior", INF: "Inferior", PUSH: "Push", PULL: "Pull", LEGS: "Legs", PEITO: "Peito", COSTAS: "Costas", PERNA: "Perna", OMBRO: "Ombro", EMP: "Empurrar", PUX: "Puxar", X1: "Treino extra", X2: "Treino extra", X3: "Treino extra", X4: "Treino extra" };
   const ERGOS = { esteira: "Esteira", bike: "Bike", eliptico: "Elíptico" };
+  const EXTRA_NOME = { caminhada: "caminhada", corrida: "corrida", bicicleta: "bicicleta", natacao: "natação", hidro: "hidroginástica", danca: "dança", pilates: "pilates", yoga: "yoga", musculacao: "musculação extra" };
+  const EXTRA_CARDIO = ["caminhada", "corrida", "bicicleta", "natacao", "hidro", "danca"];
+  const extrasTxt = (l) => {
+    const g = {};
+    (l || []).forEach((x) => { g[x.rotulo] = (g[x.rotulo] || 0) + 1; });
+    const p = Object.keys(g).map((k) => g[k] + " de " + k);
+    return p.length > 1 ? p.slice(0, -1).join(", ") + " e " + p[p.length - 1] : p[0] || "";
+  };
   const ESF = { 1: "leve", 2: "leve a moderado", 3: "moderado", 4: "moderado a intenso", 5: "intenso" };
   const DSEM = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
   const pad = (n) => String(n).padStart(2, "0");
@@ -44,14 +52,16 @@
       const hd = await this.headers();
       const q = (path) => fetch(SUPA_URL + "/rest/v1/" + path, { headers: hd }).then((r) => r.ok ? r.json() : []).catch(() => []);
       const id = encodeURIComponent(studentId);
-      const [rp, rs, rc, rq] = await Promise.all([
+      const [rp, rs, rc, rq, rg, rx] = await Promise.all([
         q("programs?select=data&student_id=eq." + id + "&limit=50"),
         q("sessions?select=id,data&student_id=eq." + id + "&limit=1000"),
         q("checkins?select=id,data&student_id=eq." + id + "&type=eq.pos_treino&limit=500"),
-        q("checkins?select=id,data&student_id=eq." + id + "&type=eq.pre_treino&limit=500")
+        q("checkins?select=id,data&student_id=eq." + id + "&type=eq.pre_treino&limit=500"),
+        q("gasto_atividades?select=id,data&student_id=eq." + id + "&limit=1000"),
+        q("atividades_extras?select=id,data&student_id=eq." + id + "&limit=500")
       ]);
       const dados = (l) => (l || []).filter((x) => x && x.data).map((x) => ({ ...x.data, __id: x.id }));
-      return { progs: (rp || []).map((x) => x && x.data).filter(Boolean), sess: dados(rs), ckPos: dados(rc), ckPre: dados(rq) };
+      return { progs: (rp || []).map((x) => x && x.data).filter(Boolean), sess: dados(rs), ckPos: dados(rc), ckPre: dados(rq), gasto: dados(rg), extrasProf: dados(rx) };
     }
   };
 
@@ -106,19 +116,36 @@
     const cardioPrev = seq.length && comCardio.length ? Math.round(freq * comCardio.length / seq.length) : 0;
     const resto = Math.max(0, cardioPrev - cardios.length - naoFeitos.length);
     const minCardio = Math.round(cardios.reduce((s, c) => s + c.min, 0));
+    const extras = [];
+    (d.gasto || []).filter((g) => dentro(g)).forEach((g) => {
+      const mod = g.modalidade || String(g.tipo || "").split("_")[0];
+      extras.push({ date: g.date, rotulo: EXTRA_NOME[mod] || g.rotulo || "atividade extra", cardio: !!EXTRA_NOME[mod] && EXTRA_CARDIO.indexOf(mod) >= 0, min: num(g.minutos), kcal: num(g.kcal), createdAt: g.createdAt || "" });
+    });
+    d.sess.filter((s) => dentro(s) && s.source === "atividade_extra").forEach((s) => {
+      const ax = (d.extrasProf || []).find((x) => x.__id === s.atividadeExtraId || x.id === s.atividadeExtraId) || {};
+      const tit = String(ax.titulo || "").trim();
+      const mod = Object.keys(EXTRA_NOME).find((k) => tit.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").indexOf(k) >= 0 || k === "bicicleta" && /\bbike\b/i.test(tit));
+      extras.push({ date: s.date, rotulo: mod ? EXTRA_NOME[mod] : tit ? tit.charAt(0).toLowerCase() + tit.slice(1) : "atividade extra", cardio: EXTRA_CARDIO.indexOf(mod) >= 0, min: 0, kcal: 0, createdAt: s.createdAt || "" });
+    });
+    extras.sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
+    const extrasCardio = extras.filter((x) => x.cardio).length;
+    const hj = hojeISO();
+    const fimEf = fim < hj ? fim : hj;
+    const diasSemana = fimEf < ini ? 0 : Math.round((new Date(fimEf + "T12:00:00") - new Date(ini + "T12:00:00")) / 864e5) + 1;
+    const diasAtivos = new Set([...musc, ...cardios, ...extras].map((x) => x.date)).size;
     const pre = d.ckPre.filter((k) => dentro(k));
     const media = (f) => {
       const v = pre.map(f).map(num).filter((x) => x > 0);
       return v.length ? v.reduce((s, x) => s + x, 0) / v.length : 0;
     };
-    return { prog, freq, musc, cardios, naoFeitos, resto, cardioPrev, minCardio, disp: media((k) => k.disposicao), sono: media((k) => k.sono), nPre: pre.length };
+    return { prog, freq, musc, cardios, naoFeitos, resto, cardioPrev, minCardio, extras, extrasCardio, diasAtivos, diasSemana, disp: media((k) => k.disposicao), sono: media((k) => k.sono), nPre: pre.length };
   };
   const DISP = (v) => v >= 4.5 ? "animado" : v >= 3.5 ? "disposto" : v >= 2.5 ? "neutro" : "cansado";
   const SONO = (v) => v >= 3.5 ? "ótimo" : v >= 2.5 ? "bom" : v >= 1.5 ? "regular" : "ruim";
 
   // Balanço energético conforme o objetivo: v > 0 é déficit, v < 0 é superávit
   const balSt = (obj, meta, v) => {
-    if (obj === "emagrecer" && meta) return v >= meta * 0.8 ? "ok" : v > 0 ? "baixo" : "contra";
+    if (obj === "emagrecer" && meta) return v > meta * 1.5 ? "excesso" : v > meta * 1.2 ? "acima" : v >= meta * 0.8 ? "ok" : v > 0 ? "baixo" : "contra";
     if (obj === "massa" && meta) return -v >= meta * 0.8 ? "ok" : v < 0 ? "baixo" : "contra";
     if (obj === "manter") return Math.abs(v) <= 200 ? "ok" : "baixo";
     return null;
@@ -129,24 +156,25 @@
     const alvo = obj === "emagrecer" && meta ? "déficit de " + meta + " kcal" : obj === "massa" && meta ? "superávit de " + meta + " kcal" : obj === "manter" ? "manter o peso" : null;
     return { tipo: v >= 0 ? "Déficit" : "Superávit", abs: Math.abs(v), alvo, st: balSt(obj, meta, v), obj, meta };
   };
-  const BAL_COR = { ok: "#15803d", baixo: "#b45309", contra: "#b91c1c" };
+  const BAL_COR = { ok: "#15803d", acima: "#15803d", excesso: "#b45309", baixo: "#b45309", contra: "#b91c1c" };
   const destaques = (t, a) => {
     const out = [];
     const ok = (x) => out.push(["ok", x]), at = (x) => out.push(["at", x]);
     const nm = t.musc.length, np = t.freq;
+    if (t.extras.length) ok("Ativo em " + t.diasAtivos + " de " + t.diasSemana + " dias, com " + extrasTxt(t.extras) + " por conta própria");
     if (np) nm >= np ? ok("Fez " + (nm > 1 ? "os " + nm + " treinos" : "o treino") + " de musculação previsto" + (nm > 1 ? "s" : "")) : at("Musculação: " + nm + " de " + np + " treinos");
     const parc = t.musc.filter((m) => m.status === "parcial");
     if (parc.length) at(parc.length + " " + plural(parc.length, "treino ficou parcial", "treinos ficaram parciais") + (parc.some((m) => m.obs) ? ", com observação do aluno" : ""));
     const dores = t.musc.filter((m) => m.dor === "moderada" || m.dor === "alta");
     if (dores.length) at("Relatou dor " + dores.map((m) => m.dor).join(" e ") + " em " + dores.length + " " + plural(dores.length, "treino", "treinos"));
     const nc = t.cardios.length, cp = t.cardioPrev;
-    if (cp) nc >= cp ? ok("Fez " + nc + " de " + cp + " cardios previstos") : at("Cardio: " + nc + " de " + cp + " previstos");
+    if (cp) nc >= cp ? ok("Fez " + nc + " de " + cp + " cardios previstos") : at("Cardio: " + nc + " de " + cp + " previstos" + (t.extrasCardio ? ", mais " + t.extrasCardio + " " + plural(t.extrasCardio, "extra", "extras") : ""));
     if (nc) t.minCardio >= 150 ? ok(t.minCardio + " min de cardio, acima dos 150 min recomendados") : at("Cardio somou " + t.minCardio + " de 150 min recomendados");
     if (a) {
       if (a.registrados >= 5) ok("Registrou a alimentação em " + a.registrados + " de 7 dias");
       else at("Alimentação registrada em " + a.registrados + " de 7 dias");
       const b = balanco(a);
-      if (b && b.alvo) b.st === "ok" ? ok(b.tipo + " médio de " + b.abs + " kcal, dentro da meta (" + b.alvo + ")") : at(b.tipo + " médio de " + b.abs + " kcal, e a meta é " + b.alvo);
+      if (b && b.alvo) b.st === "acima" ? ok(b.tipo + " médio de " + b.abs + " kcal, acima da meta (" + b.alvo + ")") : b.st === "excesso" ? at(b.tipo + " médio de " + b.abs + " kcal, bem acima da meta (" + b.alvo + "). Atenção à massa muscular") : b.st === "ok" ? ok(b.tipo + " médio de " + b.abs + " kcal, dentro da meta (" + b.alvo + ")") : at(b.tipo + " médio de " + b.abs + " kcal, e a meta é " + b.alvo);
       if (a.protMedia != null && a.metaProt) a.protMedia >= a.metaProt ? ok("Proteína média de " + a.protMedia + " g, dentro da meta") : at("Proteína média de " + a.protMedia + " g, abaixo da meta de " + a.metaProt + " g");
       if (a.aguaMeta) a.aguaReg ? a.aguaDiasMeta >= 5 ? ok("Bateu a meta de água em " + a.aguaDiasMeta + " dias") : at("Meta de água em " + a.aguaDiasMeta + " de 7 dias") : at("Não registrou a água na semana");
       if (a.pesoVar != null && a.pesoVar < 0) ok("Peso " + fmtKg(Math.abs(a.pesoVar)) + " kg menor desde a última pesagem");
@@ -157,11 +185,12 @@
   const focoAluno = (t, a) => {
     const f = [];
     if (a && a.protMedia != null && a.metaProt && a.protMedia < a.metaProt) f.push("caprichar na proteína (a meta é " + a.metaProt + " g e a média foi " + a.protMedia + " g)");
-    const faltaC = t.cardioPrev - t.cardios.length;
+    const faltaC = t.cardioPrev - t.cardios.length - t.extrasCardio;
     if (faltaC > 0) f.push("encaixar " + (faltaC === 1 ? "mais 1 cardio" : "mais " + faltaC + " cardios"));
     if (t.freq && t.musc.length < t.freq) f.push("completar os " + t.freq + " treinos de musculação");
     if (a && a.registrados < 5) f.push("registrar a alimentação todos os dias");
-    else if (balanco(a) && balanco(a).st && balanco(a).st !== "ok") f.push(a.objetivo === "massa" ? "comer um pouco mais para chegar ao superávit de " + a.metaAjuste + " kcal" : a.objetivo === "emagrecer" ? "chegar mais perto do déficit de " + a.metaAjuste + " kcal" : "equilibrar a alimentação para manter o peso");
+    else if (balanco(a) && balanco(a).st === "excesso") f.push("comer um pouco mais para ficar perto do déficit de " + a.metaAjuste + " kcal e preservar a massa muscular");
+    else if (balanco(a) && balanco(a).st && balanco(a).st !== "ok" && balanco(a).st !== "acima") f.push(a.objetivo === "massa" ? "comer um pouco mais para chegar ao superávit de " + a.metaAjuste + " kcal" : a.objetivo === "emagrecer" ? "chegar mais perto do déficit de " + a.metaAjuste + " kcal" : "equilibrar a alimentação para manter o peso");
     if (a && a.aguaMeta && a.aguaDiasMeta < 5) f.push("beber mais água ao longo do dia");
     return f.slice(0, 2);
   };
@@ -174,6 +203,8 @@
       const l = [];
       if (np) l.push("• Musculação: " + nm + " de " + np + (parc.length ? " (" + parc.length + " " + plural(parc.length, "parcial", "parciais") + ")" : ""));
       if (cp || nc) l.push("• Cardio: " + nc + (cp ? " de " + cp : "") + (nc ? " · " + t.minCardio + " min" : ""));
+      if (t.extras.length) l.push("• Atividades extras: " + extrasTxt(t.extras));
+      if (t.extras.length) l.push("• Dias ativos: " + t.diasAtivos + " de " + t.diasSemana);
       if (a) {
         l.push("• Alimentação registrada: " + a.registrados + " de 7 dias");
         if (balanco(a)) l.push("• " + balanco(a).tipo + " médio: " + balanco(a).abs + " kcal" + (balanco(a).alvo ? " (meta: " + balanco(a).alvo + ")" : ""));
@@ -187,16 +218,25 @@
     }
     const p = [];
     p.push("Oi, " + nome + "! Passando para fechar a sua semana 💪");
+    const ext = t.extras, exC = ext.filter((x) => x.cardio), exO = ext.filter((x) => !x.cardio);
+    if (ext.length) {
+      p.push(t.diasAtivos >= t.diasSemana && t.diasSemana >= 7 ? "Você se movimentou todos os dias, 7 de 7. Isso é constância de verdade! 👏" : "Você se movimentou em " + t.diasAtivos + " de " + t.diasSemana + " dias." + (t.diasAtivos >= 5 ? " Isso é constância de verdade! 👏" : ""));
+      if (np) p.push(nm >= np ? "Na musculação, você fez " + (nm > 1 ? "os " + nm + " treinos" : "o treino") + " do programa." : "Na musculação, foram " + nm + " de " + np + " treinos.");
+      if (cp) p.push("No cardio, você fez " + (nc >= cp ? "os " + cp : nc + " dos " + cp) + " que programamos" + (exC.length ? " e, além deles, mais " + extrasTxt(exC) + "." : "."));
+      else if (nc || exC.length) p.push("No cardio, " + [nc ? nc + " " + plural(nc, "sessão", "sessões") + " do programa" : "", exC.length ? extrasTxt(exC) : ""].filter(Boolean).join(" e mais ") + ".");
+      if (exO.length) p.push("E ainda encaixou " + extrasTxt(exO) + ".");
+    }
     const t1 = [];
-    if (np) t1.push(nm >= np ? "Você fez " + (nm > 1 ? "os " + nm + " treinos" : "o treino") + " de musculação" : "Você fez " + nm + " de " + np + " treinos de musculação");
-    if (cp || nc) t1.push(nc >= cp && nc ? nc + " " + plural(nc, "cardio", "cardios") + " (" + t.minCardio + " min)" : nc + " de " + cp + " cardios");
+    if (ext.length) {} else if (np) t1.push(nm >= np ? "Você fez " + (nm > 1 ? "os " + nm + " treinos" : "o treino") + " de musculação" : "Você fez " + nm + " de " + np + " treinos de musculação");
+    if (!ext.length && (cp || nc)) t1.push(nc >= cp && nc ? nc + " " + plural(nc, "cardio", "cardios") + " (" + t.minCardio + " min)" : nc + " de " + cp + " cardios");
     if (t1.length) p.push(t1.join(" e ") + (nm >= np && (!cp || nc >= cp) ? ". Isso é constância de verdade!" : "."));
     if (parc.some((m) => m.obs || m.dor)) p.push("Vi o que você comentou no treino. Vamos ajustar juntos para você treinar com segurança.");
     if (a) {
       const t2 = [];
       if (a.registrados) t2.push("registrou as refeições em " + a.registrados + " de 7 dias");
-      if (balanco(a)) t2.push("seu " + balanco(a).tipo.toLowerCase() + " ficou em " + balanco(a).abs + " kcal por dia" + (balanco(a).alvo ? balanco(a).st === "ok" ? ", dentro da meta" : " (a meta é " + balanco(a).alvo + ")" : ""));
-      if (t2.length) p.push("Você " + t2.join(" e ") + ".");
+      if (balanco(a)) t2.push("seu " + balanco(a).tipo.toLowerCase() + " ficou em " + balanco(a).abs + " kcal por dia" + (balanco(a).alvo ? balanco(a).st === "acima" ? ", acima da meta de " + a.metaAjuste + ". Disciplina total! 👏" : balanco(a).st === "excesso" ? ", bem acima da meta de " + a.metaAjuste : balanco(a).st === "ok" ? ", dentro da meta" : " (a meta é " + balanco(a).alvo + ")" : ""));
+      if (t2.length) p.push(("Você " + t2.join(" e ") + ".").replace("👏.", "👏"));
+      if (balanco(a) && balanco(a).st === "acima") p.push("Só não precisa apertar mais que isso: com a proteína em dia, esse ritmo já traz resultado e preserva a sua massa muscular.");
       if (a.pesoVar != null && a.pesoVar < 0) p.push("Na balança, foram " + fmtKg(Math.abs(a.pesoVar)) + " kg a menos. 👏");
     }
     cm.fala.forEach((x) => p.push(x));
@@ -498,7 +538,7 @@
         h(Rot, null, "Treinos"),
         h("div", { style: g2 },
           h(Met, { k: "Musculação", v: t.freq ? nm + " de " + t.freq : String(nm), pct: t.freq ? nm / t.freq * 100 : null, s: nm ? (nm - parc) + " " + plural(nm - parc, "completo", "completos") + (parc ? " · " + parc + " " + plural(parc, "parcial", "parciais") : "") : "nenhum na semana" }),
-          h(Met, { k: "Cardio", v: cardPrevTxt, pct: t.cardioPrev ? nc / t.cardioPrev * 100 : null, cor: "#e11d48", s: t.minCardio + " de 150 min na semana" })),
+          h(Met, { k: "Cardio", v: cardPrevTxt, pct: t.cardioPrev ? nc / t.cardioPrev * 100 : null, cor: "#e11d48", s: t.minCardio + " de 150 min na semana" + (t.extrasCardio ? " · +" + t.extrasCardio + " " + plural(t.extrasCardio, "extra", "extras") : "") })),
         t.musc.length > 0 && h(Abre, { titulo: "Musculação da semana", resumo: nm + " " + plural(nm, "feito", "feitos") + (t.freq > nm ? " · " + (t.freq - nm) + " " + plural(t.freq - nm, "previsto", "previstos") : ""), aberto: !!abertos.musc, onClick: () => alterna("musc") }),
         abertos.musc && t.musc.map((m, i) => h(Item, { key: "m" + i, st: m.status, titulo: diaSem(m.date) + " " + m.date.slice(8, 10) + " · " + m.nome,
           det: [m.duracao ? Math.round(m.duracao) + " min" : null, m.esforco || null, m.tot ? m.feitos + " de " + m.tot + " exercícios" : null, m.kcal ? m.kcal + " kcal" + (m.relogio ? " (relógio)" : "") : null, m.presencial ? "presencial" : "app"].filter(Boolean).join(" · "),
