@@ -86,10 +86,11 @@
   };
 
   // Resumo na ficha do aluno
-  const Ficha = ({ st, setStudents }) => {
+  const Ficha = ({ st, setStudents, soAlerta, onAbrir, semHist }) => {
     const b = st && st.billing;
     if (!temContrato(b)) return null;
     const s = situacao(b);
+    if (soAlerta && s.k !== "vencendo" && s.k !== "vencido") return null;
     const hist = b.contratoHistorico || [];
     return h("div", { style: { background: "#fff", border: "1.5px solid " + (s.k === "vencido" || s.k === "vencendo" ? s.cor + "55" : "#e2e8f0"), borderRadius: 14, padding: "12px 14px", marginBottom: 16 } },
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
@@ -98,7 +99,42 @@
           h("div", { style: { fontSize: 14, fontWeight: 800, color: "#0f172a", marginTop: 2 } }, !b.contratoTipo ? "Defina em Editar, Cobrança" : b.contratoTipo === "mensal" ? "Desde " + dataBR(b.contratoInicio) : dataBR(b.contratoInicio) + " a " + dataBR(b.contratoFim))),
         h(Selo, { s })),
       comPrazo(b) && valida(b.contratoFim) ? h("button", { type: "button", onClick: () => renovar(st, setStudents), style: { marginTop: 10, width: "100%", border: "1.5px solid #FF5603", background: s.k === "vencido" || s.k === "vencendo" ? "#FF5603" : "#fff", color: s.k === "vencido" || s.k === "vencendo" ? "#fff" : "#FF5603", borderRadius: 10, padding: "9px", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Renovar contrato") : null,
-      hist.length ? h("div", { style: { fontSize: 11, color: "#94a3b8", marginTop: 8 } }, "Anteriores: " + hist.slice(-3).map((x) => dataBR(x.inicio) + " a " + dataBR(x.fim)).join(" · ")) : null);
+      onAbrir ? h("button", { type: "button", onClick: onAbrir, style: { marginTop: 8, border: "none", background: "none", color: "#c2410c", fontSize: 12.5, fontWeight: 700, cursor: "pointer", padding: 0 } }, "Ver aba Contrato ›") : null,
+      !onAbrir && !semHist && hist.length ? h("div", { style: { fontSize: 11, color: "#94a3b8", marginTop: 8 } }, "Anteriores: " + hist.slice(-3).map((x) => dataBR(x.inicio) + " a " + dataBR(x.fim)).join(" · ")) : null);
+  };
+
+  // Aba Contrato na ficha do aluno
+  const Aba = ({ st, setStudents }) => {
+    const b = st && st.billing || {};
+    const [rasc, setRasc] = React.useState(null);
+    const editando = rasc !== null;
+    const hist = (b.contratoHistorico || []).slice().reverse();
+    const salvar = () => {
+      setStudents((l) => l.map((x) => x.id === st.id ? { ...x, billing: { ...(x.billing || {}), contratoTipo: rasc.contratoTipo || "mensal", contratoInicio: rasc.contratoInicio || "", contratoFim: rasc.contratoFim || "" } } : x));
+      setRasc(null);
+    };
+    const box = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: "12px 14px", marginBottom: 12 };
+    if (!temContrato(b)) return h("div", { style: box }, h("div", { style: { fontSize: 14, fontWeight: 700, color: "#0f172a" } }, "Aluno sem plano"), h("div", { style: { fontSize: 12.5, color: "#64748b", marginTop: 4, lineHeight: 1.45 } }, "Vincule um plano em Editar, Cobrança. O contrato é criado com o tipo do plano."));
+    return h("div", null,
+      h(Ficha, { st, setStudents, semHist: true }),
+      h("div", { style: box },
+        h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: editando ? 10 : 0 } },
+          h("div", null,
+            h("div", { style: { fontSize: 12, color: "#64748b" } }, "Plano"),
+            h("div", { style: { fontSize: 14, fontWeight: 700, color: "#0f172a" } }, (b.plano || "Sem nome") + (b.cortesia ? " · cortesia" : ""))),
+          !editando ? h("button", { type: "button", onClick: () => setRasc({ contratoTipo: b.contratoTipo || "mensal", contratoInicio: b.contratoInicio || hoje(), contratoFim: b.contratoFim || fimDe(b.contratoInicio || hoje(), b.contratoTipo || "mensal") }), style: { border: "1.5px solid #e2e8f0", background: "#fff", borderRadius: 9, padding: "7px 12px", fontSize: 12.5, fontWeight: 700, color: "#334155", cursor: "pointer" } }, b.contratoTipo ? "Editar datas" : "Definir contrato") : null),
+        editando ? h(React.Fragment, null,
+          h(Campos, { billing: rasc, onChange: (nb) => setRasc(nb) }),
+          h("div", { style: { display: "flex", gap: 8 } },
+            h("button", { type: "button", onClick: () => setRasc(null), style: { flex: 1, border: "1.5px solid #e2e8f0", background: "#fff", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#64748b", cursor: "pointer" } }, "Cancelar"),
+            h("button", { type: "button", onClick: salvar, style: { flex: 1, border: "none", background: "#FF5603", color: "#fff", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Salvar"))) : null),
+      h("div", { style: box },
+        h("div", { style: { fontSize: 13, fontWeight: 800, color: "#0f172a", marginBottom: 6 } }, "Histórico de contratos"),
+        !hist.length ? h("div", { style: { fontSize: 12.5, color: "#94a3b8" } }, "Nenhuma renovação registrada ainda.") :
+          hist.map((x, i) => h("div", { key: i, style: { display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13, padding: "8px 0", borderTop: i ? "1px solid #f1f5f9" : "none" } },
+            h("span", { style: { color: "#0f172a" } }, dataBR(x.inicio) + (x.fim ? " a " + dataBR(x.fim) : "")),
+            h("span", { style: { color: "#64748b" } }, (TIPOS[x.tipo] || TIPOS.mensal).rot + (x.renovadoEm ? " · renovado em " + dataBR(x.renovadoEm) : ""))))),
+      h("div", { style: { fontSize: 11.5, color: "#94a3b8", lineHeight: 1.45 } }, "O aluno recebe aviso no app 30 dias antes do término. Tudo aqui também aparece em Financeiro, aba Contratos."));
   };
 
   // Lista no Financeiro
@@ -155,5 +191,5 @@
       wa ? h("a", { href: wa, target: "_blank", rel: "noopener noreferrer", style: { display: "block", marginTop: 10, textAlign: "center", background: "#FF5603", color: "#fff", borderRadius: 12, padding: "11px", fontSize: 14, fontWeight: 700, textDecoration: "none" } }, "Falar sobre a renovação") : null);
   };
 
-  window.LongevusContrato = { AVISO_DIAS, TIPOS, TIPOS_OPTS, fimDe, doPlano, situacao, renovar, comPrazo, temContrato, Campos, Ficha, Lista, AvisoAluno };
+  window.LongevusContrato = { Aba, AVISO_DIAS, TIPOS, TIPOS_OPTS, fimDe, doPlano, situacao, renovar, comPrazo, temContrato, Campos, Ficha, Lista, AvisoAluno };
 })();
