@@ -4081,6 +4081,7 @@ function App(){
       {dentroDoAviso && !avisoFechado && (
         <AvisoVencimentoModal billing={billing} profPix={profPix} studentName={studentName} diasParaVencer={diasParaVencer} onClose={()=>setAvisoFechado(true)}/>
       )}
+      {window.LongevusContrato && <window.LongevusContrato.AvisoAluno billing={billing} profPix={profPix} studentName={studentName}/>}
       <MeuTreino studentId={studentId} ownerId={ownerId} studentName={studentName} studentData={studentData} bibCustom={bibCustom} contratoAssinatura={contratoAssinatura} onLogout={onLogout} acesso360={acesso360} acessoMente={acessoMente} profPix={profPix}/>
     </>
   );

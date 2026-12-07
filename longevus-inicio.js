@@ -30,18 +30,6 @@
     window.location.href = "https://wa.me/" + n + "?text=" + encodeURIComponent(msg);
   };
 
-  // Data de renovação: a que o professor definir, senão o aniversário do cadastro
-  const renovacaoDe = (s, hoje) => {
-    if (s.renovacaoEm) return { data: s.renovacaoEm, estimada: false };
-    const base = String(s.createdAt || "").slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(base)) return null;
-    let ano = Number(hoje.slice(0, 4));
-    let d = ano + base.slice(4);
-    if (d < hoje) d = (ano + 1) + base.slice(4);
-    if (diasEntre(base, d) < 300) return null;
-    return { data: d, estimada: true };
-  };
-
   // ---------- peças visuais ----------
   const Linha = ({ titulo, sub, direita, onClick, extra }) => h("div", { style: { display: "flex", alignItems: "center", gap: 10, padding: "11px 0", borderTop: "1px solid #f1f5f9" } },
     h("div", { onClick, style: { flex: 1, minWidth: 0, cursor: onClick ? "pointer" : "default" } },
@@ -103,8 +91,10 @@
     const totalReceber = receber.reduce((a, p) => a + (Number(p.valorPrevisto) || 0), 0);
     const alunosReceber = [...new Set(receber.map((p) => p.studentId))];
 
-    // Renovações (próximos 30 dias ou vencidas)
-    const renov = ativos.map((s) => ({ s, r: renovacaoDe(s, hoje) })).filter((x) => x.r && diasEntre(hoje, x.r.data) <= 30).sort((a, b) => a.r.data.localeCompare(b.r.data));
+    // Renovações: contratos semestrais e anuais que vencem em 30 dias ou já venceram
+    const LC = window.LongevusContrato;
+    const renov = LC ? ativos.filter((s) => LC.comPrazo(s.billing) && s.billing.contratoFim).map((s) => ({ s, sit: LC.situacao(s.billing) })).filter((x) => x.sit.k === "vencendo" || x.sit.k === "vencido").sort((a, b) => a.s.billing.contratoFim.localeCompare(b.s.billing.contratoFim)) : [];
+    const semDatas = LC ? ativos.filter((s) => LC.temContrato(s.billing) && LC.situacao(s.billing).k === "sem").length : 0;
 
     // Sumidos (7 dias ou mais sem registrar treino)
     const ultimoReg = {};
@@ -151,7 +141,7 @@
     const cards = [
       { k: "hoje", label: "Hoje", n: nHoje, sub: subHoje, icon: "calendar", color: "#0F6E56" },
       { k: "receber", label: "A receber", n: receber.length, sub: receber.length ? valFin(totalReceber) + " · " + alunosReceber.length + (alunosReceber.length === 1 ? " aluno" : " alunos") : "Tudo em dia", icon: "money", color: "#15803d" },
-      { k: "renov", label: "Renovações", n: renov.length, sub: renov.length ? renov.length + " em 30 dias" : "Nenhuma próxima", icon: "zap", color: LAR },
+      { k: "renov", label: "Renovações", n: renov.length, sub: renov.length ? renov.length + (renov.length === 1 ? " contrato" : " contratos") + " vencendo" : "Nenhuma próxima", icon: "zap", color: LAR },
       { k: "sumidos", label: "Sumidos", n: sumidos.length, sub: sumidos.length ? sumidos.length + (sumidos.length === 1 ? " aluno" : " alunos") + " há 7+ dias" : "Todos treinando", icon: "bell", color: "#dc2626" },
       { k: "aprovar", label: "Aprovar", n: nAprovar, sub: nAprovar ? nAprovar + (nAprovar === 1 ? " pendência" : " pendências") : "Nada pendente", icon: "inbox", color: "#6366f1" },
       { k: "reav", label: "Reavaliar", n: reav.length, sub: reav.length ? reav.length + " há 90+ dias" : "Avaliações em dia", icon: "clip", color: "#185FA5" }
@@ -185,22 +175,26 @@
         }),
         h(Rodape, { rotulo: "Abrir financeiro", onClick: () => ir("financeiro") }));
     } else if (aberto === "renov") {
-      const salvar = (id, v) => setStudents((l) => l.map((x) => x.id === id ? { ...x, renovacaoEm: v || void 0 } : x));
       folha = h(Modal, { title: "Renovações", onClose: () => setAberto(null) },
-        h(Nota, { txt: "Planos que renovam nos próximos 30 dias. Sem data definida, uso o aniversário do cadastro. Ajuste a data quando renovar." }),
-        !renov.length ? h(Vazio, { txt: "Nenhuma renovação nos próximos 30 dias." }) : null,
-        renov.map(({ s, r }) => {
-          const d = diasEntre(hoje, r.data);
-          const quando = d < 0 ? "Venceu há " + -d + (d === -1 ? " dia" : " dias") : d === 0 ? "Renova hoje" : "Em " + d + (d === 1 ? " dia" : " dias");
-          return h("div", { key: s.id, style: { padding: "11px 0", borderTop: "1px solid #f1f5f9" } },
-            h("div", { style: { display: "flex", alignItems: "center", gap: 10 } },
-              h("div", { onClick: () => abrirAluno(s.id), style: { flex: 1, minWidth: 0, cursor: "pointer" } },
-                h("div", { style: { fontWeight: 700, fontSize: 14, color: "#0f172a" } }, s.name),
-                h("div", { style: { fontSize: 12, color: d < 0 ? "#dc2626" : "#64748b", marginTop: 2 } }, quando + (r.estimada ? " · estimada" : ""))),
-              h(BotaoWa, { st: s, rotulo: "Chamar", msg: "Oi, " + primeiro(s) + "! Tudo bem? Seu plano renova em " + dataCurta(r.data) + ". Quero te mostrar a evolução até aqui e o que planejei para os próximos meses. Podemos conversar?" })),
-            h("label", { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 8, fontSize: 12, color: "#64748b" } }, "Renova em",
-              h("input", { type: "date", value: r.data, onChange: (e) => salvar(s.id, e.target.value), style: { border: "1px solid #e2e8f0", borderRadius: 8, padding: "5px 8px", fontSize: 13, fontFamily: "inherit" } })));
-        }));
+        h(Nota, { txt: "Contratos semestrais e anuais que vencem nos próximos 30 dias ou já venceram." }),
+        !renov.length ? h(Vazio, { txt: "Nenhum contrato vencendo nos próximos 30 dias." }) : null,
+        renov.map(({ s, sit }) => {
+          const b = s.billing;
+          return h(Linha, { key: s.id, titulo: s.name, sub: (b.contratoTipo === "anual" ? "Anual" : "Semestral") + " · termina " + dataBR(b.contratoFim) + " · " + sit.txt.toLowerCase(), onClick: () => abrirAluno(s.id), extra: h("div", { style: { display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" } },
+            h(BotaoWa, { st: s, rotulo: "Chamar", msg: "Oi, " + primeiro(s) + "! Tudo bem? Seu plano " + (b.contratoTipo === "anual" ? "anual" : "semestral") + " " + (sit.k === "vencido" ? "venceu em " : "vence em ") + dataCurta(b.contratoFim) + ". Quero te mostrar a evolução até aqui e o que planejei para o próximo período. Podemos conversar?" }),
+            h("button", { type: "button", onClick: (e) => {
+              e.stopPropagation();
+              LC.renovar(s, setStudents);
+            }, style: { border: "none", background: LAR, color: "#fff", borderRadius: 99, padding: "7px 11px", fontSize: 12, fontWeight: 700, cursor: "pointer" } }, "Renovar")) });
+        }),
+        semDatas ? h("div", { style: { fontSize: 12, color: "#b45309", background: "#fef3c7", borderRadius: 10, padding: "10px 12px", marginTop: 12 } }, semDatas + (semDatas === 1 ? " aluno com plano está" : " alunos com plano estão") + " sem datas de contrato. Veja em Financeiro, aba Contratos.") : null,
+        h(Rodape, { rotulo: "Ver todos os contratos", onClick: () => {
+          try {
+            sessionStorage.setItem("lv_fin_view", "contratos");
+          } catch (e) {
+          }
+          ir("financeiro");
+        } }));
     } else if (aberto === "sumidos") {
       folha = h(Modal, { title: "Sumidos", onClose: () => setAberto(null) },
         h(Nota, { txt: "Alunos com programa ativo sem registrar treino há 7 dias ou mais. Treinos ocultos (presenciais) ficam de fora." }),
