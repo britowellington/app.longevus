@@ -266,9 +266,21 @@
     const [salvando, setSalvando] = useState(false);
     const g = c[grupo];
     const setG = (patch) => setC((x) => ({ ...x, [grupo]: { ...x[grupo], ...patch } }));
-    const campoHora = (val, onChange, rot) => h("label", { style: { flex: 1, display: "block" } },
-      h("span", { style: { display: "block", fontSize: 11.5, fontWeight: 600, color: "#475569", marginBottom: 4 } }, rot),
-      h("input", { type: "time", step: 900, value: val || "", onChange: (e) => onChange(e.target.value), style: { width: "100%", boxSizing: "border-box", border: "1.5px solid #E2E8F0", borderRadius: 10, padding: "9px 8px", fontSize: 14, fontFamily: "inherit", background: "#fff" } }));
+    // Hora e minuto em duas listas: o relógio do Android corta o botão de confirmar
+    const campoHora = (val, onChange, rot) => {
+      const m = min(val);
+      const hh = isNaN(m) ? 6 : Math.floor(m / 60), mm = isNaN(m) ? 0 : m % 60;
+      const estilo = { flex: 1, minWidth: 0, border: "1.5px solid #E2E8F0", borderRadius: 10, padding: "9px 6px", fontSize: 14, fontFamily: "inherit", background: "#fff", color: ESC };
+      const horas = [];
+      for (let x = 5; x <= 23; x++) horas.push(x);
+      const mins = [0, 15, 30, 45].indexOf(mm) >= 0 ? [0, 15, 30, 45] : [0, 15, 30, 45, mm].sort((a, b) => a - b);
+      return h("div", { style: { flex: 1, minWidth: 0 } },
+        h("span", { style: { display: "block", fontSize: 11.5, fontWeight: 600, color: "#475569", marginBottom: 4 } }, rot),
+        h("div", { style: { display: "flex", alignItems: "center", gap: 4 } },
+          h("select", { "aria-label": rot + " hora", value: hh, onChange: (e) => onChange(hhmm(Number(e.target.value) * 60 + mm)), style: estilo }, horas.map((x) => h("option", { key: x, value: x }, String(x).padStart(2, "0")))),
+          h("span", { style: { fontWeight: 800, color: CINZA } }, ":"),
+          h("select", { "aria-label": rot + " minutos", value: mm, onChange: (e) => onChange(hhmm(hh * 60 + Number(e.target.value))), style: estilo }, mins.map((x) => h("option", { key: x, value: x }, String(x).padStart(2, "0"))))));
+    };
     const caixa = { border: "1px solid #E2E8F0", borderRadius: 12, padding: "10px 12px", marginBottom: 10 };
     const erros = [];
     PERIODOS.forEach((p) => ["semana", "sabado"].forEach((k) => {
