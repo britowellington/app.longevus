@@ -95,6 +95,26 @@
     for (let t = a; t + 60 <= b; t += 60) if (!pausas.some(([pa, pb]) => t < pb && t + 60 > pa)) out.push(t);
     return out;
   };
+  // Livres reais de um período num dia: começa no início do período e pula aulas e pausas
+  const livresDe = (cfg, dow, pk, aulas) => {
+    if (dow === 0) return [];
+    const g = dow === 6 ? cfg.sabado : cfg.semana;
+    const p = g && g[pk];
+    if (!p || !p.ativo) return [];
+    const a = min(p.de), b = min(p.ate);
+    if (isNaN(a) || isNaN(b)) return [];
+    const blocos = (g.pausas || []).map((x) => [min(x.de), min(x.ate)]).filter((x) => !isNaN(x[0]) && !isNaN(x[1]) && x[1] > x[0]).concat(aulas.map((m) => [m, m + 60]));
+    const out = [];
+    let t = a;
+    while (t + 60 <= b) {
+      const bate = blocos.filter(([x, y]) => t < y && t + 60 > x);
+      if (!bate.length) {
+        out.push(t);
+        t += 60;
+      } else t = Math.max.apply(null, bate.map((x) => x[1]));
+    }
+    return out;
+  };
   // Em qual período cai um horário fora das vagas
   const periodoDe = (cfg, dow, m) => {
     const g = dow === 6 ? cfg.sabado : cfg.semana;
@@ -145,34 +165,25 @@
     });
     // monta as vagas de um dia/período com quem ocupa cada uma
     const montar = (x, pk) => {
-      const lista = (comp[x.iso] || []).slice();
-      const vs = vagas(cfg, x.dow, pk).map((t) => {
-        const dentro = lista.filter((c) => c.m >= t && c.m < t + 60);
-        const nomes = [];
-        dentro.forEach((c) => {
-          if (nomes.indexOf(c.nome) < 0) nomes.push(c.nome);
-        });
-        return { t, nomes, hora: Math.min.apply(null, dentro.map((c) => c.m).concat([t])) };
-      });
-      const usados = new Set();
-      vs.forEach((v) => (comp[x.iso] || []).forEach((c) => {
-        if (c.m >= v.t && c.m < v.t + 60) usados.add(c);
-      }));
-      const fora = [];
+      const g = x.dow === 6 ? cfg.sabado : cfg.semana;
+      const per = g && g[pk];
+      const dentroDoPeriodo = (m) => per && per.ativo && m >= min(per.de) && m < min(per.ate);
+      const porHora = {};
       (comp[x.iso] || []).forEach((c) => {
-        if (usados.has(c) || periodoDe(cfg, x.dow, c.m) !== pk) return;
-        const f = fora.find((y) => y.m === c.m);
-        if (f) {
-          if (f.nomes.indexOf(c.nome) < 0) f.nomes.push(c.nome);
-        } else fora.push({ m: c.m, nomes: [c.nome] });
+        if (periodoDe(cfg, x.dow, c.m) !== pk) return;
+        const o = porHora[c.m] = porHora[c.m] || [];
+        if (o.indexOf(c.nome) < 0) o.push(c.nome);
       });
-      return { vs, fora };
+      const todas = Object.keys(porHora).map(Number).sort((a, b) => a - b);
+      const aulas = todas.filter(dentroDoPeriodo).map((m) => ({ m, nomes: porHora[m] }));
+      const fora = todas.filter((m) => !dentroDoPeriodo(m)).map((m) => ({ m, nomes: porHora[m] }));
+      const livres = livresDe(cfg, x.dow, pk, (comp[x.iso] || []).map((c) => c.m));
+      return { aulas, fora, livres };
     };
     const hoje = iso(new Date());
     const grade = PERIODOS.map((p) => ({ p, cels: dias.map((x) => {
-      const { vs, fora } = montar(x, p.k);
-      const n = vs.filter((v) => v.nomes.length).length;
-      return { x, vs, fora, n, cap: vs.length };
+      const { aulas, fora, livres } = montar(x, p.k);
+      return { x, aulas, fora, livres, n: aulas.length, cap: aulas.length + livres.length };
     }) }));
     let tot = 0, ocupados = 0;
     grade.forEach((g) => g.cels.forEach((c) => {
@@ -190,12 +201,14 @@
       const pi = PERIODOS.indexOf(p);
       const ts = new Set();
       grade[pi].cels.forEach((c) => {
-        c.vs.forEach((v) => ts.add(v.t));
+        c.aulas.forEach((v) => ts.add(v.m));
+        c.livres.forEach((t) => ts.add(t));
         c.fora.forEach((f) => ts.add(f.m));
       });
       const linhas = Array.from(ts).sort((a, b) => a - b).map((t) => ({ t, cels: grade[pi].cels.map((c) => {
-        const v = c.vs.find((y) => y.t === t);
-        if (v) return v.nomes.length ? { tipo: "ocupado", nomes: v.nomes } : { tipo: "livre", iso: c.x.iso, t };
+        const v = c.aulas.find((y) => y.m === t);
+        if (v) return { tipo: "ocupado", nomes: v.nomes };
+        if (c.livres.indexOf(t) >= 0) return { tipo: "livre", iso: c.x.iso, t };
         const f = c.fora.find((y) => y.m === t);
         return f ? { tipo: "fora", nomes: f.nomes } : { tipo: "vazio" };
       }) }));
@@ -244,7 +257,7 @@
 
   const EnviarLivres = ({ dias, grade, hoje, per, setPer }) => {
     const [copiado, setCopiado] = useState(false);
-    const lista = dias.map((x, di) => ({ x, ts: grade.filter((g) => per === "todos" || g.p.k === per).reduce((a, g) => a.concat(g.cels[di].vs.filter((v) => !v.nomes.length).map((v) => v.t)), []).sort((a, b) => a - b) })).filter((l) => l.x.iso >= hoje);
+    const lista = dias.map((x, di) => ({ x, ts: grade.filter((g) => per === "todos" || g.p.k === per).reduce((a, g) => a.concat(g.cels[di].livres), []).sort((a, b) => a - b) })).filter((l) => l.x.iso >= hoje);
     const rotPer = { todos: "", manha: " de manhã", tarde: " à tarde", noite: " à noite" }[per];
     const msg = "Oi! Estes são meus horários livres" + rotPer + " nesta semana:\n" + lista.filter((l) => l.ts.length).map((l) => DIAS[l.x.dow] + " " + l.x.d.getDate() + ": " + l.ts.map(curto).join(", ")).join("\n") + "\nQual fica melhor para você?";
     const copiar = async () => {
