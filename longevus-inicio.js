@@ -49,8 +49,14 @@
   const Cards = ({ students, setStudents, assessments, pagamentos, agendaEntries, sessions, dailyLogs, programs, turmas, pendenciasLogin, pendingQCount, bioIds, valFin, nav }) => {
     const [aberto, setAberto] = useState(null);
     const [pesosPend, setPesosPend] = useState([]);
+    const [cancel, setCancel] = useState([]);
     useEffect(() => {
       let vivo = true;
+      if (window.LongevusContrato && window.LongevusContrato.solicitacoes) {
+        window.LongevusContrato.solicitacoes.pendentes().then((l) => {
+          if (vivo) setCancel(l || []);
+        });
+      }
       if (window.LongevusPeso && window.LongevusPeso.api) {
         window.LongevusPeso.api.todos().then((l) => {
           if (vivo) setPesosPend((l || []).filter((r) => r.status === "pendente"));
@@ -127,7 +133,10 @@
         window.scrollTo({ top: 0, behavior: "smooth" });
       } },
       { k: "bio", t: "Bioimpedância para conferir", n: (bioIds || []).length, go: () => bioIds.length === 1 ? abrirAluno(bioIds[0]) : ir("students") }
-    ].filter((x) => x.n > 0);
+    ].concat(cancel.filter((r) => porId[r.student_id]).map((r) => ({ k: "cn" + r.id, t: "Cancelamento: " + nome(r.student_id), n: 1, go: () => {
+      setAberto(null);
+      nav("studentDetail", { studentId: r.student_id, initialTab: "contrato" });
+    } }))).filter((x) => x.n > 0);
     const nAprovar = aprovar.reduce((a, x) => a + x.n, 0);
 
     // Reavaliar (última avaliação há 90 dias ou mais)

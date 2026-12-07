@@ -132,6 +132,252 @@
   };
   const BotaoExcluirAssinatura = ({ onClick }) => h("button", { type: "button", onClick, style: { width: "100%", marginTop: 8, border: "1.5px solid #fecaca", background: "#fff", color: "#dc2626", borderRadius: 12, padding: "11px", fontSize: 13.5, fontWeight: 700, cursor: "pointer" } }, "Excluir assinatura e pedir nova");
 
+
+  // ---------- Solicitações de cancelamento ----------
+  const LV_URL = "https://jpduxfbigcdxmtcozqpp.supabase.co";
+  const LV_KEY = "sb_publishable_VZSgcxu5ps3eR9UAjuRr4Q_B65WTx_h";
+  const cabecalhos = async () => {
+    try {
+      if (typeof DB !== "undefined" && DB.authHeaders) {
+        const hd = await DB.authHeaders();
+        return { apikey: hd.apikey, Authorization: hd.Authorization, "Content-Type": "application/json" };
+      }
+    } catch (e) {
+    }
+    let token = LV_KEY;
+    try {
+      const r = await window.__LV_SUPA.auth.getSession();
+      token = r && r.data && r.data.session && r.data.session.access_token || LV_KEY;
+    } catch (e) {
+    }
+    return { apikey: LV_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" };
+  };
+  const solicitacoes = {
+    async doAluno(studentId) {
+      try {
+        const r = await fetch(LV_URL + "/rest/v1/solicitacoes_cancelamento?select=*&student_id=eq." + encodeURIComponent(studentId) + "&order=created_at.desc", { headers: await cabecalhos() });
+        return r.ok ? await r.json() : [];
+      } catch (e) {
+        return [];
+      }
+    },
+    async pendentes() {
+      try {
+        const r = await fetch(LV_URL + "/rest/v1/solicitacoes_cancelamento?select=*&data->>status=eq.pendente&order=created_at.desc", { headers: await cabecalhos() });
+        return r.ok ? await r.json() : [];
+      } catch (e) {
+        return [];
+      }
+    },
+    async criar(studentId, ownerId, dados) {
+      const row = { id: "sc" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), student_id: studentId, owner_id: ownerId, created_at: new Date().toISOString(), data: { ...dados, status: "pendente" } };
+      const r = await fetch(LV_URL + "/rest/v1/solicitacoes_cancelamento", { method: "POST", headers: { ...await cabecalhos(), Prefer: "return=representation" }, body: JSON.stringify(row) });
+      if (!r.ok) throw new Error("falha");
+      return row;
+    },
+    async resolver(row, desfecho) {
+      const data = { ...(row.data || {}), status: "resolvida", desfecho: desfecho || "", resolvidoEm: new Date().toISOString() };
+      const r = await fetch(LV_URL + "/rest/v1/solicitacoes_cancelamento?id=eq." + encodeURIComponent(row.id), { method: "PATCH", headers: { ...await cabecalhos(), Prefer: "return=representation" }, body: JSON.stringify({ data }) });
+      const out = r.ok ? await r.json() : [];
+      return out.length ? out[0] : null;
+    }
+  };
+
+  // PDF do contrato assinado
+  const baixarPdf = (assin, nomeAluno) => {
+    const d = assin && assin.data || {};
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      alert("Não consegui gerar o PDF agora. Tente de novo em instantes.");
+      return;
+    }
+    const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), m = 18, mw = W - m * 2;
+    let y = m;
+    const quebra = (alt) => {
+      if (y + alt > H - m) {
+        doc.addPage();
+        y = m;
+      }
+    };
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(30);
+    String(d.textoAssinado || "").split("\n").forEach((linha) => {
+      const partes = doc.splitTextToSize(linha || " ", mw);
+      partes.forEach((p) => {
+        quebra(5);
+        doc.text(p, m, y);
+        y += 5;
+      });
+    });
+    y += 6;
+    quebra(50);
+    doc.setDrawColor(226, 232, 240);
+    doc.line(m, y, W - m, y);
+    y += 7;
+    doc.setFontSize(9);
+    doc.setTextColor(90);
+    doc.text("Assinado eletronicamente por " + (d.nomeDigitado || nomeAluno || "") + (d.cpf ? " · CPF " + d.cpf : ""), m, y);
+    y += 5;
+    doc.text("Data e hora: " + (assin.created_at ? new Date(assin.created_at).toLocaleString("pt-BR") : ""), m, y);
+    y += 4;
+    if (d.assinaturaImg) {
+      try {
+        doc.addImage(d.assinaturaImg, "PNG", m, y, 70, 28);
+      } catch (e) {
+      }
+    }
+    const nome = "contrato-" + String(d.nomeDigitado || nomeAluno || "aluno").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-") + ".pdf";
+    doc.save(nome);
+  };
+
+  // ---------- Tela do aluno: Meu plano e contrato ----------
+  const MOTIVOS = ["Mudança de rotina ou horários", "Questões financeiras", "Saúde", "Mudança de cidade", "Não estou satisfeito(a)", "Outro motivo"];
+  const MinhaConta = ({ studentId, ownerId, studentData, studentName, profNome, profWhats, onClose }) => {
+    const b = studentData && studentData.billing || {};
+    const [assin, setAssin] = React.useState(undefined);
+    const [pedidos, setPedidos] = React.useState(null);
+    const [verTexto, setVerTexto] = React.useState(false);
+    const [form, setForm] = React.useState(null);
+    const [enviando, setEnviando] = React.useState(false);
+    const [erro, setErro] = React.useState("");
+    React.useEffect(() => {
+      let vivo = true;
+      (async () => {
+        try {
+          const r = await fetch(LV_URL + "/rest/v1/contrato_assinaturas?student_id=eq." + encodeURIComponent(studentId) + "&select=*&order=created_at.desc&limit=1", { headers: await cabecalhos() });
+          const rows = r.ok ? await r.json() : [];
+          if (vivo) setAssin(rows[0] || null);
+        } catch (e) {
+          if (vivo) setAssin(null);
+        }
+        const l = await solicitacoes.doAluno(studentId);
+        if (vivo) setPedidos(l);
+      })();
+      return () => {
+        vivo = false;
+      };
+    }, [studentId]);
+    const prof = String(profNome || "Wellington").split(" ")[0];
+    const nome = String(studentName || "").split(" ")[0];
+    const wa = (t) => {
+      const dg = String(profWhats || "").replace(/\D/g, "");
+      return dg ? "https://wa.me/" + (dg.length >= 12 && dg.indexOf("55") === 0 ? dg : "55" + dg) + "?text=" + encodeURIComponent(t) : null;
+    };
+    const sit = situacao(b);
+    const pendente = (pedidos || []).find((p) => p.data && p.data.status === "pendente");
+    const ad = assin && assin.data || {};
+    const titulo = String(ad.textoAssinado || "").split("\n").find((x) => x.trim()) || "Contrato";
+    const temPlano = temContrato(b);
+    const ESC = "#0F172A", CINZA = "#64748B", LAR = "#FF5603";
+    const card = { background: "#fff", borderRadius: 18, padding: "16px", marginBottom: 12, boxShadow: "0 1px 3px rgba(15,23,42,0.06)" };
+    const rotulo = { fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", color: CINZA, marginBottom: 8 };
+    const linha = (k, v) => h("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, padding: "9px 0", borderTop: "1px solid #F1F5F9", fontSize: 14 } }, h("span", { style: { color: CINZA } }, k), h("span", { style: { fontWeight: 700, color: ESC, textAlign: "right" } }, v));
+    const btn = (txt, onClick, prim, extra) => h("button", { type: "button", onClick, disabled: extra && extra.disabled, style: { width: "100%", border: prim ? "none" : "1.5px solid #E2E8F0", background: prim ? LAR : "#fff", color: prim ? "#fff" : ESC, borderRadius: 14, padding: "13px", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 10, fontFamily: "inherit", opacity: extra && extra.disabled ? 0.6 : 1, ...(extra && extra.style || {}) } }, txt);
+    const enviar = async () => {
+      if (!form.motivo) {
+        setErro("Escolha o motivo.");
+        return;
+      }
+      setEnviando(true);
+      setErro("");
+      try {
+        const row = await solicitacoes.criar(studentId, ownerId, { motivo: form.motivo, obs: String(form.obs || "").trim(), plano: b.plano || "", contratoTipo: b.contratoTipo || "", contratoFim: b.contratoFim || "", nome: studentName || "" });
+        setPedidos((l) => [row, ...(l || [])]);
+        setForm(null);
+      } catch (e) {
+        setErro("Não consegui enviar agora. Verifique sua internet e tente de novo.");
+      }
+      setEnviando(false);
+    };
+    const tipoTxt = b.contratoTipo ? TIPOS[b.contratoTipo].rot : "";
+    return h("div", { style: { position: "fixed", inset: 0, zIndex: 1000, background: "#F1F5F9", overflowY: "auto", fontFamily: "inherit" } },
+      h("div", { style: { maxWidth: 560, margin: "0 auto", padding: "16px 16px 40px" } },
+        h("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 16 } },
+          h("button", { type: "button", onClick: onClose, "aria-label": "Voltar", style: { width: 40, height: 40, borderRadius: 20, border: "none", background: "#fff", fontSize: 20, color: ESC, cursor: "pointer", boxShadow: "0 1px 3px rgba(15,23,42,0.08)" } }, "‹"),
+          h("div", { style: { fontSize: 20, fontWeight: 800, color: ESC } }, "Meu plano e contrato")),
+        h("div", { style: card },
+          h("div", { style: rotulo }, "MEU PLANO"),
+          !temPlano ? h("div", { style: { fontSize: 14, color: CINZA, lineHeight: 1.5 } }, "Você ainda não tem um plano ativo. Fale com o " + prof + " para conhecer as opções.") : h(React.Fragment, null,
+            h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 6 } },
+              h("div", { style: { fontSize: 18, fontWeight: 800, color: ESC } }, b.plano || "Plano"),
+              b.contratoTipo ? h(Selo, { s: sit }) : null),
+            b.cortesia ? linha("Modalidade", "Cortesia, sem cobrança") : null,
+            tipoTxt ? linha("Contrato", tipoTxt) : null,
+            valida(b.contratoInicio) ? linha("Início", dataBR(b.contratoInicio)) : null,
+            comPrazo(b) && valida(b.contratoFim) ? linha("Término", dataBR(b.contratoFim)) : null,
+            b.contratoTipo === "mensal" ? linha("Renovação", "Automática, todo mês") : null,
+            !b.cortesia && b.ativo && valida(b.vencimento) ? linha("Próxima mensalidade", dataBR(b.vencimento)) : null,
+            (sit.k === "vencendo" || sit.k === "vencido") && wa("Oi, " + prof + "! Aqui é " + nome + ". Quero conversar sobre a renovação do meu plano.") ? h("a", { href: wa("Oi, " + prof + "! Aqui é " + nome + ". Quero conversar sobre a renovação do meu plano."), target: "_blank", rel: "noopener noreferrer", style: { display: "block", textAlign: "center", marginTop: 12, background: LAR, color: "#fff", borderRadius: 14, padding: "13px", fontSize: 15, fontWeight: 700, textDecoration: "none" } }, "Falar sobre a renovação") : null)),
+        h("div", { style: card },
+          h("div", { style: rotulo }, "CONTRATO ASSINADO"),
+          assin === undefined ? h("div", { style: { fontSize: 14, color: CINZA } }, "Carregando...") : !assin ? h("div", { style: { fontSize: 14, color: CINZA, lineHeight: 1.5 } }, "Nenhum contrato assinado por aqui ainda.") : h(React.Fragment, null,
+            h("div", { style: { fontSize: 15, fontWeight: 700, color: ESC, lineHeight: 1.35 } }, titulo),
+            h("div", { style: { fontSize: 13, color: CINZA, marginTop: 4 } }, "Assinado em " + (assin.created_at ? new Date(assin.created_at).toLocaleDateString("pt-BR") : "") + (ad.nomeDigitado ? " por " + ad.nomeDigitado : "")),
+            btn(verTexto ? "Fechar contrato" : "Ver contrato", () => setVerTexto((v) => !v)),
+            verTexto ? h("div", { style: { marginTop: 10 } },
+              h("div", { style: { fontSize: 13, color: "#334155", whiteSpace: "pre-wrap", background: "#F8FAFC", borderRadius: 12, padding: "14px", lineHeight: 1.55, maxHeight: 360, overflowY: "auto" } }, ad.textoAssinado || ""),
+              ad.assinaturaImg ? h("img", { src: ad.assinaturaImg, alt: "Sua assinatura", style: { width: "100%", maxWidth: 320, display: "block", margin: "10px auto 0", border: "1.5px solid #E2E8F0", borderRadius: 10, background: "#fff" } }) : null) : null,
+            btn("Baixar PDF", () => baixarPdf(assin, studentName), true))),
+        temPlano ? h("div", { style: card },
+          h("div", { style: rotulo }, "CANCELAMENTO"),
+          pedidos === null ? h("div", { style: { fontSize: 14, color: CINZA } }, "Carregando...") : pendente ? h(React.Fragment, null,
+            h("div", { style: { fontSize: 15, fontWeight: 700, color: ESC } }, "Solicitação enviada"),
+            h("div", { style: { fontSize: 13.5, color: CINZA, marginTop: 4, lineHeight: 1.5 } }, "Você pediu o cancelamento em " + new Date(pendente.created_at).toLocaleDateString("pt-BR") + ". O " + prof + " vai entrar em contato para combinar os próximos passos."),
+            wa("Oi, " + prof + "! Aqui é " + nome + ". Enviei pelo app um pedido de cancelamento do meu plano.") ? h("a", { href: wa("Oi, " + prof + "! Aqui é " + nome + ". Enviei pelo app um pedido de cancelamento do meu plano."), target: "_blank", rel: "noopener noreferrer", style: { display: "block", textAlign: "center", marginTop: 12, border: "1.5px solid #E2E8F0", color: ESC, borderRadius: 14, padding: "12px", fontSize: 14.5, fontWeight: 700, textDecoration: "none" } }, "Avisar pelo WhatsApp") : null)
+          : !form ? h(React.Fragment, null,
+            h("div", { style: { fontSize: 13.5, color: CINZA, lineHeight: 1.5 } }, "Se quiser encerrar seu plano, envie uma solicitação. O cancelamento segue as regras do seu contrato, e o " + prof + " vai conversar com você antes de concluir."),
+            btn("Solicitar cancelamento", () => setForm({ motivo: "", obs: "" }), false, { style: { color: "#DC2626", borderColor: "#FECACA" } }))
+          : h(React.Fragment, null,
+            h("div", { style: { fontSize: 14, fontWeight: 700, color: ESC, marginBottom: 8 } }, "Qual o principal motivo?"),
+            MOTIVOS.map((mo) => h("button", { key: mo, type: "button", onClick: () => setForm((f) => ({ ...f, motivo: mo })), style: { display: "block", width: "100%", textAlign: "left", border: "1.5px solid " + (form.motivo === mo ? LAR : "#E2E8F0"), background: form.motivo === mo ? "#FFF4EE" : "#fff", color: ESC, borderRadius: 12, padding: "11px 12px", fontSize: 14, marginBottom: 6, cursor: "pointer", fontFamily: "inherit" } }, mo)),
+            h("textarea", { value: form.obs, onChange: (e) => setForm((f) => ({ ...f, obs: e.target.value })), placeholder: "Quer contar mais alguma coisa? (opcional)", rows: 3, style: { width: "100%", boxSizing: "border-box", border: "1.5px solid #E2E8F0", borderRadius: 12, padding: "11px 12px", fontSize: 14, fontFamily: "inherit", marginTop: 4, resize: "vertical" } }),
+            erro ? h("div", { style: { fontSize: 13, color: "#DC2626", marginTop: 8 } }, erro) : null,
+            btn(enviando ? "Enviando..." : "Enviar solicitação", enviar, true, { disabled: enviando, style: { background: "#DC2626" } }),
+            btn("Voltar", () => {
+              setForm(null);
+              setErro("");
+            }))) : null));
+  };
+
+  // ---------- Painel: pedidos de cancelamento ----------
+  const PedidosAluno = ({ st }) => {
+    const [lista, setLista] = React.useState(null);
+    React.useEffect(() => {
+      let vivo = true;
+      solicitacoes.doAluno(st.id).then((l) => {
+        if (vivo) setLista(l);
+      });
+      return () => {
+        vivo = false;
+      };
+    }, [st.id]);
+    if (!lista || !lista.length) return null;
+    const resolver = async (row) => {
+      const desfecho = window.prompt("Como foi resolvido? (ex.: cancelado, renegociado, desistiu do cancelamento)", "");
+      if (desfecho === null) return;
+      const novo = await solicitacoes.resolver(row, desfecho);
+      if (!novo) {
+        alert("Não consegui salvar. Tente de novo.");
+        return;
+      }
+      setLista((l) => l.map((x) => x.id === row.id ? novo : x));
+    };
+    return h("div", { style: { background: "#fff", border: "1.5px solid #fecaca", borderRadius: 14, padding: "12px 14px", marginBottom: 12 } },
+      h("div", { style: { fontSize: 13, fontWeight: 800, color: "#0f172a", marginBottom: 6 } }, "Pedidos de cancelamento"),
+      lista.map((r, i) => {
+        const d = r.data || {};
+        const pend = d.status === "pendente";
+        return h("div", { key: r.id, style: { padding: "8px 0", borderTop: i ? "1px solid #f1f5f9" : "none" } },
+          h("div", { style: { display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" } },
+            h("div", { style: { fontSize: 13.5, fontWeight: 700, color: "#0f172a" } }, new Date(r.created_at).toLocaleDateString("pt-BR") + " · " + (d.motivo || "")),
+            h("span", { style: { fontSize: 11, fontWeight: 700, borderRadius: 99, padding: "3px 9px", color: pend ? "#dc2626" : "#15803d", background: pend ? "#fee2e2" : "#dcfce7" } }, pend ? "Pendente" : "Resolvido")),
+          d.obs ? h("div", { style: { fontSize: 12.5, color: "#475569", marginTop: 3 } }, "“" + d.obs + "”") : null,
+          !pend && d.desfecho ? h("div", { style: { fontSize: 12, color: "#64748b", marginTop: 3 } }, "Desfecho: " + d.desfecho) : null,
+          pend ? h("button", { type: "button", onClick: () => resolver(r), style: { marginTop: 6, border: "1.5px solid #e2e8f0", background: "#fff", borderRadius: 9, padding: "6px 11px", fontSize: 12, fontWeight: 700, color: "#334155", cursor: "pointer" } }, "Marcar como resolvido") : null);
+      }));
+  };
+
   // Aba Contrato na ficha do aluno
   const Aba = ({ st, setStudents, assin, nav, setContratoAssinaturas }) => {
     const b = st && st.billing || {};
@@ -167,6 +413,7 @@
     if (!temContrato(b)) return h("div", null, modal, h("div", { style: box }, h("div", { style: { fontSize: 14, fontWeight: 700, color: "#0f172a" } }, "Aluno sem plano"), h("div", { style: { fontSize: 12.5, color: "#64748b", marginTop: 4, lineHeight: 1.45 } }, "Vincule um plano em Editar, Cobrança. O contrato é criado com o tipo do plano.")), docBtn);
     return h("div", null,
       modal,
+      h(PedidosAluno, { st }),
       h(Ficha, { st, setStudents, semHist: true }),
       docBtn,
       h("div", { style: box },
@@ -243,5 +490,5 @@
       wa ? h("a", { href: wa, target: "_blank", rel: "noopener noreferrer", style: { display: "block", marginTop: 10, textAlign: "center", background: "#FF5603", color: "#fff", borderRadius: 12, padding: "11px", fontSize: 14, fontWeight: 700, textDecoration: "none" } }, "Falar sobre a renovação") : null);
   };
 
-  window.LongevusContrato = { Aba, excluirAssinatura, BotaoExcluirAssinatura, AVISO_DIAS, TIPOS, TIPOS_OPTS, fimDe, doPlano, situacao, renovar, comPrazo, temContrato, Campos, Ficha, Lista, AvisoAluno };
+  window.LongevusContrato = { MinhaConta, solicitacoes, PedidosAluno, baixarPdf, Aba, excluirAssinatura, BotaoExcluirAssinatura, AVISO_DIAS, TIPOS, TIPOS_OPTS, fimDe, doPlano, situacao, renovar, comPrazo, temContrato, Campos, Ficha, Lista, AvisoAluno };
 })();
