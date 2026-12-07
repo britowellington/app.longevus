@@ -104,9 +104,11 @@
   };
 
   // Aba Contrato na ficha do aluno
-  const Aba = ({ st, setStudents }) => {
+  const Aba = ({ st, setStudents, assin, nav }) => {
     const b = st && st.billing || {};
     const [rasc, setRasc] = React.useState(null);
+    const [verAssin, setVerAssin] = React.useState(false);
+    const ad = assin && assin.data || {};
     const editando = rasc !== null;
     const hist = (b.contratoHistorico || []).slice().reverse();
     const salvar = () => {
@@ -114,9 +116,27 @@
       setRasc(null);
     };
     const box = { background: "#fff", border: "1px solid #e2e8f0", borderRadius: 14, padding: "12px 14px", marginBottom: 12 };
-    if (!temContrato(b)) return h("div", { style: box }, h("div", { style: { fontSize: 14, fontWeight: 700, color: "#0f172a" } }, "Aluno sem plano"), h("div", { style: { fontSize: 12.5, color: "#64748b", marginTop: 4, lineHeight: 1.45 } }, "Vincule um plano em Editar, Cobrança. O contrato é criado com o tipo do plano."));
+    const docBtn = h("div", { onClick: () => assin ? setVerAssin(true) : nav && nav("contrato"), style: { ...box, display: "flex", alignItems: "center", gap: 12, cursor: "pointer" } },
+      h("div", { style: { width: 40, height: 40, borderRadius: 11, background: assin ? "#dcfce7" : "#fef3c7", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } },
+        h("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: assin ? "#15803d" : "#b45309", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }, h("path", { d: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" }), h("path", { d: "M14 2v6h6" }), assin ? h("path", { d: "m9 15 2 2 4-4" }) : h("path", { d: "M12 12v4M12 18h.01" }))),
+      h("div", { style: { flex: 1, minWidth: 0 } },
+        h("div", { style: { fontSize: 14, fontWeight: 700, color: "#0f172a" } }, assin ? "Ver contrato assinado" : "Contrato ainda não assinado"),
+        h("div", { style: { fontSize: 12, color: "#64748b", marginTop: 2 } }, assin ? "Assinado em " + (assin.created_at ? new Date(assin.created_at).toLocaleDateString("pt-BR") : "") + (ad.nomeDigitado ? " por " + ad.nomeDigitado : "") : "Toque para enviar o contrato para assinatura")),
+      h("span", { style: { color: "#94a3b8", fontSize: 18 } }, "›"));
+    const modal = verAssin && assin ? h(Modal, { title: "Contrato assinado", onClose: () => setVerAssin(false) },
+      h("div", { style: { fontSize: 12, color: "#94a3b8", marginBottom: 4 } }, "Assinado por"),
+      h("div", { style: { fontWeight: 700, fontSize: 15, marginBottom: 2 } }, ad.nomeDigitado || st.name),
+      ad.cpf ? h("div", { style: { fontSize: 12, color: "#94a3b8", marginBottom: 4 } }, "CPF: " + ad.cpf) : null,
+      h("div", { style: { fontSize: 12, color: "#94a3b8", marginBottom: 14 } }, assin.created_at ? new Date(assin.created_at).toLocaleString("pt-BR") : ""),
+      ad.assinaturaImg ? h("img", { src: ad.assinaturaImg, alt: "Assinatura", style: { width: "100%", border: "1.5px solid #e2e8f0", borderRadius: 9, background: "#fff", marginBottom: 14 } }) : null,
+      h("div", { style: { fontSize: 11, fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", marginBottom: 6 } }, "Texto assinado"),
+      h("div", { style: { fontSize: 12, color: "#334155", whiteSpace: "pre-wrap", background: "#f8fafc", borderRadius: 9, padding: "12px 14px", lineHeight: 1.5, maxHeight: 280, overflowY: "auto", marginBottom: 14 } }, ad.textoAssinado || ""),
+      typeof baixarContratoHTML === "function" ? h("button", { type: "button", onClick: () => baixarContratoHTML(assin), style: { width: "100%", border: "none", background: "#FF5603", color: "#fff", borderRadius: 12, padding: "12px", fontSize: 14, fontWeight: 700, cursor: "pointer" } }, "Baixar contrato") : null) : null;
+    if (!temContrato(b)) return h("div", null, modal, h("div", { style: box }, h("div", { style: { fontSize: 14, fontWeight: 700, color: "#0f172a" } }, "Aluno sem plano"), h("div", { style: { fontSize: 12.5, color: "#64748b", marginTop: 4, lineHeight: 1.45 } }, "Vincule um plano em Editar, Cobrança. O contrato é criado com o tipo do plano.")), docBtn);
     return h("div", null,
+      modal,
       h(Ficha, { st, setStudents, semHist: true }),
+      docBtn,
       h("div", { style: box },
         h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: editando ? 10 : 0 } },
           h("div", null,
