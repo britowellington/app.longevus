@@ -112,8 +112,8 @@
 
   const Panorama = ({ weekDates, agendaEntries, students, leads, nav, onAgendar }) => {
     const [cfg, setCfg] = useState(() => lerLocal() || PADRAO);
-    const [sel, setSel] = useState(null);
-    const [enviar, setEnviar] = useState(false);
+    const [aba, setAba] = useState("grade");
+    const [per, setPer] = useState("todos");
     const [ajustar, setAjustar] = useState(false);
     useEffect(() => {
       let vivo = true;
@@ -181,51 +181,60 @@
     }));
     const livres = tot - ocupados;
     const pct = tot ? Math.round(ocupados / tot * 100) : 0;
-    const selCel = sel ? grade[sel.p] && grade[sel.p].cels[sel.d] : null;
-
-    const card = { background: "#fff", border: "1px solid #E2E8F0", borderRadius: 16, padding: "14px 12px", marginBottom: 12 };
     const stat = (v, rot, cor) => h("div", { style: { background: "#fff", border: "1px solid #E2E8F0", borderRadius: 14, padding: "11px 10px" } }, h("div", { style: { fontSize: 21, fontWeight: 800, color: cor || ESC } }, v), h("div", { style: { fontSize: 11.5, color: CINZA, fontWeight: 600 } }, rot));
+    const seg = (k, rot) => h("button", { key: k, type: "button", onClick: () => setAba(k), style: { flex: 1, height: 40, border: "none", borderRadius: 9, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", background: aba === k ? ESC : "transparent", color: aba === k ? "#fff" : "#475569" } }, rot);
+    const chip = (k, rot) => h("button", { key: k, type: "button", onClick: () => setPer(k), style: { flex: 1, height: 38, borderRadius: 99, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", border: per === k ? "none" : "1px solid #E2E8F0", background: per === k ? ESC : "#fff", color: per === k ? "#fff" : "#475569" } }, rot);
 
-    let detalhe = null;
-    if (selCel) {
-      const passado = selCel.x.iso < hoje;
-      const linhas = selCel.vs.map((v) => ({ k: "v" + v.t, m: v.nomes.length ? v.hora : v.t, nomes: v.nomes, livre: !v.nomes.length, t: v.t })).concat(selCel.fora.map((f) => ({ k: "f" + f.m, m: f.m, nomes: f.nomes, fora: true }))).sort((a, b) => a.m - b.m);
-      const nLiv = selCel.cap - selCel.n;
-      detalhe = h("div", { style: { ...card, border: "1.5px solid #FFD2BC", padding: "14px 14px 6px" } },
-        h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
-          h("div", { style: { fontSize: 15, fontWeight: 800 } }, DIAS_LONGO[selCel.x.dow] + " " + selCel.x.d.getDate() + " · " + grade[sel.p].p.rot),
-          h("div", { style: { fontSize: 12, fontWeight: 700, color: "#C2410C" } }, selCel.cap ? nLiv + (nLiv === 1 ? " livre" : " livres") : "")),
-        !linhas.length ? h("div", { style: { fontSize: 13, color: CINZA, padding: "10px 0" } }, "Você não atende nesse período.") : null,
-        linhas.map((l) => h("div", { key: l.k, style: { display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderTop: "1px solid #F1F5F9" } },
-          h("div", { style: { width: 46, fontSize: 13, fontWeight: 700, color: "#475569" } }, hhmm(l.m)),
-          l.livre ? h("div", { style: { flex: 1, fontSize: 13.5, fontWeight: 700, color: "#15803D" } }, "Livre") : h("div", { style: { flex: 1, fontSize: 13.5, fontWeight: 600 } }, l.nomes.join(" e ") + (l.nomes.length > 1 ? " · dupla" : "") + (l.fora ? " · fora do seu horário" : "")),
-          l.livre && !passado && onAgendar ? h("button", { type: "button", onClick: () => onAgendar(selCel.x.iso, hhmm(l.t)), style: { border: "none", background: "none", color: "#C2410C", fontWeight: 700, fontSize: 12.5, cursor: "pointer", padding: "6px 0" } }, "Agendar ›") : null)));
-    }
+    // Grade: uma linha por horário de início, uma coluna por dia
+    const blocos = PERIODOS.filter((p) => per === "todos" || p.k === per).map((p) => {
+      const pi = PERIODOS.indexOf(p);
+      const ts = new Set();
+      grade[pi].cels.forEach((c) => {
+        c.vs.forEach((v) => ts.add(v.t));
+        c.fora.forEach((f) => ts.add(f.m));
+      });
+      const linhas = Array.from(ts).sort((a, b) => a - b).map((t) => ({ t, cels: grade[pi].cels.map((c) => {
+        const v = c.vs.find((y) => y.t === t);
+        if (v) return v.nomes.length ? { tipo: "ocupado", nomes: v.nomes } : { tipo: "livre", iso: c.x.iso, t };
+        const f = c.fora.find((y) => y.m === t);
+        return f ? { tipo: "fora", nomes: f.nomes } : { tipo: "vazio" };
+      }) }));
+      return { p, linhas };
+    }).filter((b) => b.linhas.length);
+    const celula = (c, k) => {
+      const base = { minHeight: 36, borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 10, lineHeight: 1.15, padding: "3px 2px", overflow: "hidden", boxSizing: "border-box", fontFamily: "inherit" };
+      if (c.tipo === "ocupado" || c.tipo === "fora") return h("div", { key: k, style: { ...base, background: c.tipo === "fora" ? "#FFF7ED" : "#FFE4D4", border: c.tipo === "fora" ? "1px dashed #FDBA74" : "none", color: "#7C2D12", fontWeight: 700 } }, c.nomes.map((nm, i) => h("span", { key: i, style: { display: "block", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, nm)));
+      if (c.tipo === "livre") {
+        const passado = c.iso < hoje;
+        return h("button", { key: k, type: "button", disabled: passado || !onAgendar, onClick: () => onAgendar && onAgendar(c.iso, hhmm(c.t)), "aria-label": "Agendar " + hhmm(c.t), style: { ...base, width: "100%", background: passado ? "#F8FAFC" : "#ECFDF5", border: "1px dashed " + (passado ? "#E2E8F0" : "#86EFAC"), color: passado ? "#CBD5E1" : "#166534", fontWeight: 600, cursor: passado ? "default" : "pointer" } }, "livre");
+      }
+      return h("div", { key: k, style: { ...base, background: "#F8FAFC" } });
+    };
+    const gradeView = h("div", null,
+      h("div", { style: { display: "flex", gap: 6, marginBottom: 10 } }, chip("todos", "Todos"), chip("manha", "Manhã"), chip("tarde", "Tarde"), chip("noite", "Noite")),
+      h("div", { style: { background: "#fff", border: "1px solid #E2E8F0", borderRadius: 16, padding: "10px 8px", marginBottom: 8 } },
+        h("div", { style: { display: "grid", gridTemplateColumns: "40px repeat(6, minmax(0, 1fr))", gap: 3 } },
+          h("div", null),
+          dias.map((x) => h("div", { key: x.iso, style: { textAlign: "center", fontSize: 11.5, fontWeight: 800, color: x.iso === hoje ? "#C2410C" : "#475569", paddingBottom: 4 } }, DIAS[x.dow] + " " + x.d.getDate())),
+          !blocos.length ? h("div", { style: { gridColumn: "1 / -1", fontSize: 13, color: CINZA, padding: "14px 4px" } }, "Nenhum horário configurado nesse período.") : null,
+          blocos.map((b, bi) => [
+            h("div", { key: "p" + bi, style: { gridColumn: "1 / -1", fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", color: CINZA, padding: bi ? "10px 2px 2px" : "2px 2px" } }, b.p.rot.toUpperCase()),
+            b.linhas.map((l) => [
+              h("div", { key: "h" + l.t, style: { fontSize: 10.5, fontWeight: 700, color: CINZA, display: "flex", alignItems: "center" } }, hhmm(l.t)),
+              l.cels.map((c, di) => celula(c, l.t + "-" + di))
+            ])
+          ]))),
+      h("div", { style: { display: "flex", gap: 12, fontSize: 11, color: CINZA, flexWrap: "wrap", marginBottom: 12 } },
+        h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 12, height: 12, borderRadius: 4, background: "#FFE4D4" } }), "Ocupado"),
+        h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 12, height: 12, borderRadius: 4, background: "#ECFDF5", border: "1px dashed #86EFAC" } }), "Livre: toque para agendar"),
+        h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 12, height: 12, borderRadius: 4, background: "#FFF7ED", border: "1px dashed #FDBA74" } }), "Fora do seu horário")));
 
     return h("div", null,
       h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 12 } },
         stat(ocupados, "horários ocupados"), stat(livres, "horários livres", "#15803D"), stat(pct + "%", "de lotação", "#C2410C")),
-      h("div", { style: card },
-        h("div", { style: { display: "grid", gridTemplateColumns: "60px repeat(6, minmax(0, 1fr))", gap: 5, alignItems: "center" } },
-          h("div", null),
-          dias.map((x) => h("div", { key: x.iso, style: { textAlign: "center", fontSize: 12, fontWeight: 700, color: x.iso === hoje ? "#C2410C" : "#475569" } }, DIAS[x.dow], h("div", { style: { fontSize: 10.5, fontWeight: 500, color: CINZA } }, x.d.getDate()))),
-          grade.map((g, pi) => [
-            h("div", { key: "r" + pi, style: { fontSize: 12, fontWeight: 700, lineHeight: 1.2 } }, g.p.rot),
-            g.cels.map((c, di) => {
-              const extra = c.fora.length;
-              const [bg, fg] = !c.cap && extra ? ["#FFE4D4", "#9A3412"] : corDe(c.n, c.cap);
-              const on = sel && sel.p === pi && sel.d === di;
-              return h("button", { key: pi + "-" + di, type: "button", onClick: () => setSel(on ? null : { p: pi, d: di }), "aria-label": DIAS_LONGO[c.x.dow] + " " + g.p.rot + ": " + c.n + " de " + c.cap, style: { height: 46, borderRadius: 10, border: on ? "2.5px solid " + ESC : "1px solid " + (c.n || extra ? bg : "#E2E8F0"), background: bg, color: fg, fontSize: 12.5, fontWeight: 800, cursor: "pointer", padding: 0, fontFamily: "inherit" } }, c.cap ? c.n + "/" + c.cap + (extra ? "+" : "") : extra ? "+" + extra : "—");
-            })
-          ])),
-        h("div", { style: { display: "flex", alignItems: "center", gap: 12, marginTop: 12, fontSize: 11, color: CINZA, flexWrap: "wrap" } },
-          [["#F1F5F9", "Livre"], ["#FFE4D4", "Até 40%"], ["#FFA071", "Até 75%"], ["#C2410C", "Cheio"]].map(([c, t]) => h("span", { key: t, style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 12, height: 12, borderRadius: 4, background: c, border: "1px solid #E2E8F0" } }), t)),
-          h("span", null, "+ = aula fora do seu horário"))),
-      detalhe,
-      h("div", { style: { display: "flex", gap: 8, marginBottom: 12 } },
-        h("button", { type: "button", onClick: () => setEnviar(true), style: { flex: 1.5, height: 46, border: "none", background: LAR, color: "#fff", borderRadius: 12, fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Enviar horários livres"),
-        h("button", { type: "button", onClick: () => setAjustar(true), style: { flex: 1, height: 46, border: "1.5px solid #E2E8F0", background: "#fff", color: ESC, borderRadius: 12, fontSize: 13.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Meus horários")),
-      enviar ? h(EnviarLivres, { dias, grade, hoje, onClose: () => setEnviar(false) }) : null,
+      h("div", { style: { display: "flex", gap: 4, background: "#fff", border: "1px solid #E2E8F0", padding: 4, borderRadius: 12, marginBottom: 12 } }, seg("grade", "Grade por horário"), seg("livres", "Horários livres")),
+      aba === "grade" ? gradeView : h(EnviarLivres, { dias, grade, hoje, per, setPer }),
+      h("button", { type: "button", onClick: () => setAjustar(true), style: { width: "100%", height: 46, border: "1.5px solid #E2E8F0", background: "#fff", color: ESC, borderRadius: 12, fontSize: 13.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", marginBottom: 12 } }, "Meus horários de atendimento"),
       ajustar ? h(Ajustes, { cfg, onClose: () => setAjustar(false), onSalvo: (c) => {
         setCfg(c);
         gravarLocal(c);
@@ -233,8 +242,7 @@
       } }) : null);
   };
 
-  const EnviarLivres = ({ dias, grade, hoje, onClose }) => {
-    const [per, setPer] = useState("todos");
+  const EnviarLivres = ({ dias, grade, hoje, per, setPer }) => {
     const [copiado, setCopiado] = useState(false);
     const lista = dias.map((x, di) => ({ x, ts: grade.filter((g) => per === "todos" || g.p.k === per).reduce((a, g) => a.concat(g.cels[di].vs.filter((v) => !v.nomes.length).map((v) => v.t)), []).sort((a, b) => a - b) })).filter((l) => l.x.iso >= hoje);
     const rotPer = { todos: "", manha: " de manhã", tarde: " à tarde", noite: " à noite" }[per];
@@ -248,7 +256,7 @@
       }
     };
     const filtro = (k, rot) => h("button", { key: k, type: "button", onClick: () => setPer(k), style: { flex: 1, height: 40, borderRadius: 99, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", border: per === k ? "none" : "1px solid #E2E8F0", background: per === k ? ESC : "#fff", color: per === k ? "#fff" : "#475569" } }, rot);
-    return h(Modal, { title: "Horários livres", onClose },
+    return h("div", { style: { background: "#fff", border: "1px solid #E2E8F0", borderRadius: 16, padding: "12px 12px 14px", marginBottom: 12 } },
       h("div", { style: { display: "flex", gap: 6, marginBottom: 12 } }, filtro("todos", "Todos"), filtro("manha", "Manhã"), filtro("tarde", "Tarde"), filtro("noite", "Noite")),
       lista.map((l) => h("div", { key: l.x.iso, style: { padding: "9px 0", borderTop: "1px solid #F1F5F9" } },
         h("div", { style: { display: "flex", justifyContent: "space-between", marginBottom: 6 } }, h("span", { style: { fontSize: 13.5, fontWeight: 800 } }, DIAS_LONGO[l.x.dow] + " " + l.x.d.getDate()), h("span", { style: { fontSize: 12, fontWeight: 700, color: "#15803D" } }, l.ts.length + (l.ts.length === 1 ? " livre" : " livres"))),
