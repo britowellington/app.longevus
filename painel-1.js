@@ -1960,8 +1960,8 @@ const Financeiro = ({ students, setStudents, planos, setPlanos, pagamentos, setP
         }));
       }
       if (planoForm.cortesia && antigo) {
-        const naCob = (students || []).filter((s) => !s.billing?.cortesia && (s.billing?.plano || "") === antigo.nome && (s.billing?.ativo || s.billing?.pendente));
-        if (naCob.length && window.confirm(naCob.length + " aluno(s) estão no plano \"" + antigo.nome + "\" com cobrança: " + naCob.map((s) => s.name).join(", ") + ".\n\nPassar para cortesia e apagar as cobranças em aberto deles?")) {
+        const naCob = (students || []).filter((s) => !s.billing?.cortesia && (s.billing?.plano || "") === antigo.nome);
+        if (naCob.length && window.confirm(naCob.length + " aluno(s) estão no plano \"" + antigo.nome + "\": " + naCob.map((s) => s.name).join(", ") + ".\n\nPassar todos para cortesia? As cobranças em aberto deles serão apagadas.")) {
           const ids = new Set(naCob.map((s) => s.id));
           setStudents((p) => p.map((s) => ids.has(s.id) ? { ...s, billing: { ...s.billing, ativo: false, pendente: false, cortesia: true, plano: nomeNovo, valor: 0, vencimento: "" } } : s));
           const remover = (pagamentos || []).filter((pg) => ids.has(pg.studentId) && pg.status === "previsto");
