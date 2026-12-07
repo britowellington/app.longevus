@@ -525,14 +525,22 @@
   const antroRelCl = (label, base) => ({ ...base, label });
   const antroClIMC = (imc, idade) => {
     if (!imc) return null;
-    if (imc < 20) return antroRelCl("Abaixo do recomendado", ANTRO_REL_ATENCAO);
-    if (imc < 25) return antroRelCl("Ideal", ANTRO_REL_OK);
+    if (idade && idade >= 60) {
+      if (imc < 23) return antroRelCl("Baixo peso", ANTRO_REL_ATENCAO);
+      if (imc < 28) return antroRelCl("Adequado", ANTRO_REL_OK);
+      if (imc < 30) return antroRelCl("Pré-obesidade", ANTRO_REL_ATENCAO);
+      return antroRelCl("Obesidade", ANTRO_REL_ALTO);
+    }
+    if (imc < 18.5) return antroRelCl("Baixo peso", ANTRO_REL_ATENCAO);
+    if (imc < 25) return antroRelCl("Adequado", ANTRO_REL_OK);
     if (imc < 30) return antroRelCl("Sobrepeso", ANTRO_REL_ATENCAO);
     if (imc < 35) return antroRelCl("Obesidade grau I", ANTRO_REL_ALTO);
     if (imc < 40) return antroRelCl("Obesidade grau II", ANTRO_REL_ALTO);
     return antroRelCl("Obesidade grau III", ANTRO_REL_ALTO);
   };
-  const ANTRO_IMC_FAIXAS = [[0, 20, "abaixo de 20: não recomendado"], [20, 25, "20 a 24,9: ideal"], [25, 30, "25 a 29,9: sobrepeso"], [30, 35, "30 a 34,9: obesidade grau I"], [35, 40, "35 a 39,9: obesidade grau II"], [40, 999, "40 ou mais: obesidade grau III"]];
+  const antroImcFaixas = (idade) => idade && idade >= 60
+    ? [[0, 23, "abaixo de 23: baixo peso"], [23, 28, "23 a 27,9: adequado"], [28, 30, "28 a 29,9: pré-obesidade"], [30, 999, "30 ou mais: obesidade"]]
+    : [[0, 18.5, "abaixo de 18,5: baixo peso"], [18.5, 25, "18,5 a 24,9: adequado"], [25, 30, "25 a 29,9: sobrepeso"], [30, 35, "30 a 34,9: obesidade grau I"], [35, 40, "35 a 39,9: obesidade grau II"], [40, 999, "40 ou mais: obesidade grau III"]];
   const antroFaixaGordura = (sexo, idade) => {
     const i = idade || 40;
     return sexo === "F" ? (i < 40 ? [21, 33, 39] : i < 60 ? [23, 34, 40] : [24, 36, 42]) : (i < 40 ? [8, 20, 25] : i < 60 ? [11, 22, 28] : [13, 25, 30]);
@@ -627,8 +635,8 @@
     if (gord.cl && (gord.cl.label === "Acima do ideal" || gord.cl.label === "Elevado")) sig.push("• Percentual de gordura acima do ideal: no dia a dia isso aparece como mais cansaço ao caminhar e subir escadas e mais carga sobre joelhos e quadril.");
     if (gord.cl && gord.cl.label === "Abaixo do esperado") sig.push("• Percentual de gordura abaixo do esperado: reservas baixas deixam o corpo mais vulnerável em períodos de doença e dificultam o ganho de força.");
     if (antroNaoOk(a.visceral)) sig.push("• Gordura visceral alta: é a gordura em volta dos órgãos, a mais ligada a inflamação e alterações de glicose e colesterol.");
-    if (a.imc.v && a.imc.v >= 25) sig.push("• IMC " + antroFmt(a.imc.v, 1) + " (" + a.imc.cl.label.toLowerCase() + "): o peso está acima da faixa ideal para a altura. O IMC não separa músculo de gordura, por isso deve ser lido junto com o percentual de gordura, a gordura visceral e a cintura.");
-    if (a.imc.cl && a.imc.cl.label === "Abaixo do recomendado") sig.push("• IMC abaixo de 20: aumenta o risco de perda de força e de recuperação mais lenta após doenças ou internações.");
+    if (a.imc.cl && a.imc.v >= (a.idade && a.idade >= 60 ? 28 : 25)) sig.push("• IMC " + antroFmt(a.imc.v, 1) + " (" + a.imc.cl.label.toLowerCase() + "): o peso está acima da faixa adequada para a altura e a idade. O IMC não separa músculo de gordura, por isso deve ser lido junto com o percentual de gordura, a gordura visceral e a cintura.");
+    if (a.imc.cl && a.imc.cl.label === "Baixo peso") sig.push("• Peso abaixo do adequado para a idade: aumenta o risco de perda de força e de recuperação mais lenta após doenças ou internações.");
     if (antroNaoOk(a.pant) || (a.mmePct.cl && a.mmePct.cl.label === "Baixo")) sig.push("• Sinais de pouca massa muscular: menos força para levantar da cadeira, carregar sacolas e se equilibrar, o que aumenta o risco de quedas. É o ponto que mais responde ao treino de força.");
     if (a.assim.length) sig.push("• Diferença entre os lados (" + a.assim.join(", ") + "): pode refletir o lado dominante ou um desequilíbrio que influencia a postura e a sobrecarga em um dos lados.");
     if (antroNaoOk(a.idadeCorporal)) sig.push("• Idade corporal acima da idade real: a composição do corpo está mais próxima da de pessoas mais velhas. Ganhar músculo e reduzir gordura tende a baixar esse número.");
@@ -636,8 +644,8 @@
     const rec2 = [];
     const peso = antroNum(rec.peso);
     rec2.push("• Treino de força de 2 a 3 vezes por semana, priorizando grandes grupos musculares e membros inferiores, base para preservar músculo e autonomia.");
-    if (antroNaoOk(a.cintura) || antroNaoOk(a.rcest) || antroNaoOk(a.visceral) || (a.imc.v && a.imc.v >= 25) || (gord.cl && gord.cl.label !== "Ideal" && gord.cl.label !== "Abaixo do esperado")) rec2.push("• Atividade aeróbia somando cerca de 150 minutos por semana (caminhada, bicicleta), em intensidade moderada, e acompanhamento nutricional para reduzir a gordura corporal.");
-    if (antroNaoOk(a.pant) || (a.mmePct.cl && a.mmePct.cl.label === "Baixo") || (a.imc.cl && a.imc.cl.label === "Abaixo do recomendado")) rec2.push("• Atenção à ingestão de proteína distribuída nas refeições, com orientação de nutricionista, para apoiar o ganho de massa muscular.");
+    if (antroNaoOk(a.cintura) || antroNaoOk(a.rcest) || antroNaoOk(a.visceral) || (a.imc.v && a.imc.v >= (a.idade && a.idade >= 60 ? 28 : 25)) || (gord.cl && gord.cl.label !== "Ideal" && gord.cl.label !== "Abaixo do esperado")) rec2.push("• Atividade aeróbia somando cerca de 150 minutos por semana (caminhada, bicicleta), em intensidade moderada, e acompanhamento nutricional para reduzir a gordura corporal.");
+    if (antroNaoOk(a.pant) || (a.mmePct.cl && a.mmePct.cl.label === "Baixo") || (a.imc.cl && a.imc.cl.label === "Baixo peso")) rec2.push("• Atenção à ingestão de proteína distribuída nas refeições, com orientação de nutricionista, para apoiar o ganho de massa muscular.");
     if (a.assim.length) rec2.push("• Incluir exercícios unilaterais para equilibrar os dois lados.");
     if (peso) rec2.push("• Hidratação: cerca de " + antroFmt(peso * 0.03, 1) + " L de água por dia (aprox. 30 ml/kg), distribuídos ao longo do dia.");
     rec2.push("• Reavaliar em 3 meses, no mesmo horário e com o mesmo método." + (rec.bio ? " Na bioimpedância, usar o mesmo aparelho, sem exercício nas 12 horas anteriores, bexiga vazia e sem refeição pesada nas 4 horas anteriores." : ""));
@@ -758,7 +766,7 @@
     const ms = antroMetasSalvas(rec, anterior);
     if (b.semComposicao) {
       if (!b.h2) return null;
-      const imcMax = 24.9;
+      const imcMax = a.idade && a.idade >= 60 ? 27.9 : 24.9;
       const ref = Math.min(b.W0, imcMax * b.h2);
       return { ...b, Wt: ms.Wt || ref, imcMax, modo: ms.Wt ? "peso" : "padrao" };
     }
@@ -813,7 +821,7 @@
       cards.push({ k: "musculo", nome: a.mmePct.v ? "Músculo esquelético" : "Massa muscular esquelética", atual: pl.m0, ideal: pl.mAlvo, rotIdeal: pl.modo === "gordura" ? "Meta (calculada)" : pl.modo === "musculo" ? "Meta" : "Manter", modo: pl.mAlvo >= pl.m0 ? "min" : "max", un: "%", d: 1, cl, faixa, extra, kg: [pl.M0, pl.Mt] });
     }
     if (a.imc.v) {
-      const max = 24.9;
+      const max = idade && idade >= 60 ? 27.9 : 24.9;
       linhas.push({ nome: "IMC", atual: antroFmt(a.imc.v, 1), meta: "até " + antroFmt(max, 1), dif: a.imc.v > max ? a.imc.v - max : 0, d: 1, un: "" });
     }
     if (a.idadeCorporal.v && idade) linhas.push({ nome: "Idade corporal", atual: antroFmt(a.idadeCorporal.v, 0) + " anos", meta: "até " + idade, dif: a.idadeCorporal.v > idade ? a.idadeCorporal.v - idade : 0, d: 0, un: "" });
@@ -1181,7 +1189,7 @@
             antroRelH("div", { style: { fontSize: 18, fontWeight: 900, color: c[2] ? c[2].color : "#0f172a" } }, c[1]),
             c[2] ? antroRelH("div", { style: { fontSize: 10, fontWeight: 700, color: c[2].color } }, c[2].label) : null,
             antroRelH("div", { style: { fontSize: 10, color: "#64748b", marginTop: 2 } }, c[0])))),
-          a.imc.v ? antroRelH("div", { style: { fontSize: 10.5, color: "#64748b", marginTop: 10, lineHeight: 1.6 } }, antroRelH("b", { style: { color: "#0f172a" } }, "Faixas do IMC: "), ANTRO_IMC_FAIXAS.map((f, i) => antroRelH("span", { key: i, style: a.imc.v >= f[0] && a.imc.v < f[1] ? { fontWeight: 800, color: a.imc.cl.color } : null }, (i ? " · " : "") + f[2]))) : null),
+          a.imc.v ? antroRelH("div", { style: { fontSize: 10.5, color: "#64748b", marginTop: 10, lineHeight: 1.6 } }, antroRelH("b", { style: { color: "#0f172a" } }, "Faixas do IMC: "), antroImcFaixas(a.idade).map((f, i) => antroRelH("span", { key: i, style: a.imc.v >= f[0] && a.imc.v < f[1] ? { fontWeight: 800, color: a.imc.cl.color } : null }, (i ? " · " : "") + f[2]))) : null),
         (rec.dobras || rec.bio) && antroRelH(AntroRelSecao, { titulo: "Composição Corporal" },
           rec.dobras && antroRelH("div", { style: { marginBottom: rec.bio ? 14 : 0 } },
             antroRelH("div", { style: { fontSize: 12, fontWeight: 700, color: "#0f172a", marginBottom: 4 } }, "Dobras cutâneas · Jackson & Pollock " + (rec.dobras.protocolo === 3 ? "3" : "7") + " dobras (lado direito)"),
@@ -1232,7 +1240,7 @@
               antroRelH("td", { style: { ...antroTd, textAlign: "right", fontWeight: 700, color: c.melhorou === true ? ANTRO_VERDE : c.melhorou === false ? ANTRO_LARANJA_TXT : "#64748b" } }, (c.dif > 0 ? "+" : "") + antroFmt(c.dif, c.ind.d) + c.ind.un)))))),
         antroRelH(AntroRelSecao, { titulo: "O que os resultados significam" }, caixaTexto("significado")),
         antroRelH(AntroRelSecao, { titulo: "Recomendações Gerais" }, caixaTexto("recomendacoes")),
-        antroRelH("div", { style: { fontSize: 10, color: "#94a3b8", lineHeight: 1.5 } }, "Referências: IMC (OMS), circunferência da cintura e RCQ (OMS), relação cintura/estatura (Ashwell), percentual de gordura (Gallagher et al., 2000), índice muscular (Janssen et al., 2004), dobras cutâneas (Jackson & Pollock com equação de Siri)."),
+        antroRelH("div", { style: { fontSize: 10, color: "#94a3b8", lineHeight: 1.5 } }, "Referências: IMC (OMS; OPAS para 60 anos ou mais), circunferência da cintura e RCQ (OMS), relação cintura/estatura (Ashwell), percentual de gordura (Gallagher et al., 2000), índice muscular (Janssen et al., 2004), dobras cutâneas (Jackson & Pollock com equação de Siri)."),
         antroRelH(Rod, { extra: "Avaliação antropométrica · " + antroMetodo(rec) })));
   };
   const antroAnteriorDe = (lista, rec) => {
