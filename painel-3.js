@@ -228,6 +228,23 @@ const Result = ({ assessmentId, assessments, setAssessments, students, nav }) =>
 };
 const AssessmentsList = ({ assessments, students, setAssessments, nav }) => {
   const [filter, setFilter] = useState("");
+  const [tipoF, setTipoF] = useState("todas");
+  const [antros, setAntros] = useState([]);
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const hd = await DB.authHeaders();
+        const r = await fetch(SUPA_URL + "/rest/v1/avaliacoes_antropometricas?select=id,student_id,data&limit=2000", { headers: hd });
+        const rows = r.ok ? await r.json() : [];
+        if (vivo) setAntros((rows || []).filter((x) => x && x.data).map((x) => ({ ...x.data, id: x.id, studentId: x.student_id })));
+      } catch (e) {
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, []);
   const del = async (id) => {
     const av = assessments.find((a) => a.id === id);
     const nm = av && (students.find((s) => s.id === av.studentId) || {}).name;
@@ -236,15 +253,40 @@ const AssessmentsList = ({ assessments, students, setAssessments, nav }) => {
     if (ok) setAssessments((p) => p.filter((a) => a.id !== id));
     else alert("Não consegui excluir a avaliação. Confira a conexão e tente de novo.");
   };
-  const sorted = [...assessments].filter((a) => {
+  const todas = [...assessments.map((a) => ({ ...a, _tipo: "funcional" })), ...antros.map((a) => ({ ...a, _tipo: "antro" }))];
+  const sorted = todas.filter((a) => {
     const st = students.find((s) => s.id === a.studentId);
+    if (tipoF !== "todas" && a._tipo !== tipoF) return false;
     return !filter || st?.name?.toLowerCase().includes(filter.toLowerCase());
-  }).sort((a, b) => b.date?.localeCompare(a.date));
-  return React.createElement("div", null, React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 } }, React.createElement("div", { style: { fontWeight: 800, fontSize: 20 } }, "Avaliações"), React.createElement(Btn, { sm: true, icon: "plus", onClick: () => nav("newAssessment") }, "Nova")), React.createElement("input", { value: filter, onChange: (e) => setFilter(e.target.value), placeholder: "Filtrar por aluno...", style: { width: "100%", padding: "10px 14px", borderRadius: 10, border: "1.5px solid #e2e8f0", background: "#f8fafc", fontSize: 14, boxSizing: "border-box", marginBottom: 14 } }), sorted.length === 0 ? React.createElement(Card, { style: { textAlign: "center", padding: 40 } }, React.createElement(I, { n: "clip", c: "#cbd5e1", s: 36 }), React.createElement("div", { style: { color: "#94a3b8", marginTop: 10 } }, "Nenhuma avaliação ainda."), React.createElement("div", { style: { marginTop: 14 } }, React.createElement(Btn, { icon: "plus", onClick: () => nav("newAssessment") }, "Nova Avaliação"))) : React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10 } }, sorted.map((a) => {
+  }).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  const nF = assessments.length, nA = antros.length;
+  const fmtN = (v, d) => (Math.round(Number(v) * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d).replace(".", ",");
+  const cardAntro = (a) => {
+    const st = students.find((s) => s.id === a.studentId);
+    let an = null;
+    try {
+      an = window.LongevusAntropometria && window.LongevusAntropometria.analise ? window.LongevusAntropometria.analise(a, st) : null;
+    } catch (e) {
+    }
+    const g = an && (an.gDob && an.gDob.v ? an.gDob : an.gBio);
+    const metodo = a.bio && Object.keys(a.bio).length && a.dobras && Object.keys(a.dobras).length ? "Bioimpedância e dobras" : a.bio && Object.keys(a.bio).length ? "Bioimpedância" : a.dobras && Object.keys(a.dobras).length ? "Dobras cutâneas" : "Medidas";
+    return React.createElement(Card, { key: "an" + a.id, style: { padding: "14px 16px" } }, React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 12 } },
+      React.createElement("div", { style: { width: 42, height: 42, borderRadius: 11, background: "#ecfeff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 800, color: "#0e7490", flexShrink: 0 } }, st?.name?.[0]),
+      React.createElement("div", { style: { flex: 1, minWidth: 0 } },
+        React.createElement("div", { style: { fontWeight: 700, fontSize: 15 } }, st?.name || "Aluno"),
+        React.createElement("div", { style: { fontSize: 11, color: "#94a3b8", marginBottom: 5 } }, fmt(a.date), " · Corpo e peso · ", metodo, a.status === "pendente" ? " · aguardando conferência" : ""),
+        React.createElement("div", { style: { display: "flex", gap: 5, flexWrap: "wrap" } },
+          a.peso ? React.createElement(Badge, { color: "#334155", bg: "#f1f5f9" }, fmtN(a.peso, 1), " kg") : null,
+          an && an.imc && an.imc.v ? React.createElement(Badge, { color: an.imc.cl ? an.imc.cl.color : "#334155", bg: an.imc.cl ? an.imc.cl.bg : "#f1f5f9" }, "IMC ", fmtN(an.imc.v, 1), an.imc.cl ? " · " + an.imc.cl.label : "") : null,
+          g && g.v ? React.createElement(Badge, { color: g.cl ? g.cl.color : "#334155", bg: g.cl ? g.cl.bg : "#f1f5f9" }, "Gordura ", fmtN(g.v, 1), "%") : null)),
+      React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 6 } }, React.createElement(Btn, { sm: true, variant: "ghost", icon: "eye", onClick: () => nav("reports", { studentId: a.studentId, tipo: "antro", antroId: a.id }) }, "Ver"))));
+  };
+  return React.createElement("div", null, React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 } }, React.createElement("div", { style: { fontWeight: 800, fontSize: 20 } }, "Avaliações"), React.createElement(Btn, { sm: true, icon: "plus", onClick: () => nav("newAssessment") }, "Nova")), React.createElement("input", { value: filter, onChange: (e) => setFilter(e.target.value), placeholder: "Filtrar por aluno...", style: { width: "100%", padding: "10px 14px", borderRadius: 10, border: "1.5px solid #e2e8f0", background: "#f8fafc", fontSize: 14, boxSizing: "border-box", marginBottom: 10 } }), React.createElement("div", { style: { display: "flex", gap: 6, marginBottom: 14 } }, [["todas", "Todas (" + (nF + nA) + ")"], ["funcional", "Funcional (" + nF + ")"], ["antro", "Corpo e peso (" + nA + ")"]].map(([k, l]) => React.createElement("button", { key: k, type: "button", onClick: () => setTipoF(k), style: { flex: "1 0 auto", border: tipoF === k ? "none" : "1px solid #e2e8f0", borderRadius: 99, padding: "8px 10px", fontSize: 12, fontWeight: 700, cursor: "pointer", background: tipoF === k ? "#0f172a" : "#fff", color: tipoF === k ? "#fff" : "#475569" } }, l))), sorted.length === 0 ? React.createElement(Card, { style: { textAlign: "center", padding: 40 } }, React.createElement(I, { n: "clip", c: "#cbd5e1", s: 36 }), React.createElement("div", { style: { color: "#94a3b8", marginTop: 10 } }, "Nenhuma avaliação ainda."), React.createElement("div", { style: { marginTop: 14 } }, React.createElement(Btn, { icon: "plus", onClick: () => nav("newAssessment") }, "Nova Avaliação"))) : React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10 } }, sorted.map((a) => {
+    if (a._tipo === "antro") return cardAntro(a);
     const st = students.find((s) => s.id === a.studentId);
     const gc = classifyGlobal(a.globalScore || 0);
     const ahaCl = classifyAHA(a.aha?.score || 0);
-    return React.createElement(Card, { key: a.id, style: { padding: "14px 16px" } }, React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 12 } }, React.createElement("div", { style: { width: 42, height: 42, borderRadius: 11, background: "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 800, color: O, flexShrink: 0 } }, st?.name?.[0]), React.createElement("div", { style: { flex: 1, minWidth: 0 } }, React.createElement("div", { style: { fontWeight: 700, fontSize: 15 } }, st?.name || "Aluno"), React.createElement("div", { style: { fontSize: 11, color: "#94a3b8", marginBottom: 5 } }, fmt(a.date)), React.createElement("div", { style: { display: "flex", gap: 5, flexWrap: "wrap" } }, a.globalScore > 0 && React.createElement(Badge, { color: gc.color, bg: gc.bg }, "Global: ", a.globalScore), React.createElement(Badge, { color: ahaCl.color, bg: ahaCl.bg }, ahaCl.label))), React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 6 } }, React.createElement(Btn, { sm: true, variant: "ghost", icon: "eye", onClick: () => nav("result", { id: a.id }) }, "Ver"), React.createElement(Btn, { sm: true, variant: "ghost", icon: "trash", onClick: () => del(a.id), style: { color: "#dc2626" } }))));
+    return React.createElement(Card, { key: a.id, style: { padding: "14px 16px" } }, React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 12 } }, React.createElement("div", { style: { width: 42, height: 42, borderRadius: 11, background: "#f1f5f9", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 800, color: O, flexShrink: 0 } }, st?.name?.[0]), React.createElement("div", { style: { flex: 1, minWidth: 0 } }, React.createElement("div", { style: { fontWeight: 700, fontSize: 15 } }, st?.name || "Aluno"), React.createElement("div", { style: { fontSize: 11, color: "#94a3b8", marginBottom: 5 } }, fmt(a.date), " · Funcional"), React.createElement("div", { style: { display: "flex", gap: 5, flexWrap: "wrap" } }, a.globalScore > 0 && React.createElement(Badge, { color: gc.color, bg: gc.bg }, "Global: ", a.globalScore), React.createElement(Badge, { color: ahaCl.color, bg: ahaCl.bg }, ahaCl.label))), React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 6 } }, React.createElement(Btn, { sm: true, variant: "ghost", icon: "eye", onClick: () => nav("result", { id: a.id }) }, "Ver"), React.createElement(Btn, { sm: true, variant: "ghost", icon: "trash", onClick: () => del(a.id), style: { color: "#dc2626" } }))));
   })));
 };
 const emptyMoment = () => ({ pas: "", pad: "", fc: "", spo2: "", glycemia: "", pse: "" });
