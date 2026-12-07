@@ -884,8 +884,14 @@ const lvAudio = () => { try{ const AC = window.AudioContext||window.webkitAudioC
 const lvBipe = (vezes) => {
   const ac = lvAudio();
   const n = vezes||1;
-  if(ac){ try{ for(let i=0;i<n;i++){ const o=ac.createOscillator(), g=ac.createGain(); o.type="sine"; o.frequency.value=i===n-1?1046:880; o.connect(g); g.connect(ac.destination); const t0=ac.currentTime+i*0.28; g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.35,t0+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.22); o.start(t0); o.stop(t0+0.24); } }catch(e){} }
-  try{ if(navigator.vibrate) navigator.vibrate(n>1?[220,100,220,100,320]:[250]); }catch(e){}
+  if(ac){ try{ for(let i=0;i<n;i++){ const o=ac.createOscillator(), g=ac.createGain(), ult=i===n-1; o.type="square"; o.frequency.value=ult?1760:1320; o.connect(g); g.connect(ac.destination); const t0=ac.currentTime+i*0.32, dur=ult&&n>1?0.6:0.25; g.gain.setValueAtTime(0.4,t0); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur); o.start(t0); o.stop(t0+dur+0.02); } }catch(e){} }
+  try{ if(navigator.vibrate) navigator.vibrate(n>1?[400,150,400,150,700]:[400]); }catch(e){}
+};
+// Bipe curto + vibração da contagem 3, 2, 1 (igual ao circuito)
+const lvTique = () => {
+  const ac = lvAudio();
+  if(ac){ try{ const o=ac.createOscillator(), g=ac.createGain(); o.type="square"; o.frequency.value=880; const t0=ac.currentTime; g.gain.setValueAtTime(0.3,t0); g.gain.exponentialRampToValueAtTime(0.0001,t0+0.15); o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0+0.17); }catch(e){} }
+  try{ if(navigator.vibrate) navigator.vibrate(120); }catch(e){}
 };
 const useTick = (ativo, ms) => { const [,setT]=useState(0); useEffect(()=>{ if(!ativo) return; const id=setInterval(()=>setT(t=>t+1), ms||500); return ()=>clearInterval(id); },[ativo]); };
 
@@ -935,7 +941,8 @@ const CronoContagem = ({cfg, onClose}) => {
   const [acabou,setAcabou] = useState(false);
   useTick(!acabou, 200);
   const rest = Math.max(0,(fim-Date.now())/1000);
-  useEffect(()=>{ if(!acabou && rest<=0){ setAcabou(true); lvBipe(3); const id=setTimeout(onClose,1800); return ()=>clearTimeout(id); } });
+  useEffect(()=>{ if(acabou) return; if(rest<=0){ window.__lvCd=null; setAcabou(true); lvBipe(3); return; } const sg=Math.ceil(rest); if(sg>3) window.__lvCd=null; else if(window.__lvCd!==sg){ window.__lvCd=sg; lvTique(); } });
+  useEffect(()=>{ if(!acabou) return; const id=setTimeout(onClose,2500); return ()=>clearTimeout(id); },[acabou]);
   const tot = Math.max(cfg.total, Math.ceil((fim-Date.now())/1000));
   const frac = cfg.total>0 ? Math.min(1, rest/Math.max(cfg.total,1)) : 0;
   const R=88, C=2*Math.PI*R;

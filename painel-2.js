@@ -30,13 +30,14 @@ const pvCrono = {
 };
 const pvUseTick = (on, ms) => { const [, f] = React.useState(0); React.useEffect(() => { if (!on) return; const t = setInterval(() => f((x) => x + 1), ms || 500); return () => clearInterval(t); }, [on]); };
 const pvAudio = () => { try { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; window.__lvAC = window.__lvAC || new A(); if (window.__lvAC.state === "suspended") window.__lvAC.resume(); return window.__lvAC; } catch (x) { return null; } };
-const pvBipe = (n) => { const ac = pvAudio(), q = n || 1; if (ac) try { for (let i = 0; i < q; i++) { const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.value = i === q - 1 ? 1046 : 880; o.connect(g); g.connect(ac.destination); const t = ac.currentTime + i * 0.28; g.gain.setValueAtTime(1e-4, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(1e-4, t + 0.22); o.start(t); o.stop(t + 0.24); } } catch (x) {} try { navigator.vibrate && navigator.vibrate(q > 1 ? [220, 100, 220, 100, 320] : [250]); } catch (x) {} };
+const pvBipe = (n) => { const ac = pvAudio(), q = n || 1; if (ac) try { for (let i = 0; i < q; i++) { const o = ac.createOscillator(), g = ac.createGain(), L = i === q - 1; o.type = "square"; o.frequency.value = L ? 1760 : 1320; o.connect(g); g.connect(ac.destination); const t = ac.currentTime + i * 0.32, d = L && q > 1 ? 0.6 : 0.25; g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(1e-4, t + d); o.start(t); o.stop(t + d + 0.02); } } catch (x) {} try { navigator.vibrate && navigator.vibrate(q > 1 ? [400, 150, 400, 150, 700] : [400]); } catch (x) {} };
+const pvTique = () => { const ac = pvAudio(); if (ac) try { const o = ac.createOscillator(), g = ac.createGain(); o.type = "square"; o.frequency.value = 880; const t = ac.currentTime; g.gain.setValueAtTime(0.3, t); g.gain.exponentialRampToValueAtTime(1e-4, t + 0.15); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.17); } catch (x) {} try { navigator.vibrate && navigator.vibrate(120); } catch (x) {} };
 const PvContagem = ({ cfg, onClose }) => {
   const h = React.createElement;
   const [fim, setFim] = React.useState(() => Date.now() + cfg.total * 1e3), [ok, setOk] = React.useState(false);
   pvUseTick(!ok, 200);
   const rest = Math.max(0, (fim - Date.now()) / 1e3);
-  React.useEffect(() => { if (!ok && rest <= 0) { setOk(true); pvBipe(3); } });
+  React.useEffect(() => { if (ok) return; if (rest <= 0) { window.__pvCd = null; setOk(true); pvBipe(3); return; } const sg = Math.ceil(rest); if (sg > 3) window.__pvCd = null; else if (window.__pvCd !== sg) { window.__pvCd = sg; pvTique(); } });
   React.useEffect(() => { if (!ok) return; const t = setTimeout(onClose, 2500); return () => clearTimeout(t); }, [ok]);
   const tot = Math.max(cfg.total, Math.ceil((fim - Date.now()) / 1e3)), frac = cfg.total > 0 ? Math.min(1, rest / Math.max(cfg.total, 1)) : 0, r = 88, C = 2 * Math.PI * r, desc = cfg.modo === "descanso", cor = desc ? "#FF5603" : "#0284c7";
   const b = { flex: 1, border: "1.5px solid #e2e8f0", background: "#fff", color: "#475569", fontWeight: 800, borderRadius: 12, padding: "12px 6px", fontSize: 13.5, cursor: "pointer", fontFamily: "inherit" };
