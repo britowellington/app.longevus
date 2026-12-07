@@ -103,8 +103,37 @@
       !onAbrir && !semHist && hist.length ? h("div", { style: { fontSize: 11, color: "#94a3b8", marginTop: 8 } }, "Anteriores: " + hist.slice(-3).map((x) => dataBR(x.inicio) + " a " + dataBR(x.fim)).join(" · ")) : null);
   };
 
+  // Exclui uma assinatura para o aluno assinar de novo
+  const excluirAssinatura = async (assin, st, setStudents, setContratoAssinaturas) => {
+    if (!assin || !assin.id) return false;
+    if (!window.confirm("Excluir a assinatura de " + (st && st.name || "este aluno") + "?\n\nO contrato volta a ficar pendente e o aluno precisa assinar de novo no próximo acesso ao app. O prazo para assinar recomeça hoje.")) return false;
+    try {
+      const hd = await DB.authHeaders();
+      const r = await fetch(SUPA_URL + "/rest/v1/contrato_assinaturas?id=eq." + encodeURIComponent(assin.id), { method: "DELETE", headers: { ...hd, Prefer: "return=representation" } });
+      const apagadas = r.ok ? await r.json() : [];
+      if (!r.ok || !apagadas.length) {
+        alert("Não consegui excluir a assinatura. Tente de novo.");
+        return false;
+      }
+    } catch (e) {
+      alert("Não consegui excluir a assinatura. Verifique a conexão.");
+      return false;
+    }
+    if (setContratoAssinaturas) setContratoAssinaturas((l) => {
+      const n = (l || []).filter((x) => x.id !== assin.id);
+      try {
+        LS.set("longevus_contrato_assinaturas", n);
+      } catch (e) {
+      }
+      return n;
+    });
+    if (st && setStudents) setStudents((l) => l.map((x) => x.id === st.id ? { ...x, contratoPrazoLiberadoEm: hoje() } : x));
+    return true;
+  };
+  const BotaoExcluirAssinatura = ({ onClick }) => h("button", { type: "button", onClick, style: { width: "100%", marginTop: 8, border: "1.5px solid #fecaca", background: "#fff", color: "#dc2626", borderRadius: 12, padding: "11px", fontSize: 13.5, fontWeight: 700, cursor: "pointer" } }, "Excluir assinatura e pedir nova");
+
   // Aba Contrato na ficha do aluno
-  const Aba = ({ st, setStudents, assin, nav }) => {
+  const Aba = ({ st, setStudents, assin, nav, setContratoAssinaturas }) => {
     const b = st && st.billing || {};
     const [rasc, setRasc] = React.useState(null);
     const [verAssin, setVerAssin] = React.useState(false);
@@ -131,7 +160,10 @@
       ad.assinaturaImg ? h("img", { src: ad.assinaturaImg, alt: "Assinatura", style: { width: "100%", border: "1.5px solid #e2e8f0", borderRadius: 9, background: "#fff", marginBottom: 14 } }) : null,
       h("div", { style: { fontSize: 11, fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", marginBottom: 6 } }, "Texto assinado"),
       h("div", { style: { fontSize: 12, color: "#334155", whiteSpace: "pre-wrap", background: "#f8fafc", borderRadius: 9, padding: "12px 14px", lineHeight: 1.5, maxHeight: 280, overflowY: "auto", marginBottom: 14 } }, ad.textoAssinado || ""),
-      typeof baixarContratoHTML === "function" ? h("button", { type: "button", onClick: () => baixarContratoHTML(assin), style: { width: "100%", border: "none", background: "#FF5603", color: "#fff", borderRadius: 12, padding: "12px", fontSize: 14, fontWeight: 700, cursor: "pointer" } }, "Baixar contrato") : null) : null;
+      typeof baixarContratoHTML === "function" ? h("button", { type: "button", onClick: () => baixarContratoHTML(assin), style: { width: "100%", border: "none", background: "#FF5603", color: "#fff", borderRadius: 12, padding: "12px", fontSize: 14, fontWeight: 700, cursor: "pointer" } }, "Baixar contrato") : null,
+      h(BotaoExcluirAssinatura, { onClick: async () => {
+        if (await excluirAssinatura(assin, st, setStudents, setContratoAssinaturas)) setVerAssin(false);
+      } })) : null;
     if (!temContrato(b)) return h("div", null, modal, h("div", { style: box }, h("div", { style: { fontSize: 14, fontWeight: 700, color: "#0f172a" } }, "Aluno sem plano"), h("div", { style: { fontSize: 12.5, color: "#64748b", marginTop: 4, lineHeight: 1.45 } }, "Vincule um plano em Editar, Cobrança. O contrato é criado com o tipo do plano.")), docBtn);
     return h("div", null,
       modal,
@@ -211,5 +243,5 @@
       wa ? h("a", { href: wa, target: "_blank", rel: "noopener noreferrer", style: { display: "block", marginTop: 10, textAlign: "center", background: "#FF5603", color: "#fff", borderRadius: 12, padding: "11px", fontSize: 14, fontWeight: 700, textDecoration: "none" } }, "Falar sobre a renovação") : null);
   };
 
-  window.LongevusContrato = { Aba, AVISO_DIAS, TIPOS, TIPOS_OPTS, fimDe, doPlano, situacao, renovar, comPrazo, temContrato, Campos, Ficha, Lista, AvisoAluno };
+  window.LongevusContrato = { Aba, excluirAssinatura, BotaoExcluirAssinatura, AVISO_DIAS, TIPOS, TIPOS_OPTS, fimDe, doPlano, situacao, renovar, comPrazo, temContrato, Campos, Ficha, Lista, AvisoAluno };
 })();
