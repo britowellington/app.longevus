@@ -441,6 +441,7 @@
               h("div", { style: { fontSize: 18, fontWeight: 800, color: ESC } }, b.plano || "Plano"),
               b.contratoTipo ? h(Selo, { s: sit }) : null),
             b.cortesia ? linha("Modalidade", "Cortesia, sem cobrança") : null,
+            !b.cortesia && b.dupla && b.dupla.parceiroNome ? linha("Modalidade", "Em dupla com " + b.dupla.parceiroNome) : null,
             tipoTxt ? linha("Contrato", tipoTxt) : null,
             valida(b.contratoInicio) ? linha("Início", dataBR(b.contratoInicio)) : null,
             comPrazo(b) && valida(b.contratoFim) ? linha("Término", dataBR(b.contratoFim)) : null,
