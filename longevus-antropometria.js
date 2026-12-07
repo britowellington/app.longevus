@@ -888,7 +888,27 @@
     const atual = hoje >= antroInicio(rec) ? lista.find((e) => e.fimISO && e.fimISO >= hoje) || null : lista[0];
     return { n, nMeses, kgMes, lista, ritmo, proteina, atual };
   };
-  const AntroJornada = ({ rec, pl, ritmo, editados, onIrCalorias, bloqueado360 }) => {
+  const AntroJornada = ({ rec, pl, ritmo, editados, onIrCalorias, bloqueado360, studentId }) => {
+    const [energia, setEnergia] = useState(null);
+    useEffect(() => {
+      let vivo = true;
+      if (!studentId) return;
+      (async () => {
+        try {
+          const h = await antroApi.headers();
+          const r = await fetch(SUPA_URL + "/rest/v1/metas_alimentares?select=data&student_id=eq." + encodeURIComponent(studentId) + "&limit=1", { headers: h });
+          const rows = r.ok ? await r.json() : [];
+          const en = rows[0] && rows[0].data && rows[0].data.energia;
+          if (vivo && en) setEnergia(en);
+        } catch (e) {
+        }
+      })();
+      return () => {
+        vivo = false;
+      };
+    }, [studentId]);
+    const metaFixa = energia && antroNum(energia.metaFixa);
+    const ajusteProf = energia && energia.objetivo === "emagrecer" && antroNum(energia.ajuste);
     const j = antroEtapas(pl, rec, ritmo, editados);
     if (!j) return null;
     const ponto = (cor, cheio) => antroRelH("div", { style: { width: 12, height: 12, borderRadius: "50%", border: "2px solid " + cor, background: cheio ? cor : "#fff", marginTop: 3, flexShrink: 0, boxSizing: "border-box" } });
@@ -924,10 +944,10 @@
               antroRelH("div", { style: { fontSize: 11.5, color: "#94a3b8" } }, "Calorias, proteína e acompanhamento no Longevus 360")),
             onIrCalorias ? antroRelH("button", { type: "button", className: "no-print", onClick: onIrCalorias, style: { background: "transparent", border: "none", color: "#c2410c", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, "Liberar") : null) : antroRelH("div", { style: { marginTop: 8, border: "1.5px solid #fed7aa", background: "#fffaf6", borderRadius: 10, padding: "10px 12px" } },
             antroRelH("div", { style: { fontSize: 12.5, fontWeight: 700, color: "#9a3412", marginBottom: 6 } }, "🔥 O que fazer por dia nesta etapa"),
-            antroRelH("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 12.5, padding: "3px 0" } }, antroRelH("span", { style: { color: "#475569" } }, "Déficit diário"), antroRelH("b", null, "cerca de " + antroFmt(Math.round(e.deficitDia / 10) * 10, 0) + " kcal")),
+            antroRelH("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 12.5, padding: "3px 0" } }, metaFixa ? antroRelH("span", { style: { color: "#475569" } }, "Meta de calorias") : antroRelH("span", { style: { color: "#475569" } }, "Déficit diário"), antroRelH("b", null, metaFixa ? antroFmt(metaFixa, 0) + " kcal por dia" : ajusteProf ? antroFmt(ajusteProf, 0) + " kcal" : "cerca de " + antroFmt(Math.round(e.deficitDia / 10) * 10, 0) + " kcal")),
             j.proteina ? antroRelH("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 12.5, padding: "3px 0" } }, antroRelH("span", { style: { color: "#475569" } }, "Proteína"), antroRelH("b", null, j.proteina + " g por dia")) : null,
             antroRelH("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 12.5, padding: "3px 0" } }, antroRelH("span", { style: { color: "#475569" } }, "Gordura a perder na etapa"), antroRelH("b", null, antroFmt(e.dFat, 1) + " kg")),
-            antroRelH("div", { style: { fontSize: 11, color: "#9a3412", marginTop: 6, lineHeight: 1.45 } }, "Calculado a partir da sua avaliação e da sua meta. É uma estimativa: o peso oscila com água e rotina."),
+            antroRelH("div", { style: { fontSize: 11, color: "#9a3412", marginTop: 6, lineHeight: 1.45 } }, metaFixa || ajusteProf ? (metaFixa ? "Meta de calorias definida pelo seu personal." : "Déficit definido pelo seu personal.") + " Pela composição corporal, esta etapa pede no mínimo cerca de " + antroFmt(Math.round(e.deficitDia / 10) * 10, 0) + " kcal de déficit por dia. O peso oscila com água e rotina." : "Calculado a partir da sua avaliação e da sua meta. É uma estimativa: o peso oscila com água e rotina."),
             onIrCalorias ? antroRelH("button", { type: "button", className: "no-print", onClick: onIrCalorias, style: { width: "100%", marginTop: 8, background: "#FF5603", color: "#fff", border: "none", borderRadius: 9, padding: "9px", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" } }, "Acompanhar no Calorias ›") : null)) : null))));
   };
   const AntroIdeal = ({ rec, a, mg, pl }) => {
@@ -1211,7 +1231,7 @@
                 return antroRelH(AntroRelLinha, { key: b[0], rotulo: rot, valor: antroFmt(v, dec) + (b[2] === "%" ? "%" : b[2] === "nível" ? "" : " " + b[2]), cl: cl || r.cl, refTxt: r.txt });
               })))),
         antroRelH(AntroIdeal, { rec, a, mg, pl }),
-        antroRelH(AntroJornada, { rec, pl, ritmo: ritmoAtual, editados: r0.relatorio && r0.relatorio.etapasPeso, onIrCalorias, bloqueado360 }),
+        antroRelH(AntroJornada, { rec, pl, ritmo: ritmoAtual, editados: r0.relatorio && r0.relatorio.etapasPeso, onIrCalorias, bloqueado360, studentId: st && st.id }),
         (rec.membros || rec.tronco) && antroRelH(AntroRelSecao, { titulo: "Perímetros" },
           rec.membros && antroRelH("table", { style: { width: "100%", borderCollapse: "collapse", marginBottom: rec.tronco ? 10 : 0 } },
             antroRelH("thead", null, antroRelH("tr", null, ["Medida", "Direito", "Esquerdo", "Diferença"].map((t, i) => antroRelH("th", { key: t, style: { ...antroTh, textAlign: i ? "right" : "left" } }, t)))),
