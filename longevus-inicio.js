@@ -156,12 +156,12 @@
       { k: "reav", label: "Reavaliar", n: reav.length, sub: reav.length ? reav.length + " há 90+ dias" : "Avaliações em dia", icon: "clip", color: "#185FA5" }
     ];
 
-    const grade = h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 22 } }, cards.map((c) => h(Card, { key: c.k, onClick: () => setAberto(c.k), style: { display: "flex", alignItems: "center", gap: 11, padding: "13px 12px", opacity: c.n ? 1 : 0.55 } },
-      h("div", { style: { width: 38, height: 38, borderRadius: 11, background: c.color + "18", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, h(I, { n: c.icon, c: c.color, s: 19 })),
+    const grade = h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10, marginBottom: 22 } }, cards.map((c) => h(Card, { key: c.k, onClick: () => setAberto(c.k), style: { display: "flex", alignItems: "center", gap: 10, padding: "12px 10px", minWidth: 0, overflow: "hidden", opacity: c.n ? 1 : 0.55 } },
+      h("div", { style: { width: 36, height: 36, borderRadius: 10, background: c.color + "18", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, h(I, { n: c.icon, c: c.color, s: 19 })),
       h("div", { style: { minWidth: 0, flex: 1 } },
         h("div", { style: { display: "flex", alignItems: "center", gap: 6 } },
-          h("div", { style: { fontWeight: 700, fontSize: 14, color: "#0f172a" } }, c.label),
-          c.n ? h("span", { style: { background: c.color, color: "#fff", fontSize: 11, fontWeight: 800, borderRadius: 99, minWidth: 20, height: 20, padding: "0 6px", display: "inline-flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" } }, c.n) : null),
+          h("div", { style: { fontWeight: 700, fontSize: 14, color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 } }, c.label),
+          c.n ? h("span", { style: { flexShrink: 0, background: c.color, color: "#fff", fontSize: 11, fontWeight: 800, borderRadius: 99, minWidth: 20, height: 20, padding: "0 6px", display: "inline-flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" } }, c.n) : null),
         h("div", { style: { fontSize: 11.5, color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, c.sub)))));
 
     let folha = null;
@@ -298,7 +298,7 @@
             h("div", { onClick: () => nav("studentDetail", { studentId: it.st.id }), style: { flex: 1, minWidth: 0, cursor: "pointer" } },
               h("div", { style: { fontSize: 13.5, color: "#0f172a", lineHeight: 1.35 } }, h("b", null, primeiro(it.st)), " " + it.txt),
               h("div", { style: { fontSize: 11.5, color: "#94a3b8", marginTop: 2 } }, quando(it.ts, null, hoje))),
-            h(BotaoWa, { st: it.st, rotulo: "👏 Parabéns", msg: it.msg }))),
+            h("div", { style: { flexShrink: 0 } }, h(BotaoWa, { st: it.st, rotulo: "👏 Parabéns", msg: it.msg })))),
           itens.length > 8 && !mais ? h("button", { type: "button", onClick: () => setMais(true), style: { border: "none", background: "transparent", color: "#c2410c", fontWeight: 700, fontSize: 13, padding: "4px 0 12px", cursor: "pointer" } }, "Ver mais " + (itens.length - 8)) : null));
   };
 
