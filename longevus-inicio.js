@@ -49,6 +49,7 @@
   const Cards = ({ students, setStudents, assessments, pagamentos, agendaEntries, sessions, dailyLogs, programs, turmas, pendenciasLogin, pendingQCount, bioIds, valFin, nav }) => {
     const [aberto, setAberto] = useState(null);
     const [pesosPend, setPesosPend] = useState([]);
+    const [docsPend, setDocsPend] = useState([]);
     const [cancel, setCancel] = useState([]);
     useEffect(() => {
       let vivo = true;
@@ -60,6 +61,11 @@
       if (window.LongevusPeso && window.LongevusPeso.api) {
         window.LongevusPeso.api.todos().then((l) => {
           if (vivo) setPesosPend((l || []).filter((r) => r.status === "pendente"));
+        });
+      }
+      if (window.LongevusDocumentos && window.LongevusDocumentos.api) {
+        window.LongevusDocumentos.api.pendentes().then((l) => {
+          if (vivo) setDocsPend(l || []);
         });
       }
       return () => {
@@ -125,12 +131,18 @@
 
     // Aprovar
     const pesoIds = [...new Set(pesosPend.map((r) => r.studentId).filter((id) => porId[id]))];
+    const docIds = [...new Set(docsPend.map((r) => r.studentId).filter((id) => porId[id]))];
     const aprovar = [
       { k: "cad", t: "Cadastros para aprovar", n: (pendenciasLogin || []).length, go: () => ir("vincular") },
       { k: "q", t: "Questionários para revisar", n: pendingQCount || 0, go: () => ir("questionarios") },
       { k: "peso", t: "Pesos para conferir", n: pesoIds.length, go: () => {
         setAberto(null);
         window.scrollTo({ top: 0, behavior: "smooth" });
+      } },
+      { k: "doc", t: "Documentos para conferir", n: docsPend.filter((r) => porId[r.studentId]).length, go: () => {
+        setAberto(null);
+        if (docIds.length === 1) nav("studentDetail", { studentId: docIds[0], initialTab: "doc" });
+        else ir("students");
       } },
       { k: "bio", t: "Bioimpedância para conferir", n: (bioIds || []).length, go: () => bioIds.length === 1 ? abrirAluno(bioIds[0]) : ir("students") }
     ].concat(cancel.filter((r) => porId[r.student_id]).map((r) => ({ k: "cn" + r.id, t: "Cancelamento: " + nome(r.student_id), n: 1, go: () => {
