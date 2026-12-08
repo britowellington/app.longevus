@@ -977,10 +977,29 @@
     const h0 = hoje();
     const ids = new Set((students || []).filter((s) => {
       const c = s.billing && s.billing.cancelamento;
-      return c && !c.inativadoEm && valida(c.ultimoDia) && c.ultimoDia < h0;
+      return c && !c.inativadoEm;
     }).map((s) => s.id));
     if (!ids.size) return;
     setStudents((l) => l.map((x) => ids.has(x.id) ? { ...x, status: "inativo", billing: { ...x.billing, cancelamento: { ...x.billing.cancelamento, inativadoEm: h0 } } } : x));
+  };
+
+  // Cancelado: não gera cobrança depois do último dia
+  const podeCobrar = (billing, data) => {
+    const c = billing && billing.cancelamento;
+    return !(c && valida(c.ultimoDia) && data && data > c.ultimoDia);
+  };
+  // Apaga lançamentos previstos depois do último dia de quem cancelou
+  const limparFuturos = (students, pagamentos, setPagamentos) => {
+    const lim = {};
+    (students || []).forEach((s) => {
+      const c = s.billing && s.billing.cancelamento;
+      if (c && valida(c.ultimoDia)) lim[s.id] = c.ultimoDia;
+    });
+    const sobra = (pagamentos || []).filter((pg) => lim[pg.studentId] && pg.status === "previsto" && pg.dataPrevista && pg.dataPrevista > lim[pg.studentId]);
+    if (!sobra.length) return;
+    const ids = new Set(sobra.map((pg) => pg.id));
+    setPagamentos((l) => l.filter((pg) => !ids.has(pg.id)));
+    if (typeof DB !== "undefined" && DB.remove) sobra.forEach((pg) => DB.remove("pagamentos", pg.id));
   };
 
   // App do aluno: termo pendente e fim do acesso
@@ -1080,5 +1099,5 @@
       termo && assinado ? h("button", { type: "button", onClick: () => pdfTermo(termo, studentName), style: b2(true) }, "Baixar PDF do termo") : null);
   };
 
-  window.LongevusContrato = { MinhaConta, solicitacoes, PedidosAluno, baixarPdf, Aba, excluirAssinatura, BotaoExcluirAssinatura, AVISO_DIAS, TIPOS, TIPOS_OPTS, fimDe, doPlano, situacao, renovar, comPrazo, temContrato, Campos, Ficha, Lista, AvisoAluno, ModeloTermo, aplicarEncerramentos, CancelamentoPainel, termos, TERMO_PADRAO };
+  window.LongevusContrato = { MinhaConta, solicitacoes, PedidosAluno, baixarPdf, Aba, excluirAssinatura, BotaoExcluirAssinatura, AVISO_DIAS, TIPOS, TIPOS_OPTS, fimDe, doPlano, situacao, renovar, comPrazo, temContrato, Campos, Ficha, Lista, AvisoAluno, ModeloTermo, aplicarEncerramentos, limparFuturos, podeCobrar, CancelamentoPainel, termos, TERMO_PADRAO };
 })();

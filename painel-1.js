@@ -1718,7 +1718,7 @@ const PagamentoModal = ({ student, pagamentos, setPagamentos, setStudents, onClo
     setPagamentos((p) => [
       ...p,
       { ...novoPagamentoMensal(student, base), status: "pago", valorPago: Number(student.billing?.valor) || 0, dataPagamento: hoje, origem: "manual" },
-      novoPagamentoMensal(student, proxIso, base)
+      ...(!window.LongevusContrato || !window.LongevusContrato.podeCobrar || window.LongevusContrato.podeCobrar(student.billing, proxIso)) ? [novoPagamentoMensal(student, proxIso, base)] : []
     ]);
     if (setStudents) setStudents((p) => p.map((s) => s.id === student.id ? { ...s, billing: { ...s.billing || {}, ultimoPagamento: hoje, vencimento: proxIso } } : s));
     onClose();
@@ -1739,7 +1739,7 @@ const PagamentoModal = ({ student, pagamentos, setPagamentos, setStudents, onClo
       } else {
         const base = pagosMensais[pagosMensais.length - 1].dataPrevista || hoje;
         const proxIso = proximoVencimentoMensal(student.billing, base);
-        setPagamentos((p) => [...p, novoPagamentoMensal(student, proxIso, base)]);
+        if ((!window.LongevusContrato || !window.LongevusContrato.podeCobrar || window.LongevusContrato.podeCobrar(student.billing, proxIso))) setPagamentos((p) => [...p, novoPagamentoMensal(student, proxIso, base)]);
         setStudents((p) => p.map((s) => s.id === student.id ? { ...s, billing: { ...s.billing || {}, ultimoPagamento: hoje, vencimento: proxIso } } : s));
       }
     }

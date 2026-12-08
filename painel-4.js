@@ -2247,6 +2247,9 @@ function App() {
     if (dbReady && window.LongevusContrato && window.LongevusContrato.aplicarEncerramentos) window.LongevusContrato.aplicarEncerramentos(students, setStudents);
   }, [students, dbReady]);
   useEffect(() => {
+    if (dbReady && window.LongevusContrato && window.LongevusContrato.limparFuturos) window.LongevusContrato.limparFuturos(students, pagamentos, setPagamentos);
+  }, [students, pagamentos, dbReady]);
+  useEffect(() => {
     if (dbReady) assessments.forEach((a) => DB.save("assessments", a.id, a, a.studentId));
   }, [assessments, dbReady]);
   useEffect(() => {
