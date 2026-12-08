@@ -10,7 +10,7 @@
 // v3: novo "id" no manifest-aluno.json (meu-treino-aluno-v2), pra destravar a
 // instalação em aparelhos onde o Chrome ficou com um registro antigo preso.
 
-const CACHE_NAME = "meutreino-cache-v45"; // troque para v4, v5... se quiser forçar limpeza de cache
+const CACHE_NAME = "meutreino-cache-v46"; // troque para v4, v5... se quiser forçar limpeza de cache
 const APP_SHELL = [
   "./aluno.html",
   "./manifest-aluno.json",

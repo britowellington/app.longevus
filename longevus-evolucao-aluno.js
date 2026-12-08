@@ -116,22 +116,33 @@
   };
   const Aviso = ({ txt }) => h("div", { style: card({ background: "#FFF7ED", border: "1.5px solid #FED7AA", fontSize: 12.5, color: "#7C2D12", lineHeight: 1.45 }) }, txt);
 
+  // Exercícios de referência (⭐) do programa atual; se o atual não tiver, de todos os programas
+  const carregarBench = async (studentId) => {
+    const progs = await buscar("programs?select=data&student_id=eq." + encodeURIComponent(studentId) + "&order=updated_at.desc&limit=20");
+    const hoje = hojeISO();
+    const lista = progs.map((p) => p && p.data && (window.lvComp ? window.lvComp(p.data) : p.data)).filter((p) => p && p.ocultoAluno !== true).sort((a, b) => String(b.criadoEm || "").localeCompare(String(a.criadoEm || "")));
+    const atual = lista.find((p) => !p.dataInicio || p.dataInicio <= hoje) || lista[0];
+    const bench = new Set();
+    if (atual) coletarBench(atual.prescricao, bench);
+    if (!bench.size) lista.forEach((p) => coletarBench(p.prescricao, bench));
+    return bench;
+  };
+  // O que existe para o aluno (regra automática das abas)
+  const disponibilidade = async (studentId) => {
+    const [bench, avs] = await Promise.all([carregarBench(studentId), buscar("assessments?select=id&student_id=eq." + encodeURIComponent(studentId) + "&limit=1")]);
+    return { forca: bench.size > 0, aval: avs.length > 0 };
+  };
+
   // ---------------- FORÇA ----------------
   const Forca = ({ studentId, nomeProf }) => {
     const [itens, setItens] = useState(null);
     useEffect(() => {
       let vivo = true;
       (async () => {
-        const [progs, sess] = await Promise.all([
-          buscar("programs?select=data&student_id=eq." + encodeURIComponent(studentId) + "&order=updated_at.desc&limit=20"),
+        const [bench, sess] = await Promise.all([
+          carregarBench(studentId),
           buscar("sessions?select=data&student_id=eq." + encodeURIComponent(studentId) + "&limit=1000")
         ]);
-        const hoje = hojeISO();
-        const lista = progs.map((p) => p && p.data && (window.lvComp ? window.lvComp(p.data) : p.data)).filter((p) => p && p.ocultoAluno !== true).sort((a, b) => String(b.criadoEm || "").localeCompare(String(a.criadoEm || "")));
-        const atual = lista.find((p) => !p.dataInicio || p.dataInicio <= hoje) || lista[0];
-        let bench = new Set();
-        if (atual) coletarBench(atual.prescricao, bench);
-        if (!bench.size) lista.forEach((p) => coletarBench(p.prescricao, bench));
         const nomes = {}, porEx = {};
         sess.forEach((r) => {
           const s = r && r.data;
@@ -205,5 +216,40 @@
       series.map((t) => h(CartaoEvol, { key: t.id, titulo: t.t, unidade: t.u, pts: t.pts, menorMelhor: t.menor, casas: t.casas })));
   };
 
-  window.LongevusEvolucaoAluno = { Forca, Testes };
+  // ---------------- PAINEL: o que o aluno vê na Evolução ----------------
+  const ABAS = [["corpo", "Corpo", "sempre"], ["forca", "Força", "se houver exercício com ⭐"], ["aval", "Avaliações", "se houver avaliação funcional"], ["exames", "Exames", "sempre"], ["passos", "Passos", "sempre"]];
+  const REGRA = { corpo: () => true, exames: () => true, passos: () => true, forca: (d) => !!(d && d.forca), aval: (d) => !!(d && d.aval) };
+  const visiveis = (cfg, disp) => ABAS.map((a) => a[0]).filter((k) => {
+    const m = cfg && cfg[k] || "auto";
+    return m === "mostrar" ? true : m === "ocultar" ? false : REGRA[k](disp);
+  });
+  const ConfigPainel = ({ st, setStudents }) => {
+    const [disp, setDisp] = useState(null);
+    useEffect(() => {
+      let vivo = true;
+      disponibilidade(st.id).then((d) => {
+        if (vivo) setDisp(d);
+      });
+      return () => {
+        vivo = false;
+      };
+    }, [st.id]);
+    const cfg = st.evolucaoAbas || {};
+    const mudar = (k, v) => setStudents && setStudents((p) => p.map((s) => s.id === st.id ? { ...s, evolucaoAbas: { ...s.evolucaoAbas || {}, [k]: v } } : s));
+    const vis = visiveis(cfg, disp);
+    const op = (k, v, rot) => {
+      const at = (cfg[k] || "auto") === v;
+      return h("button", { key: v, type: "button", onClick: () => mudar(k, v), style: { height: 32, padding: "0 10px", borderRadius: 8, border: at ? "none" : "1.5px solid " + BORDA, background: at ? LAR : "#fff", color: at ? "#fff" : ESC, fontWeight: 700, fontSize: 12, cursor: "pointer", fontFamily: "inherit" } }, rot);
+    };
+    return h("div", { style: { marginBottom: 18 } },
+      h("div", { style: { fontWeight: 800, fontSize: 17, color: ESC, marginBottom: 4 } }, "O que o aluno vê na Evolução"),
+      h("div", { style: { fontSize: 12.5, color: CINZA, marginBottom: 10 } }, "No automático, cada aba segue a regra ao lado. Use Mostrar ou Ocultar só para as exceções."),
+      h("div", { style: card({ padding: "4px 14px" }) }, ABAS.map((a, i) => h("div", { key: a[0], style: { padding: "10px 0", borderTop: i ? "1px solid #F1F5F9" : "none" } },
+        h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
+          h("div", null, h("div", { style: { fontSize: 14, fontWeight: 800, color: ESC } }, a[1]), h("div", { style: { fontSize: 11.5, color: CINZA } }, "Automático: " + a[2])),
+          h("span", { style: { fontSize: 11.5, fontWeight: 800, color: vis.indexOf(a[0]) >= 0 ? VERDE : "#94a3b8", flexShrink: 0 } }, disp === null && (a[0] === "forca" || a[0] === "aval") && (cfg[a[0]] || "auto") === "auto" ? "..." : vis.indexOf(a[0]) >= 0 ? "Visível" : "Oculta")),
+        h("div", { style: { display: "flex", gap: 6, marginTop: 8 } }, op(a[0], "auto", "Automático"), op(a[0], "mostrar", "Mostrar"), op(a[0], "ocultar", "Ocultar"))))));
+  };
+
+  window.LongevusEvolucaoAluno = { Forca, Testes, ConfigPainel, disponibilidade, visiveis };
 })();

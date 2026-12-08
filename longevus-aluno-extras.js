@@ -1813,7 +1813,7 @@
     const [aberto, setAberto] = useState(true);
     const [fontes, setFontes] = useState({ aval: [], metas: null });
     const [vendo, setVendo] = useState(null);
-    const [abaEv, setAbaEvRaw] = useState(() => {
+    let [abaEv, setAbaEvRaw] = useState(() => {
       try {
         return sessionStorage.getItem("lv_ev_aba") || "corpo";
       } catch (e) {
@@ -1838,6 +1838,18 @@
         vivo = false;
       };
     }, [studentId, abaEv]);
+    const [dispEv, setDispEv] = useState(null);
+    useEffect(() => {
+      let vivo = true;
+      if (window.LongevusEvolucaoAluno && window.LongevusEvolucaoAluno.disponibilidade) {
+        window.LongevusEvolucaoAluno.disponibilidade(studentId).then((d) => {
+          if (vivo) setDispEv(d);
+        });
+      }
+      return () => {
+        vivo = false;
+      };
+    }, [studentId]);
     const sd = studentData || {};
     const LA = window.LongevusAntropometria;
     const stRel = { id: studentId, name: sd.name || sd.nome || "", sex: sd.sex, dob: sd.dob };
@@ -1871,7 +1883,10 @@
       const base = { bio: ultimoBio ? { aparelho: ultimoBio.bio.aparelho } : null };
       return /* @__PURE__ */ React.createElement("div", { style: { padding: "16px 16px 24px" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, fontWeight: 800, marginBottom: 2 } }, "Minha bioimpedância"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#64748b", marginBottom: 14 } }, "Copie os números do seu laudo."), /* @__PURE__ */ React.createElement(AntroForm, { rec: base, papel: "aluno", sexo: sd.sex, dob: sd.dob, prefill: antroMedidas(lista, fontes.aval, fontes.metas), onSalvar: salvar, onCancelar: () => setLancando(false) }));
     }
-    const ABAS_EV = [["corpo", "Corpo"], ["forca", "Força"], ["aval", "Avaliações"], ["exames", "Exames"], ["passos", "Passos"]];
+    const ABAS_EV_TODAS = [["corpo", "Corpo"], ["forca", "Força"], ["aval", "Avaliações"], ["exames", "Exames"], ["passos", "Passos"]];
+    const visEv = window.LongevusEvolucaoAluno && window.LongevusEvolucaoAluno.visiveis ? window.LongevusEvolucaoAluno.visiveis(sd.evolucaoAbas, dispEv) : ABAS_EV_TODAS.map((t) => t[0]);
+    const ABAS_EV = ABAS_EV_TODAS.filter((t) => visEv.indexOf(t[0]) >= 0);
+    if (ABAS_EV.length && !ABAS_EV.some((t) => t[0] === abaEv)) abaEv = ABAS_EV[0][0];
     const barraEv = React.createElement("div", { role: "tablist", style: { display: "flex", gap: 6, overflowX: "auto", margin: "0 0 14px", paddingBottom: 2 } }, ABAS_EV.map((t) => React.createElement("button", { key: t[0], type: "button", role: "tab", "aria-selected": abaEv === t[0], onClick: () => {
       setAbaEv(t[0]);
       window.scrollTo(0, 0);
