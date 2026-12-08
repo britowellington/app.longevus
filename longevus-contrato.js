@@ -845,7 +845,7 @@
         alert("Preencha a data do pedido e o último dia.");
         return;
       }
-      if (!window.confirm("Registrar o cancelamento do plano de " + st.name + "?\n\nÚltimo dia: " + dataBR(form.ultimoDia) + "\nA cobrança para agora e o termo fica pendente de assinatura.")) return;
+      if (!window.confirm("Registrar o cancelamento do plano de " + st.name + "?\n\nÚltimo dia: " + dataBR(form.ultimoDia) + "\nA cobrança para agora, o aluno vai para Inativos e o termo fica pendente de assinatura.")) return;
       setSalvando(true);
       const id = "tc" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const v = vars(form);
@@ -856,12 +856,12 @@
         alert("Não consegui salvar o termo. Verifique a conexão e tente de novo.");
         return;
       }
-      const canc = { termoId: id, dataPedido: form.dataPedido, ultimoDia: form.ultimoDia, motivo: form.motivo, multa: form.multa, registradoEm: hoje(), anterior: { ativo: !!b.ativo, cortesia: !!b.cortesia } };
+      const canc = { termoId: id, dataPedido: form.dataPedido, ultimoDia: form.ultimoDia, motivo: form.motivo, multa: form.multa, registradoEm: hoje(), inativadoEm: hoje(), anterior: { ativo: !!b.ativo, cortesia: !!b.cortesia, status: st.status || "ativo" } };
       setStudents((l) => l.map((x) => {
         if (x.id !== st.id) return x;
         const xb = x.billing || {};
         const hist = (xb.contratoHistorico || []).concat(valida(xb.contratoInicio) ? [{ tipo: xb.contratoTipo || "mensal", inicio: xb.contratoInicio, fim: form.ultimoDia, canceladoEm: hoje() }] : []);
-        return { ...x, billing: { ...xb, ativo: false, cortesia: false, cancelamento: canc, contratoHistorico: hist } };
+        return { ...x, status: "inativo", billing: { ...xb, ativo: false, cortesia: false, cancelamento: canc, contratoHistorico: hist } };
       }));
       try {
         const pend = (await solicitacoes.doAluno(st.id)).filter((p) => p.data && p.data.status === "pendente");
@@ -881,7 +881,7 @@
         const hist = (xb.contratoHistorico || []).slice();
         if (hist.length && hist[hist.length - 1].canceladoEm) hist.pop();
         delete xb.cancelamento;
-        return { ...x, status: c.inativadoEm ? "ativo" : x.status, billing: { ...xb, ativo: !!ant.ativo, cortesia: !!ant.cortesia, contratoHistorico: hist } };
+        return { ...x, status: ant.status || "ativo", billing: { ...xb, ativo: !!ant.ativo, cortesia: !!ant.cortesia, contratoHistorico: hist } };
       }));
     };
     const assinarAqui = async (a) => {
@@ -895,7 +895,7 @@
     if (!c) return h("div", null,
       h("button", { type: "button", onClick: abrir, style: { ...bt(false, "#dc2626"), borderColor: "#fecaca", marginTop: 0, marginBottom: 12, padding: "11px" } }, "Cancelar plano"),
       form ? h(Modal, { title: "Cancelar plano", onClose: () => setForm(null) },
-        h("div", { style: { fontSize: 12.5, color: "#64748b", lineHeight: 1.45, marginBottom: 12 } }, "A cobrança para ao registrar. O aluno usa o app normalmente até o último dia e assina o termo no app dele ou aqui no seu celular."),
+        h("div", { style: { fontSize: 12.5, color: "#64748b", lineHeight: 1.45, marginBottom: 12 } }, "Ao registrar, a cobrança para e o aluno vai para Inativos, com todos os dados guardados. Ele usa o app normalmente até o último dia e assina o termo no app dele ou aqui no seu celular."),
         h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } },
           h("div", null, h("div", { style: rot }, "Data do pedido"), h("input", { type: "date", value: form.dataPedido, onChange: (e) => setForm((f) => ({ ...f, dataPedido: e.target.value })), style: campoP })),
           h("div", null, h("div", { style: rot }, "Último dia"), h("input", { type: "date", value: form.ultimoDia, onChange: (e) => setForm((f) => ({ ...f, ultimoDia: e.target.value })), style: campoP }))),
@@ -923,7 +923,7 @@
         "Pedido em " + dataBR(c.dataPedido) + " · último dia " + dataBR(c.ultimoDia), h("br"),
         "Motivo: " + (c.motivo || "não informado") + (moeda(c.multa) ? " · Multa/valor: " + moeda(c.multa) : ""),
         assinado ? h(React.Fragment, null, h("br"), "Assinado em " + new Date(td.assinadoEm).toLocaleDateString("pt-BR") + (td.assinadoOnde === "presencial" ? " no seu celular" : " pelo app do aluno")) : null,
-        c.inativadoEm ? h(React.Fragment, null, h("br"), "Aluno passou para inativo em " + dataBR(c.inativadoEm)) : null),
+        c.inativadoEm ? h(React.Fragment, null, h("br"), "Em Inativos desde " + dataBR(c.inativadoEm)) : null),
       termo && !assinado ? h("button", { type: "button", onClick: () => setModal("assinar"), style: bt(true) }, "Assinar agora no meu celular") : null,
       termo ? h("div", { style: { display: "flex", gap: 8 } },
         h("button", { type: "button", onClick: () => setModal("ver"), style: bt(false) }, "Ver termo"),
