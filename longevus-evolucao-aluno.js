@@ -49,9 +49,10 @@
     Object.keys(no).forEach((k) => coletarBench(no[k], out));
   };
 
-  const Linha = ({ pts, inverso }) => {
+  const pctDe = (a, b) => a ? Math.round((b - a) / a * 100) : 0;
+  const Linha = ({ pts, etiquetas }) => {
     if (pts.length < 2) return null;
-    const W = 300, H = 50, px = 8;
+    const W = 300, H = etiquetas ? 92 : 50, px = etiquetas ? 22 : 8;
     const vs = pts.map((p) => p.v);
     let mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
     if (mx === mn) {
@@ -59,15 +60,31 @@
       mx += 1;
     }
     const x = (i) => px + i * (W - px * 2) / (pts.length - 1);
-    const y = (v) => 6 + (mx - v) / (mx - mn) * (H - 12);
+    const y = (v) => (etiquetas ? 30 : 6) + (mx - v) / (mx - mn) * (H - (etiquetas ? 38 : 12));
+    let segs = [];
+    if (etiquetas) {
+      segs = pts.slice(1).map((p, i) => ({ i, pct: pctDe(pts[i].v, p.v) }));
+      if (segs.length > 5) {
+        const top = segs.filter((g) => g.pct > 0).sort((a, b) => b.pct - a.pct).slice(0, 3).map((g) => g.i);
+        segs = segs.filter((g) => top.indexOf(g.i) >= 0);
+      }
+    }
     return h("svg", { viewBox: "0 0 " + W + " " + H, width: "100%", height: H, "aria-hidden": "true", style: { display: "block", marginTop: 8 } },
       h("polyline", { points: pts.map((p, i) => x(i).toFixed(1) + "," + y(p.v).toFixed(1)).join(" "), fill: "none", stroke: LAR, strokeWidth: 2.5, strokeLinejoin: "round", strokeLinecap: "round" }),
-      pts.map((p, i) => h("circle", { key: i, cx: x(i), cy: y(p.v), r: i === pts.length - 1 ? 4.5 : 3, fill: LAR })));
+      pts.map((p, i) => h("circle", { key: i, cx: x(i), cy: y(p.v), r: i === pts.length - 1 ? 4.5 : 3, fill: LAR })),
+      segs.map((g) => {
+        const cx = Math.max(24, Math.min(W - 24, (x(g.i) + x(g.i + 1)) / 2)), cy = Math.min(y(pts[g.i].v), y(pts[g.i + 1].v)) - 16;
+        const txt = (g.pct > 0 ? "+" : g.pct < 0 ? "−" : "") + Math.abs(g.pct) + "%";
+        const cor = g.pct > 0 ? [VERDE, "#DCFCE7"] : g.pct < 0 ? [VERM, "#FEE2E2"] : ["#475569", "#F1F5F9"];
+        const lw = txt.length * 7 + 12;
+        return h("g", { key: "s" + g.i }, h("rect", { x: cx - lw / 2, y: Math.max(1, cy - 10), width: lw, height: 18, rx: 9, fill: cor[1] }), h("text", { x: cx, y: Math.max(1, cy - 10) + 13, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: cor[0] }, txt));
+      }));
   };
   const Selo = ({ txt, bom }) => h("span", { style: { fontSize: 12, fontWeight: 800, borderRadius: 99, padding: "3px 9px", background: bom === null ? "#F1F5F9" : bom ? "#DCFCE7" : "#FEE2E2", color: bom === null ? "#475569" : bom ? VERDE : VERM, flexShrink: 0 } }, txt);
 
   // Cartão de evolução: início x atual
-  const CartaoEvol = ({ titulo, unidade, pts, menorMelhor, casas }) => {
+  const CartaoEvol = ({ titulo, unidade, pts, menorMelhor, casas, detalhe }) => {
+    const [todos, setTodos] = useState(false);
     const ini = pts[0], at = pts[pts.length - 1];
     const val = (v) => (casas === 0 ? String(Math.round(v)) : fmt(v)) + (unidade ? " " + unidade : "");
     let selo = h(Selo, { txt: "1º registro", bom: null });
@@ -75,7 +92,7 @@
       const dif = at.v - ini.v;
       const pct = ini.v ? Math.round(Math.abs(dif) / ini.v * 100) : 0;
       const bom = dif === 0 ? null : menorMelhor ? dif < 0 : dif > 0;
-      selo = h(Selo, { txt: dif === 0 ? "igual" : (menorMelhor ? (dif < 0 ? "−" : "+") + fmt(Math.abs(dif)) + (unidade ? " " + unidade : "") : (dif > 0 ? "+" : "−") + pct + "%"), bom });
+      selo = h(Selo, { txt: dif === 0 ? "igual" : (menorMelhor ? (dif < 0 ? "−" : "+") + fmt(Math.abs(dif)) + (unidade ? " " + unidade : "") : (dif > 0 ? "+" : "−") + pct + "%" + (detalhe ? " no total" : "")), bom });
     }
     return h("div", { style: card() },
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 } },
@@ -85,7 +102,17 @@
           h("div", null, h("div", { style: { fontSize: 11.5, color: CINZA } }, "Início · " + dm(ini.d)), h("div", { style: { fontWeight: 800, fontSize: 15, color: ESC } }, val(ini.v))),
           h("div", null, h("div", { style: { fontSize: 11.5, color: CINZA } }, "Atual · " + dm(at.d)), h("div", { style: { fontWeight: 800, fontSize: 15, color: LAR_TXT } }, val(at.v))))
         : h("div", { style: { fontSize: 12.5, color: CINZA, marginTop: 6 } }, val(at.v) + " em " + dm(at.d) + ". O gráfico aparece a partir do segundo registro."),
-      h(Linha, { pts }));
+      h(Linha, { pts, etiquetas: !!detalhe }),
+      detalhe && pts.length > 1 ? h("div", { style: { marginTop: 6 } },
+        (todos ? pts.slice() : pts.slice(-4)).map((p, k, arr) => ({ p, ant: pts[pts.indexOf(p) - 1] })).reverse().map(({ p, ant }, k) => {
+          let lado = h("span", { style: { fontSize: 12, color: CINZA } }, "início");
+          if (ant) {
+            const d = p.v - ant.v, pc = pctDe(ant.v, p.v);
+            lado = d === 0 ? h("span", { style: { fontSize: 12, color: CINZA } }, "manteve") : h("span", { style: { fontSize: 12, fontWeight: 700, color: d > 0 ? VERDE : VERM } }, (d > 0 ? "+" : "−") + fmt(Math.abs(d)) + " " + unidade + " · " + (pc > 0 ? "+" : "−") + Math.abs(pc) + "%");
+          }
+          return h("div", { key: p.d + k, style: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, color: ESC, padding: "6px 0", borderTop: "1px solid #F1F5F9" } }, h("span", null, dm(p.d) + " · ", h("b", null, fmt(p.v) + " " + unidade)), lado);
+        }),
+        pts.length > 4 ? h("button", { type: "button", onClick: () => setTodos(!todos), style: { background: "transparent", border: "none", padding: "6px 0 0", fontSize: 12.5, fontWeight: 800, color: LAR_TXT, cursor: "pointer", fontFamily: "inherit" } }, todos ? "Ver menos" : "Ver todos (" + pts.length + ")") : null) : null);
   };
   const Aviso = ({ txt }) => h("div", { style: card({ background: "#FFF7ED", border: "1.5px solid #FED7AA", fontSize: 12.5, color: "#7C2D12", lineHeight: 1.45 }) }, txt);
 
@@ -138,7 +165,7 @@
     const com = itens.filter((i) => i.pts.length), sem = itens.filter((i) => !i.pts.length);
     return h("div", null,
       h(Aviso, { txt: "Exercícios que " + (nomeProf || "seu professor") + " escolheu como referência da sua força. Vale a maior carga de cada dia." }),
-      com.map((i) => h(CartaoEvol, { key: i.id, titulo: i.nome, unidade: "kg", pts: i.pts })),
+      com.map((i) => h(CartaoEvol, { key: i.id, titulo: i.nome, unidade: "kg", pts: i.pts, detalhe: true })),
       sem.length ? h("div", { style: card({ padding: "10px 14px" }) },
         h("div", { style: { fontSize: 12.5, fontWeight: 800, color: ESC, marginBottom: 4 } }, "Ainda sem carga registrada"),
         sem.map((i) => h("div", { key: i.id, style: { fontSize: 13, color: CINZA, padding: "3px 0" } }, i.nome)),
