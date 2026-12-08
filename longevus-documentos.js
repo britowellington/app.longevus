@@ -135,13 +135,14 @@
   // Converte os arquivos escolhidos em [{data (base64), mime, nome}]
   const prepararArquivos = async (files) => {
     const lista = Array.from(files || []);
-    const pdf = lista.find((f) => f.type === "application/pdf");
+    const ehPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name || "");
+    const pdf = lista.find(ehPdf);
     if (pdf) {
       if (pdf.size > 8 * 1024 * 1024) throw new Error("PDF muito grande (máximo 8 MB).");
       const url = await lerComoUrl(pdf);
       return [{ data: url.split(",")[1], mime: "application/pdf", nome: pdf.name }];
     }
-    const imgs = lista.filter((f) => /^image\//.test(f.type)).slice(0, 6);
+    const imgs = lista.filter((f) => !ehPdf(f) && (/^image\//.test(f.type) || !f.type)).slice(0, 6);
     if (!imgs.length) throw new Error("Escolha fotos ou um PDF.");
     const out = [];
     for (const f of imgs) {
@@ -281,9 +282,9 @@
     h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "#fff", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h("path", { d: "M4 7h3l2-3h6l2 3h3v13H4z" }), h("circle", { cx: 12, cy: 13, r: 4 })),
     rotuloBtn,
     h("input", { id, type: "file", accept: "image/*,application/pdf", multiple: true, style: { display: "none" }, onChange: (e) => {
-      const f = e.target.files;
+      const f = Array.from(e.target.files || []);
       e.target.value = "";
-      if (f && f.length) onArquivos(f);
+      if (f.length) onArquivos(f);
     } }));
 
   // Evolução: exames que aparecem em mais de um documento
