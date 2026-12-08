@@ -252,8 +252,7 @@
           const r = Math.max(0, linhaDe(v.m));
           const span = Math.max(1, Math.min(Math.ceil((v.m + DUR - b.ini) / MEIO) - r, b.n - r));
           itens.push(h("div", { key: "a" + di + "-" + v.m, style: { gridColumn: di + 2, gridRow: r + 1 + " / span " + span, margin: "2px 1px", borderRadius: 8, background: fora ? "#FFF7ED" : "#FFE4D4", border: fora ? "1px dashed #FDBA74" : "none", color: "#7C2D12", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 10, lineHeight: 1.2, padding: "2px 3px", overflow: "hidden", boxSizing: "border-box", zIndex: 2 } },
-            v.nomes.map((nm, i) => h("span", { key: i, style: { ...caixaTxt, fontWeight: 700 } }, nm)),
-            v.nomes.length === 1 && span >= 2 ? h("span", { style: { ...caixaTxt, fontSize: 9.5, fontWeight: 600, color: "#9A3412" } }, hhmm(v.m) + "–" + hhmm(v.m + DUR)) : null));
+            v.nomes.map((nm, i) => h("span", { key: i, style: { ...caixaTxt, fontWeight: 700 } }, nm))));
         });
       });
       return h("div", { key: b.p.k },
