@@ -196,47 +196,78 @@
     const seg = (k, rot) => h("button", { key: k, type: "button", onClick: () => setAba(k), style: { flex: 1, height: 40, border: "none", borderRadius: 9, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", background: aba === k ? ESC : "transparent", color: aba === k ? "#fff" : "#475569" } }, rot);
     const chip = (k, rot) => h("button", { key: k, type: "button", onClick: () => setPer(k), style: { flex: 1, height: 38, borderRadius: 99, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", border: per === k ? "none" : "1px solid #E2E8F0", background: per === k ? ESC : "#fff", color: per === k ? "#fff" : "#475569" } }, rot);
 
-    // Grade: uma linha por horário de início, uma coluna por dia
+    // Grade em meias horas: cada aula de 1 hora ocupa os dois meios onde cai (14:30 a 15:30, por exemplo)
+    const MEIO = 30, ALT = 22, DUR = 60;
+    const COLS = "40px repeat(6, minmax(0, 1fr))";
     const blocos = PERIODOS.filter((p) => per === "todos" || p.k === per).map((p) => {
-      const pi = PERIODOS.indexOf(p);
-      const ts = new Set();
-      grade[pi].cels.forEach((c) => {
-        c.aulas.forEach((v) => ts.add(v.m));
-        c.livres.forEach((t) => ts.add(t));
-        c.fora.forEach((f) => ts.add(f.m));
+      const cels = grade[PERIODOS.indexOf(p)].cels;
+      let ini = Infinity, fim = -Infinity;
+      cels.forEach((c) => {
+        const g = c.x.dow === 6 ? cfg.sabado : cfg.semana;
+        const x = g && g[p.k];
+        if (c.x.dow !== 0 && x && x.ativo && !isNaN(min(x.de)) && !isNaN(min(x.ate))) {
+          ini = Math.min(ini, min(x.de));
+          fim = Math.max(fim, min(x.ate));
+        }
+        c.aulas.concat(c.fora).forEach((v) => {
+          ini = Math.min(ini, v.m);
+          fim = Math.max(fim, v.m + DUR);
+        });
       });
-      const linhas = Array.from(ts).sort((a, b) => a - b).map((t) => ({ t, cels: grade[pi].cels.map((c) => {
-        const v = c.aulas.find((y) => y.m === t);
-        if (v) return { tipo: "ocupado", nomes: v.nomes };
-        if (c.livres.indexOf(t) >= 0) return { tipo: "livre", iso: c.x.iso, t };
-        const f = c.fora.find((y) => y.m === t);
-        return f ? { tipo: "fora", nomes: f.nomes } : { tipo: "vazio" };
-      }) }));
-      return { p, linhas };
-    }).filter((b) => b.linhas.length);
-    const celula = (c, k) => {
-      const base = { minHeight: 36, borderRadius: 8, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 10, lineHeight: 1.15, padding: "3px 2px", overflow: "hidden", boxSizing: "border-box", fontFamily: "inherit" };
-      if (c.tipo === "ocupado" || c.tipo === "fora") return h("div", { key: k, style: { ...base, background: c.tipo === "fora" ? "#FFF7ED" : "#FFE4D4", border: c.tipo === "fora" ? "1px dashed #FDBA74" : "none", color: "#7C2D12", fontWeight: 700 } }, c.nomes.map((nm, i) => h("span", { key: i, style: { display: "block", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, nm)));
-      if (c.tipo === "livre") {
-        const passado = c.iso < hoje;
-        return h("button", { key: k, type: "button", disabled: passado || !onAgendar, onClick: () => onAgendar && onAgendar(c.iso, hhmm(c.t)), "aria-label": "Agendar " + hhmm(c.t), style: { ...base, width: "100%", background: passado ? "#F8FAFC" : "#ECFDF5", border: "1px dashed " + (passado ? "#E2E8F0" : "#86EFAC"), color: passado ? "#CBD5E1" : "#166534", fontWeight: 600, cursor: passado ? "default" : "pointer" } }, "livre");
+      if (!isFinite(ini) || fim <= ini) return null;
+      ini = Math.floor(ini / MEIO) * MEIO;
+      fim = Math.ceil(fim / MEIO) * MEIO;
+      return { p, cels, ini, n: (fim - ini) / MEIO };
+    }).filter(Boolean);
+    // Meia hora livre: dentro do período, fora das pausas e sem aula
+    const meioLivre = (c, pk, t) => {
+      if (c.x.dow === 0) return false;
+      const g = c.x.dow === 6 ? cfg.sabado : cfg.semana;
+      const x = g && g[pk];
+      if (!x || !x.ativo || t < min(x.de) || t + MEIO > min(x.ate)) return false;
+      if ((g.pausas || []).some((pa) => t < min(pa.ate) && t + MEIO > min(pa.de))) return false;
+      return !(comp[c.x.iso] || []).some((a) => t < a.m + DUR && t + MEIO > a.m);
+    };
+    const traco = (t) => t % 60 ? "1px dashed #E8EDF3" : "1px solid #E2E8F0";
+    const caixaTxt = { display: "block", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
+    const blocoView = (b) => {
+      const itens = [];
+      for (let r = 0; r < b.n; r++) {
+        const t = b.ini + r * MEIO;
+        itens.push(h("div", { key: "t" + r, style: { gridColumn: 1, gridRow: r + 1, borderTop: traco(t), fontSize: 10.5, lineHeight: "13px", paddingTop: 1, fontWeight: t % 60 ? 600 : 700, color: t % 60 ? "#94A3B8" : CINZA } }, hhmm(t)));
+        b.cels.forEach((c, di) => {
+          const livre = meioLivre(c, b.p.k, t) && c.x.iso >= hoje;
+          itens.push(h("div", { key: "f" + r + "-" + di, style: { gridColumn: di + 2, gridRow: r + 1, borderTop: traco(t), background: livre ? "#F0FAF4" : "#F8FAFC" } }));
+        });
       }
-      return h("div", { key: k, style: { ...base, background: "#F8FAFC" } });
+      const linhaDe = (m) => Math.floor((m - b.ini) / MEIO);
+      b.cels.forEach((c, di) => {
+        c.livres.forEach((t) => {
+          const r = linhaDe(t);
+          if (r < 0 || r >= b.n) return;
+          const passado = c.x.iso < hoje;
+          itens.push(h("button", { key: "l" + di + "-" + t, type: "button", disabled: passado || !onAgendar, onClick: () => onAgendar && onAgendar(c.x.iso, hhmm(t)), "aria-label": "Agendar " + hhmm(t), style: { gridColumn: di + 2, gridRow: r + 1 + " / span " + Math.min(2, b.n - r), margin: "2px 1px", borderRadius: 8, background: passado ? "#F8FAFC" : "#ECFDF5", border: "1px dashed " + (passado ? "#E2E8F0" : "#86EFAC"), color: passado ? "#CBD5E1" : "#166534", fontSize: 10, fontWeight: 600, fontFamily: "inherit", padding: 0, cursor: passado ? "default" : "pointer", zIndex: 1 } }, "livre"));
+        });
+        c.aulas.map((v) => [v, false]).concat(c.fora.map((v) => [v, true])).forEach(([v, fora]) => {
+          const r = Math.max(0, linhaDe(v.m));
+          const span = Math.max(1, Math.min(Math.ceil((v.m + DUR - b.ini) / MEIO) - r, b.n - r));
+          itens.push(h("div", { key: "a" + di + "-" + v.m, style: { gridColumn: di + 2, gridRow: r + 1 + " / span " + span, margin: "2px 1px", borderRadius: 8, background: fora ? "#FFF7ED" : "#FFE4D4", border: fora ? "1px dashed #FDBA74" : "none", color: "#7C2D12", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", fontSize: 10, lineHeight: 1.2, padding: "2px 3px", overflow: "hidden", boxSizing: "border-box", zIndex: 2 } },
+            v.nomes.map((nm, i) => h("span", { key: i, style: { ...caixaTxt, fontWeight: 700 } }, nm)),
+            v.nomes.length === 1 && span >= 2 ? h("span", { style: { ...caixaTxt, fontSize: 9.5, fontWeight: 600, color: "#9A3412" } }, hhmm(v.m) + "–" + hhmm(v.m + DUR)) : null));
+        });
+      });
+      return h("div", { key: b.p.k },
+        h("div", { style: { fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", color: CINZA, padding: "10px 2px 6px" } }, b.p.rot.toUpperCase()),
+        h("div", { style: { display: "grid", gridTemplateColumns: COLS, gridAutoRows: ALT + "px", columnGap: 3 } }, itens));
     };
     const gradeView = h("div", null,
       h("div", { style: { display: "flex", gap: 6, marginBottom: 10 } }, chip("todos", "Todos"), chip("manha", "Manhã"), chip("tarde", "Tarde"), chip("noite", "Noite")),
       h("div", { style: { background: "#fff", border: "1px solid #E2E8F0", borderRadius: 16, padding: "10px 8px", marginBottom: 8 } },
-        h("div", { style: { display: "grid", gridTemplateColumns: "40px repeat(6, minmax(0, 1fr))", gap: 3 } },
+        h("div", { style: { display: "grid", gridTemplateColumns: COLS, columnGap: 3 } },
           h("div", null),
-          dias.map((x) => h("div", { key: x.iso, style: { textAlign: "center", fontSize: 11.5, fontWeight: 800, color: x.iso === hoje ? "#C2410C" : "#475569", paddingBottom: 4 } }, DIAS[x.dow] + " " + x.d.getDate())),
-          !blocos.length ? h("div", { style: { gridColumn: "1 / -1", fontSize: 13, color: CINZA, padding: "14px 4px" } }, "Nenhum horário configurado nesse período.") : null,
-          blocos.map((b, bi) => [
-            h("div", { key: "p" + bi, style: { gridColumn: "1 / -1", fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", color: CINZA, padding: bi ? "10px 2px 2px" : "2px 2px" } }, b.p.rot.toUpperCase()),
-            b.linhas.map((l) => [
-              h("div", { key: "h" + l.t, style: { fontSize: 10.5, fontWeight: 700, color: CINZA, display: "flex", alignItems: "center" } }, hhmm(l.t)),
-              l.cels.map((c, di) => celula(c, l.t + "-" + di))
-            ])
-          ]))),
+          dias.map((x) => h("div", { key: x.iso, style: { textAlign: "center", fontSize: 11.5, fontWeight: 800, color: x.iso === hoje ? "#C2410C" : "#475569" } }, DIAS[x.dow] + " " + x.d.getDate()))),
+        !blocos.length ? h("div", { style: { fontSize: 13, color: CINZA, padding: "14px 4px" } }, "Nenhum horário configurado nesse período.") : null,
+        blocos.map(blocoView)),
       h("div", { style: { display: "flex", gap: 12, fontSize: 11, color: CINZA, flexWrap: "wrap", marginBottom: 12 } },
         h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 12, height: 12, borderRadius: 4, background: "#FFE4D4" } }), "Ocupado"),
         h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 12, height: 12, borderRadius: 4, background: "#ECFDF5", border: "1px dashed #86EFAC" } }), "Livre: toque para agendar"),
