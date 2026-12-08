@@ -2163,8 +2163,12 @@ const Financeiro = ({ students, setStudents, planos, setPlanos, pagamentos, setP
       if (!ancora) return;
       if (!datas.length && ancora >= periodoInicio && ancora <= periodoFimSel && ancora >= hoje) out.push({ sid: s.id, v: Number(b.valor) || 0, data: ancora, tipo: "mensal" });
       let prox = proximoVencimentoMensal(b, ancora), guarda = 0;
+      const mesesCobrados = new Set(datas.map((d) => d.slice(0, 7)));
       while (prox <= periodoFimSel && guarda < 40) {
-        if (prox >= periodoInicio && prox > ancora) out.push({ sid: s.id, v: Number(b.valor) || 0, data: prox, tipo: "mensal" });
+        if (prox >= periodoInicio && prox > ancora && !mesesCobrados.has(prox.slice(0, 7))) {
+          out.push({ sid: s.id, v: Number(b.valor) || 0, data: prox, tipo: "mensal" });
+          mesesCobrados.add(prox.slice(0, 7));
+        }
         prox = proximoVencimentoMensal(b, prox);
         guarda++;
       }
