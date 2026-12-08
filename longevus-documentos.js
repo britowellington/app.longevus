@@ -301,6 +301,21 @@
     return Object.keys(m).map((k) => m[k]).filter((g) => g.pts.length > 1).map((g) => ({ ...g, pts: g.pts.sort((a, b) => String(a.dt).localeCompare(String(b.dt))) })).sort((a, b) => a.nome.localeCompare(b.nome));
   };
 
+  // Recusar um envio do aluno, com motivo que ele vê
+  const MOTIVOS = ["Foto sem nitidez", "Documento cortado", "Faltam páginas", "Não é um documento de saúde"];
+  const Recusa = ({ onEnviar, onCancelar, salvando }) => {
+    const [motivo, setMotivo] = useState(MOTIVOS[0]);
+    const [livre, setLivre] = useState("");
+    const chip = (ativo) => ({ fontSize: 12, padding: "7px 10px", borderRadius: 14, border: ativo ? "none" : "1.5px solid " + BORDA, background: ativo ? LAR : "#fff", color: ativo ? "#fff" : ESC, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" });
+    return h("div", { style: { display: "flex", flexDirection: "column", gap: 8, marginTop: 10 } },
+      h("div", { style: { fontSize: 12, color: CINZA } }, "Motivo (o aluno vê):"),
+      h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, MOTIVOS.map((m) => h("button", { key: m, type: "button", onClick: () => setMotivo(m), style: chip(motivo === m) }, m)), h("button", { type: "button", onClick: () => setMotivo("outro"), style: chip(motivo === "outro") }, "Outro")),
+      motivo === "outro" ? h("input", { value: livre, placeholder: "Escreva o motivo", onChange: (e) => setLivre(e.target.value), style: inp() }) : null,
+      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 } },
+        h("button", { type: "button", onClick: onCancelar, style: btnSec() }, "Cancelar"),
+        h("button", { type: "button", disabled: salvando, onClick: () => onEnviar(motivo === "outro" ? livre.trim() || "Envie o documento de novo, por favor." : motivo), style: btnPri({ height: 44, fontSize: 14, background: "#DC2626", opacity: salvando ? 0.6 : 1 }) }, salvando ? "Enviando..." : "Enviar recusa")));
+  };
+
   // ---------------- PAINEL DO PROFESSOR (aba Documentos da ficha) ----------------
   const Painel = ({ st, legado, removerLegado }) => {
     const [docs, setDocs] = useState(null);
@@ -310,6 +325,7 @@
     const [erro, setErro] = useState("");
     const [aberto, setAberto] = useState(null);
     const [editando, setEditando] = useState(null);
+    const [recusando, setRecusando] = useState(null);
     const recarregar = async () => setDocs(await api.listar(st.id));
     useEffect(() => {
       recarregar();
@@ -359,8 +375,21 @@
         recarregar();
       } else setErro("Não consegui salvar.");
     };
+    const recusar = async (d, motivo) => {
+      setSalvando(true);
+      setErro("");
+      const rec = { id: d.id, origem: d.origem, enviadoEm: d.enviadoEm, status: "recusado", conferidoEm: new Date().toISOString(), motivo, titulo: normal(d.lidoIA).titulo || "Documento" };
+      const ok = await api.salvar(st.id, d.ownerId, rec);
+      setSalvando(false);
+      if (!ok) {
+        setErro("Não consegui salvar a recusa. Tente de novo.");
+        return;
+      }
+      setRecusando(null);
+      recarregar();
+    };
     const excluir = async (d) => {
-      if (!window.confirm("Excluir " + (normal(d.dados).titulo || "este documento") + "? Os dados serão apagados.")) return;
+      if (!window.confirm("Excluir " + (normal(d.dados).titulo || d.titulo || normal(d.lidoIA).titulo || "este documento") + "? Os dados serão apagados.")) return;
       if (await api.remover(d.id)) recarregar();
       else setErro("Não consegui excluir.");
     };
@@ -379,6 +408,7 @@
     const pend = lista.filter((d) => d.status === "pendente");
     const conferidos = lista.filter((d) => d.status === "conferido").sort((a, b) => String(normal(b.dados).dataDocumento || b.conferidoEm).localeCompare(String(normal(a.dados).dataDocumento || a.conferidoEm)));
     const antigos = (legado || []).filter((d) => d && d.fileData);
+    const recusados = lista.filter((d) => d.status === "recusado").sort((a, b) => String(b.conferidoEm || "").localeCompare(String(a.conferidoEm || "")));
     const alertas = conferidos.map((d) => ({ d, s: situacaoValidade(normal(d.dados).validade) })).filter((x) => x.s && x.s.cor !== VERDE);
     const evol = evolucaoDe(conferidos);
 
@@ -407,7 +437,10 @@
             }
             setLendo("");
           }
-        }, style: btnPri({ height: 44, fontSize: 14, marginTop: 10 }) }, lendo === d.id ? "Lendo..." : "Conferir"))),
+        }, style: btnPri({ height: 44, fontSize: 14, marginTop: 10, display: recusando === d.id ? "none" : "block" }) }, lendo === d.id ? "Lendo..." : "Conferir"),
+        recusando === d.id ? h(Recusa, { salvando, onEnviar: (m) => recusar(d, m), onCancelar: () => setRecusando(null) }) : h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginTop: 8 } },
+          h("button", { type: "button", onClick: () => setRecusando(d.id), style: btnSec() }, "Recusar"),
+          h("button", { type: "button", onClick: () => excluir(d), style: btnSec({ color: VERM }) }, "Excluir")))),
       antigos.length ? h("div", { style: card({ marginBottom: 10, background: "#F8FAFC" }) },
         h("div", { style: { fontSize: 13.5, fontWeight: 800, color: ESC } }, "Anexos antigos (" + antigos.length + ")"),
         h("div", { style: { fontSize: 12, color: CINZA, margin: "2px 0 8px" } }, "Escaneie cada um. Depois do seu OK, o anexo some e ficam só os dados."),
@@ -415,7 +448,7 @@
           h("div", { style: { minWidth: 0 } }, h("div", { style: { fontSize: 13.5, fontWeight: 700, color: ESC, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, d.label || d.fileName || "Documento"), h("div", { style: { fontSize: 11.5, color: CINZA2 } }, dBR(d.date))),
           h("button", { type: "button", disabled: !!lendo, onClick: () => ler(doLegado(d), { legadoId: d.id, enviadoEm: d.date ? d.date + "T12:00:00" : new Date().toISOString() }), style: { flexShrink: 0, height: 36, padding: "0 14px", borderRadius: 18, border: "1.5px solid " + LAR, background: "#fff", color: LAR_TXT, fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, lendo === d.id ? "Lendo..." : "Escanear")))) : null,
       docs === null ? h("div", { style: { fontSize: 13, color: CINZA2, padding: 8 } }, "Carregando...") : null,
-      docs !== null && !conferidos.length && !pend.length && !antigos.length ? h("div", { style: card({ textAlign: "center", color: CINZA, fontSize: 13 }) }, "Nenhum documento ainda.") : null,
+      docs !== null && !conferidos.length && !pend.length && !antigos.length && !recusados.length ? h("div", { style: card({ textAlign: "center", color: CINZA, fontSize: 13 }) }, "Nenhum documento ainda.") : null,
       conferidos.map((d) => {
         const x = normal(d.dados), ab = aberto === d.id;
         return h("div", { key: d.id, style: card({ marginBottom: 10 }) },
@@ -437,6 +470,13 @@
               h("button", { type: "button", onClick: () => setEditando(d), style: btnSec({ flex: 1 }) }, "Editar dados"),
               h("button", { type: "button", onClick: () => excluir(d), style: btnSec({ flex: 1, color: VERM }) }, "Excluir"))) : null);
       }),
+      recusados.length ? h("div", { style: { marginTop: 6, marginBottom: 10 } },
+        h("div", { style: { fontSize: 13, fontWeight: 800, color: ESC, margin: "6px 2px 8px" } }, "Recusados"),
+        h("div", { style: card({ padding: "2px 14px" }) }, recusados.map((d, i) => h("div", { key: d.id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 0", borderTop: i ? "1px solid #F1F5F9" : "none" } },
+          h("div", { style: { minWidth: 0 } },
+            h("div", { style: { fontSize: 13.5, fontWeight: 700, color: ESC } }, d.titulo || "Documento"),
+            h("div", { style: { fontSize: 11.5, color: CINZA } }, "Enviado em " + dhBR(d.enviadoEm) + " · " + (d.motivo || "recusado"))),
+          h("button", { type: "button", onClick: () => excluir(d), style: btnSec({ height: 34, padding: "0 12px", fontSize: 12.5, color: VERM, flexShrink: 0 }) }, "Excluir"))))) : null,
       evol.length ? h("div", { style: { marginTop: 6 } },
         h("div", { style: { fontSize: 13, fontWeight: 800, color: ESC, margin: "6px 2px 8px" } }, "Evolução dos exames"),
         h("div", { style: card({ padding: "4px 14px" }) }, evol.map((g, i) => h("div", { key: g.nome, style: { padding: "9px 0", borderTop: i ? "1px solid #F1F5F9" : "none" } },
@@ -500,11 +540,14 @@
         ok ? h("div", { style: { fontSize: 13, color: VERDE, textAlign: "center", fontWeight: 700 } }, "Enviado. O professor vai conferir.") : null),
       lista.length ? h("div", { style: card({ padding: "2px 14px", marginTop: 10 }) }, lista.map((d, i) => {
         const x = normal(d.status === "conferido" ? d.dados : d.lidoIA);
-        return h("div", { key: d.id, style: { padding: "10px 0", borderTop: i ? "1px solid #F1F5F9" : "none", display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" } },
-          h("div", { style: { minWidth: 0 } },
-            h("div", { style: { fontSize: 14, fontWeight: 700, color: ESC } }, x.titulo || "Documento"),
-            h("div", { style: { fontSize: 11.5, color: CINZA } }, "Enviado em " + dhBR(d.enviadoEm))),
-          h("span", { style: { fontSize: 12, fontWeight: 800, color: d.status === "conferido" ? VERDE : LAR_TXT, flexShrink: 0 } }, d.status === "conferido" ? "Conferido" : "Aguardando"));
+        const recus = d.status === "recusado";
+        return h("div", { key: d.id, style: { padding: "10px 0", borderTop: i ? "1px solid #F1F5F9" : "none" } },
+          h("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" } },
+            h("div", { style: { minWidth: 0 } },
+              h("div", { style: { fontSize: 14, fontWeight: 700, color: ESC } }, (recus ? d.titulo : x.titulo) || "Documento"),
+              h("div", { style: { fontSize: 11.5, color: CINZA } }, "Enviado em " + dhBR(d.enviadoEm))),
+            h("span", { style: { fontSize: 12, fontWeight: 800, color: recus ? VERM : d.status === "conferido" ? VERDE : LAR_TXT, flexShrink: 0 } }, recus ? "Não aprovado" : d.status === "conferido" ? "Conferido" : "Aguardando")),
+          recus ? h("div", { style: { fontSize: 12.5, color: "#7F1D1D", background: "#FEF2F2", borderRadius: 10, padding: "7px 10px", marginTop: 6, lineHeight: 1.4 } }, "Professor: “" + (d.motivo || "Envie de novo, por favor.") + "”. Você pode enviar de novo acima.") : null);
       })) : null);
   };
 
