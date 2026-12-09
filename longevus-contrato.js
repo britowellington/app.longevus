@@ -1106,8 +1106,9 @@
       termo && assinado ? h("button", { type: "button", onClick: () => pdfTermo(termo, studentName), style: b2(true) }, "Baixar PDF do termo") : null);
   };
 
-  // ---------- Trancamento (cláusula 4.5: semestral e anual, até 30 dias/ano, taxa de 30%) ----------
-  const TRANC_MAX = 30, TRANC_TAXA = 0.3, TRANC_ANTEC = 7;
+  // ---------- Trancamento (cláusula 4.5: anual até 30 dias/ano, semestral até 15, taxa de 50%) ----------
+  const TRANC_TAXA = 0.5, TRANC_ANTEC = 7;
+  const tMax = (b) => b && b.contratoTipo === "anual" ? 30 : 15;
   const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5) + 1;
   const trancAtual = (b) => {
     const t = b && b.trancamento;
@@ -1153,7 +1154,7 @@
     if (!valida(inicio) || !valida(fim)) return "Preencha a data de saída e a de volta.";
     if (fim < inicio) return "A volta precisa ser depois da saída.";
     if (exigirAntec && inicio < somaDias(hoje(), TRANC_ANTEC)) return "O pedido precisa de " + TRANC_ANTEC + " dias de antecedência. A saída mais próxima é " + dataBR(somaDias(hoje(), TRANC_ANTEC)) + ".";
-    const resta = TRANC_MAX - trancDiasUsados(b);
+    const resta = tMax(b) - trancDiasUsados(b);
     if (diasEntre(inicio, fim) > resta) return "Restam " + Math.max(0, resta) + " dia(s) de trancamento no ano. Este período tem " + diasEntre(inicio, fim) + ".";
     if (valida(b.contratoFim) && fim > b.contratoFim) return "O trancamento precisa terminar até o fim do contrato (" + dataBR(b.contratoFim) + ").";
     return "";
@@ -1166,7 +1167,7 @@
       return { ...x, billing: { ...xb, trancamento: t, trancamentos: (xb.trancamentos || []).concat([t]) } };
     }));
   };
-  // Mensalidade que vence dentro de um trancamento sai com 30%; fora dele volta ao valor cheio
+  // Mensalidade que vence dentro de um trancamento sai com 50%; fora dele volta ao valor cheio
   const ajustarTrancamentos = (students, pagamentos, setPagamentos) => {
     const porAluno = {};
     (students || []).forEach((s) => {
@@ -1214,7 +1215,7 @@
     const aprovar = async (p) => {
       const e = erroTranc(b, p.data.inicio, p.data.fim, false);
       if (e && !window.confirm(e + "\n\nAprovar mesmo assim?")) return;
-      if (!e && !window.confirm("Aprovar o trancamento de " + st.name + " de " + dataBR(p.data.inicio) + " a " + dataBR(p.data.fim) + "?\n\nA mensalidade que vencer nesse período sai com 30% do valor.")) return;
+      if (!e && !window.confirm("Aprovar o trancamento de " + st.name + " de " + dataBR(p.data.inicio) + " a " + dataBR(p.data.fim) + "?\n\nA mensalidade que vencer nesse período sai com 50% do valor.")) return;
       aplicarTranc(st, setStudents, p.data.inicio, p.data.fim, p.id);
       const novo = await pedidosTranc.atualizar(p, { status: "aprovado", resolvidoEm: new Date().toISOString() });
       setPedidos((l) => l.map((x) => x.id === p.id ? novo : x));
@@ -1249,7 +1250,7 @@
     return h("div", { style: box },
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
         h("div", { style: { fontSize: 14, fontWeight: 800, color: "#0f172a" } }, "Trancamento"),
-        h("span", { style: { fontSize: 11, fontWeight: 700, color: "#6d28d9", background: "#ede9fe", borderRadius: 99, padding: "3px 9px" } }, usados + " de " + TRANC_MAX + " dias usados no ano")),
+        h("span", { style: { fontSize: 11, fontWeight: 700, color: "#6d28d9", background: "#ede9fe", borderRadius: 99, padding: "3px 9px" } }, usados + " de " + tMax(b) + " dias usados no ano")),
       pend.map((p) => h("div", { key: p.id, style: { background: "#faf5ff", borderRadius: 10, padding: "10px 12px", marginTop: 10 } },
         h("div", { style: { fontSize: 13, fontWeight: 700, color: "#0f172a" } }, "Pedido: " + dataBR(p.data.inicio) + " a " + dataBR(p.data.fim) + " (" + diasEntre(p.data.inicio, p.data.fim) + " dias)"),
         h("div", { style: { fontSize: 12, color: "#64748b", marginTop: 3, lineHeight: 1.45 } }, "Enviado em " + new Date(p.created_at).toLocaleDateString("pt-BR") + (p.data.motivo ? " · " + p.data.motivo : "") + (valor ? " · taxa de " + moeda(valor * TRANC_TAXA) : "")),
@@ -1259,17 +1260,17 @@
       atual ? h(React.Fragment, null,
         h("div", { style: { fontSize: 12.5, color: "#475569", marginTop: 8, lineHeight: 1.6 } },
           (atual.inicio > hoje() ? "Trancamento agendado: " : "Plano trancado: ") + dataBR(atual.inicio) + " a " + dataBR(atual.fim) + " (" + atual.dias + " dias)", h("br"),
-          "Horário reservado. Mensalidade do período com taxa de " + (valor ? moeda(valor * TRANC_TAXA) : "30%") + "."),
+          "Horário reservado. Mensalidade do período com taxa de " + (valor ? moeda(valor * TRANC_TAXA) : "50%") + "."),
         h("button", { type: "button", onClick: destrancar, style: bt("#6d28d9") }, atual.inicio > hoje() ? "Cancelar trancamento agendado" : "Destrancar agora"))
       : podeTrancar(b) && !form ? h("button", { type: "button", onClick: () => {
         setErro("");
-        setForm({ inicio: hoje(), fim: somaDias(hoje(), Math.max(0, Math.min(TRANC_MAX - usados, TRANC_MAX) - 1)) });
+        setForm({ inicio: hoje(), fim: somaDias(hoje(), Math.max(0, Math.min(tMax(b) - usados, tMax(b)) - 1)) });
       }, style: bt("#6d28d9") }, "Trancar plano") : null,
       form ? h("div", { style: { marginTop: 10 } },
         h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } },
           h("div", null, h("div", { style: rot }, "Saída"), h("input", { type: "date", value: form.inicio, onChange: (e) => setForm((f) => ({ ...f, inicio: e.target.value })), style: campoP })),
           h("div", null, h("div", { style: rot }, "Volta (último dia trancado)"), h("input", { type: "date", value: form.fim, onChange: (e) => setForm((f) => ({ ...f, fim: e.target.value })), style: campoP }))),
-        valida(form.inicio) && valida(form.fim) && form.fim >= form.inicio ? h("div", { style: { fontSize: 12, color: "#64748b", marginBottom: 6 } }, diasEntre(form.inicio, form.fim) + " dias · restam " + Math.max(0, TRANC_MAX - usados) + " no ano") : null,
+        valida(form.inicio) && valida(form.fim) && form.fim >= form.inicio ? h("div", { style: { fontSize: 12, color: "#64748b", marginBottom: 6 } }, diasEntre(form.inicio, form.fim) + " dias · restam " + Math.max(0, tMax(b) - usados) + " no ano") : null,
         erro ? h("div", { style: { fontSize: 12.5, color: "#dc2626", marginBottom: 6 } }, erro) : null,
         h("div", { style: { display: "flex", gap: 8 } },
           h("button", { type: "button", onClick: () => setForm(null), style: bt("#64748b") }, "Voltar"),
@@ -1288,7 +1289,7 @@
     const ESC = "#0F172A", CINZA = "#64748B";
     const atual = trancAtual(b);
     const usados = trancDiasUsados(b);
-    const resta = Math.max(0, TRANC_MAX - usados);
+    const resta = Math.max(0, tMax(b) - usados);
     const pend = (pedidos || []).find((p) => p.data && p.data.status === "pendente");
     const ultimo = (pedidos || []).find((p) => p.data && p.data.status === "recusado" && p.data.resolvidoEm && Date.now() - new Date(p.data.resolvidoEm).getTime() < 30 * 864e5);
     const campoA = { width: "100%", boxSizing: "border-box", border: "1.5px solid #E2E8F0", borderRadius: 12, padding: "11px 12px", fontSize: 15, fontFamily: "inherit", background: "#fff", marginBottom: 10 };
@@ -1314,13 +1315,13 @@
     if (pedidos === null) return h("div", { style: { fontSize: 14, color: CINZA } }, "Carregando...");
     if (atual) return h(React.Fragment, null,
       h("div", { style: { fontSize: 15, fontWeight: 700, color: ESC } }, atual.inicio > hoje() ? "Trancamento aprovado" : "Plano trancado"),
-      h("div", { style: { fontSize: 13.5, color: CINZA, marginTop: 4, lineHeight: 1.5 } }, "De " + dataBR(atual.inicio) + " a " + dataBR(atual.fim) + ". Seu horário continua reservado, e a mensalidade do período fica em 30% do valor" + (valor ? " (" + moeda(valor * TRANC_TAXA) + ")" : "") + "."));
+      h("div", { style: { fontSize: 13.5, color: CINZA, marginTop: 4, lineHeight: 1.5 } }, "De " + dataBR(atual.inicio) + " a " + dataBR(atual.fim) + ". Seu horário continua reservado, e a mensalidade do período fica em 50% do valor" + (valor ? " (" + moeda(valor * TRANC_TAXA) + ")" : "") + "."));
     if (pend) return h(React.Fragment, null,
       h("div", { style: { fontSize: 15, fontWeight: 700, color: ESC } }, "Pedido enviado"),
       h("div", { style: { fontSize: 13.5, color: CINZA, marginTop: 4, lineHeight: 1.5 } }, "Você pediu para trancar de " + dataBR(pend.data.inicio) + " a " + dataBR(pend.data.fim) + ". O " + prof + " vai confirmar em breve."));
     if (!form) return h(React.Fragment, null,
       ultimo ? h("div", { style: { fontSize: 13, color: "#B91C1C", background: "#FEF2F2", borderRadius: 10, padding: "10px 12px", marginBottom: 10, lineHeight: 1.45 } }, "Seu último pedido não foi aprovado" + (ultimo.data.resposta ? ": " + ultimo.data.resposta : ".")) : null,
-      h("div", { style: { fontSize: 13.5, color: CINZA, lineHeight: 1.5 } }, "Vai viajar ou precisa de uma pausa? Você pode trancar o plano por até " + TRANC_MAX + " dias no ano, com " + TRANC_ANTEC + " dias de antecedência. Seu horário fica guardado e a mensalidade do período cai para 30% do valor" + (valor ? " (" + moeda(valor * TRANC_TAXA) + ")" : "") + "."),
+      h("div", { style: { fontSize: 13.5, color: CINZA, lineHeight: 1.5 } }, "Vai viajar ou precisa de uma pausa? Você pode trancar o plano por até " + tMax(b) + " dias no ano, com " + TRANC_ANTEC + " dias de antecedência. Seu horário fica guardado e a mensalidade do período cai para 50% do valor" + (valor ? " (" + moeda(valor * TRANC_TAXA) + ")" : "") + "."),
       h("div", { style: { fontSize: 13, color: ESC, fontWeight: 700, marginTop: 8 } }, "Disponível: " + resta + " dia(s)"),
       resta > 0 ? h("button", { type: "button", onClick: () => {
         const ini = somaDias(hoje(), TRANC_ANTEC);
