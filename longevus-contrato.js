@@ -101,7 +101,7 @@
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
         h("div", { style: { minWidth: 0 } },
           h("div", { style: { fontSize: 12, fontWeight: 700, color: "#64748b" } }, "📄 Contrato" + (b.contratoTipo ? " " + TIPOS[b.contratoTipo].rot.toLowerCase() : "")),
-          h("div", { style: { fontSize: 14, fontWeight: 800, color: "#0f172a", marginTop: 2 } }, !b.contratoTipo ? "Defina em Editar, Cobrança" : b.contratoTipo === "mensal" ? "Desde " + dataBR(b.contratoInicio) : dataBR(b.contratoInicio) + " a " + dataBR(b.contratoFim))),
+          h("div", { style: { fontSize: 14, fontWeight: 800, color: "#0f172a", marginTop: 2 } }, !b.contratoTipo ? b.plano || (b.cancelamento ? "Plano cancelado" : "Defina em Editar, Cobrança") : b.contratoTipo === "mensal" ? "Desde " + dataBR(b.contratoInicio) : dataBR(b.contratoInicio) + " a " + dataBR(b.contratoFim))),
         h(Selo, { s })),
       comPrazo(b) && valida(b.contratoFim) && !b.cancelamento ? h("button", { type: "button", onClick: () => renovar(st, setStudents), style: { marginTop: 10, width: "100%", border: "1.5px solid #FF5603", background: s.k === "vencido" || s.k === "vencendo" ? "#FF5603" : "#fff", color: s.k === "vencido" || s.k === "vencendo" ? "#fff" : "#FF5603", borderRadius: 10, padding: "9px", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Renovar contrato") : null,
       onAbrir ? h("button", { type: "button", onClick: onAbrir, style: { marginTop: 8, border: "none", background: "none", color: "#c2410c", fontSize: 12.5, fontWeight: 700, cursor: "pointer", padding: 0 } }, "Ver aba Contrato ›") : null,
@@ -560,13 +560,13 @@
       h(PedidosAluno, { st }),
       h(Ficha, { st, setStudents, semHist: true }),
       h(CancelamentoPainel, { st, setStudents, assin }),
-      docBtn,
+      b.cancelamento && !assin ? null : docBtn,
       h("div", { style: box },
         h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: editando ? 10 : 0 } },
           h("div", null,
             h("div", { style: { fontSize: 12, color: "#64748b" } }, "Plano"),
             h("div", { style: { fontSize: 14, fontWeight: 700, color: "#0f172a" } }, (b.plano || "Sem nome") + (b.cortesia ? " · cortesia" : ""))),
-          !editando ? h("button", { type: "button", onClick: () => setRasc({ contratoTipo: b.contratoTipo || "mensal", contratoInicio: b.contratoInicio || hoje(), contratoFim: b.contratoFim || fimDe(b.contratoInicio || hoje(), b.contratoTipo || "mensal") }), style: { border: "1.5px solid #e2e8f0", background: "#fff", borderRadius: 9, padding: "7px 12px", fontSize: 12.5, fontWeight: 700, color: "#334155", cursor: "pointer" } }, b.contratoTipo ? "Editar datas" : "Definir contrato") : null),
+          !editando && !b.cancelamento ? h("button", { type: "button", onClick: () => setRasc({ contratoTipo: b.contratoTipo || "mensal", contratoInicio: b.contratoInicio || hoje(), contratoFim: b.contratoFim || fimDe(b.contratoInicio || hoje(), b.contratoTipo || "mensal") }), style: { border: "1.5px solid #e2e8f0", background: "#fff", borderRadius: 9, padding: "7px 12px", fontSize: 12.5, fontWeight: 700, color: "#334155", cursor: "pointer" } }, b.contratoTipo ? "Editar datas" : "Definir contrato") : null),
         editando ? h(React.Fragment, null,
           h(Campos, { billing: rasc, onChange: (nb) => setRasc(nb) }),
           h("div", { style: { display: "flex", gap: 8 } },
@@ -834,8 +834,9 @@
     });
     const abrir = async () => {
       const ped = (await solicitacoes.doAluno(st.id)).find((p) => p.data && p.data.status === "pendente");
-      const ultimo = b.contratoTipo === "mensal" && valida(b.vencimento) && b.vencimento >= hoje() ? b.vencimento : hoje();
-      setForm({ dataPedido: ped ? iso(new Date(ped.created_at)) : hoje(), ultimoDia: ultimo, motivo: ped && ped.data.motivo || "", multa: "", multaObs: "", obs: ped && ped.data.obs || "" });
+      const dPed = ped ? iso(new Date(ped.created_at)) : hoje();
+      const ultimo = somaDias(dPed, 30);
+      setForm({ dataPedido: dPed, ultimoDia: ultimo, motivo: ped && ped.data.motivo || "", multa: "", multaObs: "", obs: ped && ped.data.obs || "" });
       setEditTexto(null);
       setModeloTxt(await termos.modelo());
     };
@@ -872,16 +873,17 @@
       setForm(null);
     };
     const desfazer = async () => {
-      if (!window.confirm("Desfazer o cancelamento de " + st.name + "?\n\nO plano volta como estava, a cobrança é religada e o termo é apagado.")) return;
-      if (c.termoId && typeof DB !== "undefined" && DB.remove) await DB.remove("termos_cancelamento", c.termoId);
+      if (!window.confirm("Reverter o cancelamento de " + st.name + "?\n\nO plano volta como estava, a cobrança é religada, o aluno volta para Ativos e o termo fica guardado como revogado.")) return;
+      if (termo && termo.id) await termos.salvar(termo.id, { ...(termo.data || {}), status: "revogado", revogadoEm: new Date().toISOString() }, st.id);
       setStudents((l) => l.map((x) => {
         if (x.id !== st.id) return x;
         const xb = { ...(x.billing || {}) };
         const ant = xb.cancelamento && xb.cancelamento.anterior || {};
         const hist = (xb.contratoHistorico || []).slice();
         if (hist.length && hist[hist.length - 1].canceladoEm) hist.pop();
+        const revertidos = (xb.cancelamentosRevertidos || []).concat(xb.cancelamento ? [{ ...xb.cancelamento, revertidoEm: hoje() }] : []);
         delete xb.cancelamento;
-        return { ...x, status: ant.status || "ativo", billing: { ...xb, ativo: !!ant.ativo, cortesia: !!ant.cortesia, contratoHistorico: hist } };
+        return { ...x, status: ant.status || "ativo", billing: { ...xb, ativo: !!ant.ativo, cortesia: !!ant.cortesia, contratoHistorico: hist, cancelamentosRevertidos: revertidos } };
       }));
     };
     const assinarAqui = async (a) => {
@@ -897,7 +899,7 @@
       form ? h(Modal, { title: "Cancelar plano", onClose: () => setForm(null) },
         h("div", { style: { fontSize: 12.5, color: "#64748b", lineHeight: 1.45, marginBottom: 12 } }, "Ao registrar, a cobrança para e o aluno vai para Inativos, com todos os dados guardados. Ele usa o app normalmente até o último dia e assina o termo no app dele ou aqui no seu celular."),
         h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } },
-          h("div", null, h("div", { style: rot }, "Data do pedido"), h("input", { type: "date", value: form.dataPedido, onChange: (e) => setForm((f) => ({ ...f, dataPedido: e.target.value })), style: campoP })),
+          h("div", null, h("div", { style: rot }, "Data do pedido"), h("input", { type: "date", value: form.dataPedido, onChange: (e) => setForm((f) => ({ ...f, dataPedido: e.target.value, ultimoDia: valida(e.target.value) ? somaDias(e.target.value, 30) : f.ultimoDia })), style: campoP })),
           h("div", null, h("div", { style: rot }, "Último dia"), h("input", { type: "date", value: form.ultimoDia, onChange: (e) => setForm((f) => ({ ...f, ultimoDia: e.target.value })), style: campoP }))),
         h("div", { style: rot }, "Motivo"),
         h("select", { value: form.motivo, onChange: (e) => setForm((f) => ({ ...f, motivo: e.target.value })), style: campoP }, [h("option", { key: "", value: "" }, "Selecione")].concat(MOTIVOS.map((m) => h("option", { key: m, value: m }, m)))),
@@ -928,7 +930,7 @@
       termo ? h("div", { style: { display: "flex", gap: 8 } },
         h("button", { type: "button", onClick: () => setModal("ver"), style: bt(false) }, "Ver termo"),
         assinado ? h("button", { type: "button", onClick: () => pdfTermo(termo, st.name), style: bt(false) }, "Baixar PDF") : h("button", { type: "button", onClick: carregarTermo, style: bt(false) }, "Atualizar")) : null,
-      h("button", { type: "button", onClick: desfazer, style: { border: "none", background: "none", color: "#94a3b8", fontSize: 12, fontWeight: 700, cursor: "pointer", marginTop: 10, padding: 0 } }, "Desfazer cancelamento"),
+      h("button", { type: "button", onClick: desfazer, style: { ...bt(false, "#15803d"), borderColor: "#bbf7d0", marginTop: 10 } }, "Reverter cancelamento"),
       modal === "assinar" && termo ? h(Modal, { title: "Assinatura do termo", onClose: () => setModal(null) },
         h("div", { style: { fontSize: 12.5, color: "#64748b", marginBottom: 12, lineHeight: 1.45 } }, "Entregue o celular ao aluno para ler e assinar."),
         h(TermoAssinar, { termo, nomePadrao: td.nomeAluno, cpfPadrao: td.cpf, onAssinar: assinarAqui })) : null,
