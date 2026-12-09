@@ -51,11 +51,15 @@
     const [pesosPend, setPesosPend] = useState([]);
     const [docsPend, setDocsPend] = useState([]);
     const [cancel, setCancel] = useState([]);
+    const [tranc, setTranc] = useState([]);
     useEffect(() => {
       let vivo = true;
       if (window.LongevusContrato && window.LongevusContrato.solicitacoes) {
         window.LongevusContrato.solicitacoes.pendentes().then((l) => {
           if (vivo) setCancel(l || []);
+        });
+        if (window.LongevusContrato.pedidosTranc) window.LongevusContrato.pedidosTranc.pendentes().then((l) => {
+          if (vivo) setTranc(l || []);
         });
       }
       if (window.LongevusPeso && window.LongevusPeso.api) {
@@ -146,6 +150,9 @@
       } },
       { k: "bio", t: "Bioimpedância para conferir", n: (bioIds || []).length, go: () => bioIds.length === 1 ? abrirAluno(bioIds[0]) : ir("students") }
     ].concat(cancel.filter((r) => porId[r.student_id]).map((r) => ({ k: "cn" + r.id, t: "Cancelamento: " + nome(r.student_id), n: 1, go: () => {
+      setAberto(null);
+      nav("studentDetail", { studentId: r.student_id, initialTab: "contrato" });
+    } }))).concat(tranc.filter((r) => porId[r.student_id]).map((r) => ({ k: "tr" + r.id, t: "Trancamento: " + nome(r.student_id), n: 1, go: () => {
       setAberto(null);
       nav("studentDetail", { studentId: r.student_id, initialTab: "contrato" });
     } }))).filter((x) => x.n > 0);

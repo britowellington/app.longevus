@@ -35,6 +35,7 @@
       if (valida(u) && u < hoje()) return { k: "encerrado", txt: "Encerrado em " + dataBR(u), cor: "#64748b", bg: "#f1f5f9" };
       return { k: "cancelado", txt: "Cancelado · até " + dataBR(u), cor: "#b91c1c", bg: "#fee2e2" };
     }
+    if (b && b.trancamento && valida(b.trancamento.inicio) && valida(b.trancamento.fim) && b.trancamento.inicio <= hoje() && b.trancamento.fim >= hoje()) return { k: "trancado", txt: "Trancado até " + dataBR(b.trancamento.fim), cor: "#6d28d9", bg: "#ede9fe" };
     if (!b || !b.contratoTipo) return { k: "sem", txt: "Sem contrato cadastrado", cor: "#64748b", bg: "#f1f5f9" };
     if (b.contratoTipo === "mensal") return { k: "mensal", txt: "Mensal · renova todo mês", cor: "#0f766e", bg: "#ccfbf1" };
     if (!valida(b.contratoFim)) return { k: "sem", txt: "Sem data de término", cor: "#b45309", bg: "#fef3c7" };
@@ -463,6 +464,9 @@
               h("div", { style: { fontSize: 13, color: "#334155", whiteSpace: "pre-wrap", background: "#F8FAFC", borderRadius: 12, padding: "14px", lineHeight: 1.55, maxHeight: 360, overflowY: "auto" } }, ad.textoAssinado || ""),
               ad.assinaturaImg ? h("img", { src: ad.assinaturaImg, alt: "Sua assinatura", style: { width: "100%", maxWidth: 320, display: "block", margin: "10px auto 0", border: "1.5px solid #E2E8F0", borderRadius: 10, background: "#fff" } }) : null) : null,
             btn("Baixar PDF", () => baixarPdf(assin, studentName), true))),
+        podeTrancar(b) || trancAtual(b) ? h("div", { style: card },
+          h("div", { style: rotulo }, "TRANCAR PLANO"),
+          h(TrancConta, { b, studentId, ownerId, studentName, prof })) : null,
         temPlano ? h("div", { style: card },
           h("div", { style: rotulo }, "CANCELAMENTO"),
           b.cancelamento ? h(CancelConta, { c: b.cancelamento, studentName }) : pedidos === null ? h("div", { style: { fontSize: 14, color: CINZA } }, "Carregando...") : pendente ? h(React.Fragment, null,
@@ -559,6 +563,7 @@
       modal,
       h(PedidosAluno, { st }),
       h(Ficha, { st, setStudents, semHist: true }),
+      h(TrancamentoPainel, { st, setStudents }),
       h(CancelamentoPainel, { st, setStudents, assin }),
       b.cancelamento && !assin ? null : docBtn,
       h("div", { style: box },
@@ -583,7 +588,7 @@
 
   // Lista no Financeiro
   const Lista = ({ students, setStudents, nav }) => {
-    const ordem = { vencido: 0, vencendo: 1, sem: 2, vigente: 3, mensal: 4, cancelado: 5, encerrado: 6 };
+    const ordem = { vencido: 0, vencendo: 1, sem: 2, vigente: 3, mensal: 4, cancelado: 5, encerrado: 6, trancado: 3 };
     const lista = (students || []).filter((s) => (s.status || "ativo") === "ativo" && temContrato(s.billing)).map((s) => ({ s, sit: situacao(s.billing) }))
       .sort((a, b) => ordem[a.sit.k] - ordem[b.sit.k] || String(a.s.billing.contratoFim || "9").localeCompare(String(b.s.billing.contratoFim || "9")));
     const n = (k) => lista.filter((x) => x.sit.k === k).length;
@@ -1101,5 +1106,238 @@
       termo && assinado ? h("button", { type: "button", onClick: () => pdfTermo(termo, studentName), style: b2(true) }, "Baixar PDF do termo") : null);
   };
 
-  window.LongevusContrato = { MinhaConta, solicitacoes, PedidosAluno, baixarPdf, Aba, excluirAssinatura, BotaoExcluirAssinatura, AVISO_DIAS, TIPOS, TIPOS_OPTS, fimDe, doPlano, situacao, renovar, comPrazo, temContrato, Campos, Ficha, Lista, AvisoAluno, ModeloTermo, aplicarEncerramentos, limparFuturos, podeCobrar, CancelamentoPainel, termos, TERMO_PADRAO };
+  // ---------- Trancamento (cláusula 4.5: semestral e anual, até 30 dias/ano, taxa de 30%) ----------
+  const TRANC_MAX = 30, TRANC_TAXA = 0.3, TRANC_ANTEC = 7;
+  const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5) + 1;
+  const trancAtual = (b) => {
+    const t = b && b.trancamento;
+    const h0 = hoje();
+    return t && valida(t.inicio) && valida(t.fim) && t.fim >= h0 ? t : null;
+  };
+  const trancDiasUsados = (b) => {
+    const desde = somaDias(hoje(), -365);
+    return (b && b.trancamentos || []).filter((t) => valida(t.inicio) && valida(t.fim) && t.fim >= desde).reduce((a, t) => a + diasEntre(t.inicio, t.fim), 0);
+  };
+  const podeTrancar = (b) => !!(b && comPrazo(b) && (b.ativo || b.pendente) && !b.cortesia && !b.cancelamento);
+  const pedidosTranc = {
+    async pendentes() {
+      try {
+        const r = await fetch(LV_URL + "/rest/v1/pedidos_trancamento?select=*&data->>status=eq.pendente&order=created_at.desc", { headers: await cabecalhos() });
+        return r.ok ? await r.json() : [];
+      } catch (e) {
+        return [];
+      }
+    },
+    async doAluno(studentId) {
+      try {
+        const r = await fetch(LV_URL + "/rest/v1/pedidos_trancamento?select=*&student_id=eq." + encodeURIComponent(studentId) + "&order=created_at.desc", { headers: await cabecalhos() });
+        return r.ok ? await r.json() : [];
+      } catch (e) {
+        return [];
+      }
+    },
+    async criar(studentId, ownerId, dados) {
+      const row = { id: "pt" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), student_id: studentId, owner_id: ownerId, created_at: new Date().toISOString(), data: { ...dados, status: "pendente" } };
+      const r = await fetch(LV_URL + "/rest/v1/pedidos_trancamento", { method: "POST", headers: { ...await cabecalhos(), Prefer: "return=minimal" }, body: JSON.stringify(row) });
+      if (!r.ok) throw new Error("falha");
+      return row;
+    },
+    async atualizar(row, patch) {
+      const data = { ...(row.data || {}), ...patch };
+      if (typeof DB !== "undefined" && DB.save) await DB.save("pedidos_trancamento", row.id, data, row.student_id);
+      return { ...row, data };
+    }
+  };
+  // Valida um período de trancamento; devolve texto de erro ou ""
+  const erroTranc = (b, inicio, fim, exigirAntec) => {
+    if (!valida(inicio) || !valida(fim)) return "Preencha a data de saída e a de volta.";
+    if (fim < inicio) return "A volta precisa ser depois da saída.";
+    if (exigirAntec && inicio < somaDias(hoje(), TRANC_ANTEC)) return "O pedido precisa de " + TRANC_ANTEC + " dias de antecedência. A saída mais próxima é " + dataBR(somaDias(hoje(), TRANC_ANTEC)) + ".";
+    const resta = TRANC_MAX - trancDiasUsados(b);
+    if (diasEntre(inicio, fim) > resta) return "Restam " + Math.max(0, resta) + " dia(s) de trancamento no ano. Este período tem " + diasEntre(inicio, fim) + ".";
+    if (valida(b.contratoFim) && fim > b.contratoFim) return "O trancamento precisa terminar até o fim do contrato (" + dataBR(b.contratoFim) + ").";
+    return "";
+  };
+  const aplicarTranc = (st, setStudents, inicio, fim, pedidoId) => {
+    setStudents((l) => l.map((x) => {
+      if (x.id !== st.id) return x;
+      const xb = x.billing || {};
+      const t = { id: "tr" + Date.now().toString(36), inicio, fim, dias: diasEntre(inicio, fim), registradoEm: hoje(), pedidoId: pedidoId || null };
+      return { ...x, billing: { ...xb, trancamento: t, trancamentos: (xb.trancamentos || []).concat([t]) } };
+    }));
+  };
+  // Mensalidade que vence dentro de um trancamento sai com 30%; fora dele volta ao valor cheio
+  const ajustarTrancamentos = (students, pagamentos, setPagamentos) => {
+    const porAluno = {};
+    (students || []).forEach((s) => {
+      const tr = (s.billing && s.billing.trancamentos || []).filter((t) => valida(t.inicio) && valida(t.fim));
+      porAluno[s.id] = { tr, valor: Number(s.billing && s.billing.valor) || 0 };
+    });
+    const mud = {};
+    (pagamentos || []).forEach((pg) => {
+      if (pg.status !== "previsto" || pg.tipo !== "mensal" || !pg.dataPrevista || !porAluno[pg.studentId]) return;
+      const a = porAluno[pg.studentId];
+      const dentro = a.tr.some((t) => pg.dataPrevista >= t.inicio && pg.dataPrevista <= t.fim);
+      if (dentro && !pg.trancamento) {
+        const cheio = Number(pg.valorPrevisto) || a.valor;
+        mud[pg.id] = { trancamento: true, valorCheio: cheio, valorPrevisto: Math.round(cheio * TRANC_TAXA * 100) / 100, obs: ((pg.obs || "") + " Taxa de reserva de horário (trancamento).").trim() };
+      } else if (!dentro && pg.trancamento) {
+        mud[pg.id] = { trancamento: false, valorPrevisto: Number(pg.valorCheio) || a.valor, obs: String(pg.obs || "").replace(" Taxa de reserva de horário (trancamento).", "").replace("Taxa de reserva de horário (trancamento).", "").trim() };
+      }
+    });
+    const ids = Object.keys(mud);
+    if (!ids.length) return;
+    setPagamentos((l) => l.map((pg) => mud[pg.id] ? { ...pg, ...mud[pg.id] } : pg));
+  };
+
+  // Painel: pedidos, trancamento atual e registro manual
+  const TrancamentoPainel = ({ st, setStudents }) => {
+    const b = st && st.billing || {};
+    const [pedidos, setPedidos] = React.useState([]);
+    const [form, setForm] = React.useState(null);
+    const [erro, setErro] = React.useState("");
+    React.useEffect(() => {
+      let vivo = true;
+      pedidosTranc.doAluno(st.id).then((l) => vivo && setPedidos(l));
+      return () => {
+        vivo = false;
+      };
+    }, [st.id]);
+    const atual = trancAtual(b);
+    const pend = pedidos.filter((p) => p.data && p.data.status === "pendente");
+    if (!podeTrancar(b) && !atual && !pend.length) return null;
+    const usados = trancDiasUsados(b);
+    const valor = Number(b.valor) || 0;
+    const box = { background: "#fff", border: "1.5px solid #ddd6fe", borderRadius: 14, padding: "12px 14px", marginBottom: 12 };
+    const bt = (cor, cheio) => ({ flex: 1, width: "100%", marginTop: 8, border: cheio ? "none" : "1.5px solid " + cor + "55", background: cheio ? cor : "#fff", color: cheio ? "#fff" : cor, borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" });
+    const campoP = { width: "100%", boxSizing: "border-box", border: "1.5px solid #e2e8f0", borderRadius: 10, padding: "9px 10px", fontSize: 14, fontFamily: "inherit", background: "#fff", marginBottom: 10 };
+    const aprovar = async (p) => {
+      const e = erroTranc(b, p.data.inicio, p.data.fim, false);
+      if (e && !window.confirm(e + "\n\nAprovar mesmo assim?")) return;
+      if (!e && !window.confirm("Aprovar o trancamento de " + st.name + " de " + dataBR(p.data.inicio) + " a " + dataBR(p.data.fim) + "?\n\nA mensalidade que vencer nesse período sai com 30% do valor.")) return;
+      aplicarTranc(st, setStudents, p.data.inicio, p.data.fim, p.id);
+      const novo = await pedidosTranc.atualizar(p, { status: "aprovado", resolvidoEm: new Date().toISOString() });
+      setPedidos((l) => l.map((x) => x.id === p.id ? novo : x));
+    };
+    const recusar = async (p) => {
+      const motivo = window.prompt("Motivo da recusa (o aluno vê no app):", "");
+      if (motivo === null) return;
+      const novo = await pedidosTranc.atualizar(p, { status: "recusado", resposta: motivo, resolvidoEm: new Date().toISOString() });
+      setPedidos((l) => l.map((x) => x.id === p.id ? novo : x));
+    };
+    const destrancar = () => {
+      if (!window.confirm("Destrancar o plano de " + st.name + " hoje?\n\nO aluno volta ao valor cheio a partir da próxima mensalidade.")) return;
+      const fimNovo = somaDias(hoje(), -1) < atual.inicio ? null : somaDias(hoje(), -1);
+      setStudents((l) => l.map((x) => {
+        if (x.id !== st.id) return x;
+        const xb = x.billing || {};
+        const lista = (xb.trancamentos || []).map((t) => t.id === atual.id ? fimNovo ? { ...t, fim: fimNovo, dias: diasEntre(t.inicio, fimNovo), destrancadoEm: hoje() } : null : t).filter(Boolean);
+        const nb = { ...xb, trancamentos: lista };
+        delete nb.trancamento;
+        return { ...x, billing: nb };
+      }));
+    };
+    const salvarManual = () => {
+      const e = erroTranc(b, form.inicio, form.fim, false);
+      if (e) {
+        setErro(e);
+        return;
+      }
+      aplicarTranc(st, setStudents, form.inicio, form.fim, null);
+      setForm(null);
+    };
+    return h("div", { style: box },
+      h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
+        h("div", { style: { fontSize: 14, fontWeight: 800, color: "#0f172a" } }, "Trancamento"),
+        h("span", { style: { fontSize: 11, fontWeight: 700, color: "#6d28d9", background: "#ede9fe", borderRadius: 99, padding: "3px 9px" } }, usados + " de " + TRANC_MAX + " dias usados no ano")),
+      pend.map((p) => h("div", { key: p.id, style: { background: "#faf5ff", borderRadius: 10, padding: "10px 12px", marginTop: 10 } },
+        h("div", { style: { fontSize: 13, fontWeight: 700, color: "#0f172a" } }, "Pedido: " + dataBR(p.data.inicio) + " a " + dataBR(p.data.fim) + " (" + diasEntre(p.data.inicio, p.data.fim) + " dias)"),
+        h("div", { style: { fontSize: 12, color: "#64748b", marginTop: 3, lineHeight: 1.45 } }, "Enviado em " + new Date(p.created_at).toLocaleDateString("pt-BR") + (p.data.motivo ? " · " + p.data.motivo : "") + (valor ? " · taxa de " + moeda(valor * TRANC_TAXA) : "")),
+        h("div", { style: { display: "flex", gap: 8 } },
+          h("button", { type: "button", onClick: () => recusar(p), style: bt("#dc2626") }, "Recusar"),
+          h("button", { type: "button", onClick: () => aprovar(p), style: bt("#6d28d9", true) }, "Aprovar")))),
+      atual ? h(React.Fragment, null,
+        h("div", { style: { fontSize: 12.5, color: "#475569", marginTop: 8, lineHeight: 1.6 } },
+          (atual.inicio > hoje() ? "Trancamento agendado: " : "Plano trancado: ") + dataBR(atual.inicio) + " a " + dataBR(atual.fim) + " (" + atual.dias + " dias)", h("br"),
+          "Horário reservado. Mensalidade do período com taxa de " + (valor ? moeda(valor * TRANC_TAXA) : "30%") + "."),
+        h("button", { type: "button", onClick: destrancar, style: bt("#6d28d9") }, atual.inicio > hoje() ? "Cancelar trancamento agendado" : "Destrancar agora"))
+      : podeTrancar(b) && !form ? h("button", { type: "button", onClick: () => {
+        setErro("");
+        setForm({ inicio: hoje(), fim: somaDias(hoje(), Math.max(0, Math.min(TRANC_MAX - usados, TRANC_MAX) - 1)) });
+      }, style: bt("#6d28d9") }, "Trancar plano") : null,
+      form ? h("div", { style: { marginTop: 10 } },
+        h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } },
+          h("div", null, h("div", { style: rot }, "Saída"), h("input", { type: "date", value: form.inicio, onChange: (e) => setForm((f) => ({ ...f, inicio: e.target.value })), style: campoP })),
+          h("div", null, h("div", { style: rot }, "Volta (último dia trancado)"), h("input", { type: "date", value: form.fim, onChange: (e) => setForm((f) => ({ ...f, fim: e.target.value })), style: campoP }))),
+        valida(form.inicio) && valida(form.fim) && form.fim >= form.inicio ? h("div", { style: { fontSize: 12, color: "#64748b", marginBottom: 6 } }, diasEntre(form.inicio, form.fim) + " dias · restam " + Math.max(0, TRANC_MAX - usados) + " no ano") : null,
+        erro ? h("div", { style: { fontSize: 12.5, color: "#dc2626", marginBottom: 6 } }, erro) : null,
+        h("div", { style: { display: "flex", gap: 8 } },
+          h("button", { type: "button", onClick: () => setForm(null), style: bt("#64748b") }, "Voltar"),
+          h("button", { type: "button", onClick: salvarManual, style: bt("#6d28d9", true) }, "Registrar trancamento"))) : null);
+  };
+
+  // App do aluno: pedir trancamento (Minha conta)
+  const TrancConta = ({ b, studentId, ownerId, studentName, wa, prof }) => {
+    const [pedidos, setPedidos] = React.useState(null);
+    const [form, setForm] = React.useState(null);
+    const [erro, setErro] = React.useState("");
+    const [enviando, setEnviando] = React.useState(false);
+    React.useEffect(() => {
+      pedidosTranc.doAluno(studentId).then(setPedidos);
+    }, [studentId]);
+    const ESC = "#0F172A", CINZA = "#64748B";
+    const atual = trancAtual(b);
+    const usados = trancDiasUsados(b);
+    const resta = Math.max(0, TRANC_MAX - usados);
+    const pend = (pedidos || []).find((p) => p.data && p.data.status === "pendente");
+    const ultimo = (pedidos || []).find((p) => p.data && p.data.status === "recusado" && p.data.resolvidoEm && Date.now() - new Date(p.data.resolvidoEm).getTime() < 30 * 864e5);
+    const campoA = { width: "100%", boxSizing: "border-box", border: "1.5px solid #E2E8F0", borderRadius: 12, padding: "11px 12px", fontSize: 15, fontFamily: "inherit", background: "#fff", marginBottom: 10 };
+    const b2 = (prim) => ({ width: "100%", border: prim ? "none" : "1.5px solid #E2E8F0", background: prim ? "#6D28D9" : "#fff", color: prim ? "#fff" : ESC, borderRadius: 14, padding: "13px", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 10, fontFamily: "inherit" });
+    const valor = Number(b.valor) || 0;
+    const enviar = async () => {
+      const e = erroTranc(b, form.inicio, form.fim, true);
+      if (e) {
+        setErro(e);
+        return;
+      }
+      setEnviando(true);
+      setErro("");
+      try {
+        const row = await pedidosTranc.criar(studentId, ownerId, { inicio: form.inicio, fim: form.fim, motivo: String(form.motivo || "").trim(), nome: studentName || "", plano: b.plano || "" });
+        setPedidos((l) => [row, ...(l || [])]);
+        setForm(null);
+      } catch (er) {
+        setErro("Não consegui enviar agora. Verifique sua internet e tente de novo.");
+      }
+      setEnviando(false);
+    };
+    if (pedidos === null) return h("div", { style: { fontSize: 14, color: CINZA } }, "Carregando...");
+    if (atual) return h(React.Fragment, null,
+      h("div", { style: { fontSize: 15, fontWeight: 700, color: ESC } }, atual.inicio > hoje() ? "Trancamento aprovado" : "Plano trancado"),
+      h("div", { style: { fontSize: 13.5, color: CINZA, marginTop: 4, lineHeight: 1.5 } }, "De " + dataBR(atual.inicio) + " a " + dataBR(atual.fim) + ". Seu horário continua reservado, e a mensalidade do período fica em 30% do valor" + (valor ? " (" + moeda(valor * TRANC_TAXA) + ")" : "") + "."));
+    if (pend) return h(React.Fragment, null,
+      h("div", { style: { fontSize: 15, fontWeight: 700, color: ESC } }, "Pedido enviado"),
+      h("div", { style: { fontSize: 13.5, color: CINZA, marginTop: 4, lineHeight: 1.5 } }, "Você pediu para trancar de " + dataBR(pend.data.inicio) + " a " + dataBR(pend.data.fim) + ". O " + prof + " vai confirmar em breve."));
+    if (!form) return h(React.Fragment, null,
+      ultimo ? h("div", { style: { fontSize: 13, color: "#B91C1C", background: "#FEF2F2", borderRadius: 10, padding: "10px 12px", marginBottom: 10, lineHeight: 1.45 } }, "Seu último pedido não foi aprovado" + (ultimo.data.resposta ? ": " + ultimo.data.resposta : ".")) : null,
+      h("div", { style: { fontSize: 13.5, color: CINZA, lineHeight: 1.5 } }, "Vai viajar ou precisa de uma pausa? Você pode trancar o plano por até " + TRANC_MAX + " dias no ano, com " + TRANC_ANTEC + " dias de antecedência. Seu horário fica guardado e a mensalidade do período cai para 30% do valor" + (valor ? " (" + moeda(valor * TRANC_TAXA) + ")" : "") + "."),
+      h("div", { style: { fontSize: 13, color: ESC, fontWeight: 700, marginTop: 8 } }, "Disponível: " + resta + " dia(s)"),
+      resta > 0 ? h("button", { type: "button", onClick: () => {
+        const ini = somaDias(hoje(), TRANC_ANTEC);
+        setForm({ inicio: ini, fim: somaDias(ini, Math.min(resta, 14) - 1), motivo: "" });
+        setErro("");
+      }, style: b2(false) }, "Solicitar trancamento") : null);
+    return h(React.Fragment, null,
+      h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } },
+        h("div", null, h("div", { style: { fontSize: 12.5, fontWeight: 700, color: "#475569", marginBottom: 5 } }, "Saída"), h("input", { type: "date", min: somaDias(hoje(), TRANC_ANTEC), value: form.inicio, onChange: (e) => setForm((f) => ({ ...f, inicio: e.target.value })), style: campoA })),
+        h("div", null, h("div", { style: { fontSize: 12.5, fontWeight: 700, color: "#475569", marginBottom: 5 } }, "Último dia fora"), h("input", { type: "date", min: form.inicio, value: form.fim, onChange: (e) => setForm((f) => ({ ...f, fim: e.target.value })), style: campoA }))),
+      valida(form.inicio) && valida(form.fim) && form.fim >= form.inicio ? h("div", { style: { fontSize: 13, color: CINZA, marginBottom: 8 } }, diasEntre(form.inicio, form.fim) + " dia(s) de " + resta + " disponíveis") : null,
+      h("div", { style: { fontSize: 12.5, fontWeight: 700, color: "#475569", marginBottom: 5 } }, "Motivo (opcional)"),
+      h("input", { value: form.motivo, onChange: (e) => setForm((f) => ({ ...f, motivo: e.target.value })), placeholder: "Ex.: viagem de férias", style: campoA }),
+      erro ? h("div", { style: { fontSize: 13, color: "#DC2626", marginBottom: 6, lineHeight: 1.45 } }, erro) : null,
+      h("button", { type: "button", onClick: enviar, disabled: enviando, style: { ...b2(true), opacity: enviando ? 0.6 : 1 } }, enviando ? "Enviando..." : "Enviar pedido"),
+      h("button", { type: "button", onClick: () => setForm(null), style: b2(false) }, "Voltar"));
+  };
+
+  window.LongevusContrato = { MinhaConta, solicitacoes, PedidosAluno, baixarPdf, Aba, excluirAssinatura, BotaoExcluirAssinatura, AVISO_DIAS, TIPOS, TIPOS_OPTS, fimDe, doPlano, situacao, renovar, comPrazo, temContrato, Campos, Ficha, Lista, AvisoAluno, ModeloTermo, aplicarEncerramentos, limparFuturos, podeCobrar, ajustarTrancamentos, pedidosTranc, CancelamentoPainel, TrancamentoPainel, termos, TERMO_PADRAO };
 })();
