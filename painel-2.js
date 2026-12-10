@@ -14,7 +14,7 @@ const LvIcGrupo = ({ n, cor, t }) => React.createElement("svg", { width: t || 22
 // Cronômetro, séries e descanso do treino presencial (mesmo padrão do app do aluno)
 const pvHoje = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
 const pvSegDe = (e) => { if (!e || e === "—") return 0; const o = String(e).toLowerCase().replace(",", "."), m = o.match(/(\d+(?:\.\d+)?)/); if (!m) return 0; const a = parseFloat(m[1]); return /min/.test(o) ? Math.round(a * 60) : Math.round(a); };
-const pvHoldDe = (e) => /^\s*\d+\s*(s|seg|segundos)\s*$/i.test(String(e || "")) ? parseInt(e) : 0;
+const pvHoldDe = (e) => window.lvTempoDe ? window.lvTempoDe(e) : /^\s*\d+\s*(s|seg|segundos)\s*$/i.test(String(e || "")) ? parseInt(e) : 0;
 const pvFmt = (e) => { e = Math.max(0, Math.round(e)); const h = Math.floor(e / 3600), m = Math.floor(e % 3600 / 60), s = e % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0"); };
 const pvCrono = {
   ch: (k) => "pv_crono|" + (k || "") + "|" + pvHoje(),
@@ -77,27 +77,31 @@ const PvCronoBarra = ({ chave, oculto }) => {
     h("button", { type: "button", onClick: () => c.pausa ? pvCrono.retomar(chave) : pvCrono.pausar(chave), style: { background: c.pausa ? "#22c55e" : "#1e293b", color: "#fff", border: "none", borderRadius: 10, padding: "9px 14px", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" } }, c.pausa ? "▶ Retomar" : "⏸ Pausar")), modal);
 };
 const PvSeriesLinha = ({ item, nome, chave, done, onToggle }) => {
-  const h = React.createElement, n = Math.max(0, Math.min(10, parseInt(item && item.series) || 0)), seg = pvSegDe(item && item.descanso), ch = "pv_series|" + pvHoje() + "|" + chave;
+  const h = React.createElement, n = Math.max(0, Math.min(10, parseInt(item && item.series) || 0)), seg = pvSegDe(item && item.descanso), hold = pvHoldDe(item && item.reps), ch = "pv_series|" + pvHoje() + "|" + chave;
   const todas = () => Array.from({ length: n }, (_, i) => i);
   const [f, sf] = React.useState(() => { try { const v = JSON.parse(localStorage.getItem(ch) || "null"); if (Array.isArray(v)) return v; } catch (x) {} return done ? todas() : []; });
   React.useEffect(() => { try { localStorage.setItem(ch, JSON.stringify(f)); } catch (x) {} }, [f]);
   const pvMont = React.useRef(true);
   React.useEffect(() => { if (pvMont.current) { pvMont.current = false; if (!done && n && f.length >= n) { onToggle(); return; } } if (done && f.length < n) sf(todas()); else if (!done && n && f.length >= n) sf([]); }, [done]);
   React.useEffect(() => { const r = () => sf([]); window.addEventListener("pv-series-reset", r); return () => window.removeEventListener("pv-series-reset", r); }, []);
+  const [exec, setExec] = React.useState(null), tocRef = React.useRef(null);
   if (!n) return null;
-  const tocar = (i) => {
+  const tocar = (i, semDesc) => {
     const marc = f.indexOf(i) >= 0, nf = marc ? f.filter((x) => x !== i) : f.concat([i]);
     if (!marc && pvCrono.atual) { pvAudio(); pvCrono.iniciar(pvCrono.atual); }
+    if (!marc && !semDesc && hold > 0 && window.LvExecTempo) { setExec({ serie: i, id: Date.now() }); return; }
     sf(nf);
     if (nf.length >= n && !done) onToggle(); else if (nf.length < n && done) onToggle();
-    if (!marc && nf.length < n && seg > 0) pvCrono.abrir({ modo: "descanso", total: seg, rotulo: nome });
+    if (!semDesc && !marc && nf.length < n && seg > 0) pvCrono.abrir({ modo: "descanso", total: seg, rotulo: nome });
   };
+  tocRef.current = tocar;
   return h("div", { style: { marginTop: 10 } },
-    h("div", { style: { display: "grid", gridTemplateColumns: "repeat(" + Math.min(n, 4) + ",minmax(0,1fr))", gap: 7 } }, Array.from({ length: n }, (_, i) => { const ok = f.indexOf(i) >= 0; return h("button", { key: i, type: "button", onClick: () => tocar(i), style: { height: 44, borderRadius: 12, border: "1.5px solid " + (ok ? "#16a34a" : "#e2e8f0"), background: ok ? "#16a34a" : "#fff", color: ok ? "#fff" : "#0f172a", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" } }, (ok ? "✓ " : "") + "Série " + (i + 1)); })),
-    h("div", { style: { fontSize: 11.5, color: "#64748b", marginTop: 6 } }, f.length >= n ? "Exercício concluído. Toque numa série para desmarcar." : seg > 0 ? "Terminou a série? Toque nela. O descanso começa sozinho." : "Terminou a série? Toque nela."));
+    h("div", { style: { display: "grid", gridTemplateColumns: "repeat(" + Math.min(n, 4) + ",minmax(0,1fr))", gap: 7 } }, Array.from({ length: n }, (_, i) => { const ok = f.indexOf(i) >= 0; return h("button", { key: i, type: "button", onClick: () => tocar(i), style: { height: 44, borderRadius: 12, border: "1.5px solid " + (ok ? "#16a34a" : hold > 0 ? "#7dd3fc" : "#e2e8f0"), background: ok ? "#16a34a" : hold > 0 ? "#f0f9ff" : "#fff", color: ok ? "#fff" : hold > 0 ? "#0369a1" : "#0f172a", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" } }, (ok ? "✓ " : hold > 0 ? "▶ " : "") + "Série " + (i + 1)); })),
+    h("div", { style: { fontSize: 11.5, color: "#64748b", marginTop: 6 } }, f.length >= n ? "Exercício concluído. Toque numa série para desmarcar." : hold > 0 ? "Exercício por tempo: toque na série para contar " + window.lvTempoFmt(hold) + ", com 5 s para se posicionar." + (seg > 0 ? " O descanso entra sozinho." : "") : seg > 0 ? "Terminou a série? Toque nela. O descanso começa sozinho." : "Terminou a série? Toque nela."),
+    exec && window.LvExecTempo && h(window.LvExecTempo, { key: exec.id, nome, total: hold, desc: seg, serie: exec.serie, n, feitas: f, onMarcar: (i) => tocRef.current && tocRef.current(i, true), onClose: () => setExec(null) }));
 };
 const PvDescansoBtn = ({ item, nome }) => {
-  const h = React.createElement, a = pvSegDe(item.descanso), r = pvHoldDe(item.reps);
+  const h = React.createElement, a = pvSegDe(item.descanso), r = parseInt(item.series) > 0 ? 0 : pvHoldDe(item.reps);
   if (!a && !r) return null;
   const b = { border: "1.5px solid #e2e8f0", background: "#fff", color: "#0f172a", borderRadius: 9, padding: "7px 11px", fontSize: 12, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: 5 };
   return h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 9 } },
