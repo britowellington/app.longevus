@@ -2097,7 +2097,7 @@ function App() {
           setExerciciosBiblioteca(exb);
           LS.set("longevus_exercicios_biblioteca", exb);
         }
-        if (pln !== null) {
+        if (pln !== null && pln.length > 0) {
           setPlanos(pln);
           LS.set("longevus_planos", pln);
         }
