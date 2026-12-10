@@ -994,6 +994,7 @@ const CardioGuiado = ({cfg, info, onFim, onSair}) => {
   const [fim,setFim] = useState(false);
   const ultFase = React.useRef(0);
   useTick(!fim && !st.pausa, 250);
+  useEffect(()=>window.LvTela?window.LvTela.segurar("cardio"):undefined,[]);
   const el = Math.min(total, (st.acc + (st.pausa?0:Date.now()-st.ini))/1000);
   let idx=0, ini=0; while(idx<fases.length-1 && el>=ini+fases[idx].seg){ ini+=fases[idx].seg; idx++; }
   const fase = fases[idx], restFase = Math.max(0, ini+fase.seg-el), prox = fases[idx+1];
