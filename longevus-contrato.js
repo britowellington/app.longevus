@@ -464,6 +464,9 @@
               h("div", { style: { fontSize: 13, color: "#334155", whiteSpace: "pre-wrap", background: "#F8FAFC", borderRadius: 12, padding: "14px", lineHeight: 1.55, maxHeight: 360, overflowY: "auto" } }, ad.textoAssinado || ""),
               ad.assinaturaImg ? h("img", { src: ad.assinaturaImg, alt: "Sua assinatura", style: { width: "100%", maxWidth: 320, display: "block", margin: "10px auto 0", border: "1.5px solid #E2E8F0", borderRadius: 10, background: "#fff" } }) : null) : null,
             btn("Baixar PDF", () => baixarPdf(assin, studentName), true))),
+        temPlano && !b.cancelamento ? h("div", { style: card },
+          h("div", { style: rotulo }, "MUDAR DE PLANO"),
+          h(MudancaConta, { b, studentId, ownerId, studentName, prof })) : null,
         podeTrancar(b) || trancAtual(b) ? h("div", { style: card },
           h("div", { style: rotulo }, "TRANCAR PLANO"),
           h(TrancConta, { b, studentId, ownerId, studentName, prof })) : null,
@@ -563,6 +566,7 @@
       modal,
       h(PedidosAluno, { st }),
       h(Ficha, { st, setStudents, semHist: true }),
+      h(MudancaPainel, { st, setStudents, assin }),
       h(TrancamentoPainel, { st, setStudents }),
       h(CancelamentoPainel, { st, setStudents, assin }),
       b.cancelamento && !assin ? null : docBtn,
@@ -610,7 +614,9 @@
   };
 
   // Aviso no app do aluno (30 dias antes do término e depois de vencido)
-  const AvisoAluno = (p) => p.billing && p.billing.cancelamento ? h(CancelAluno, p) : h(AvisoRenov, p);
+  const AvisoAluno = (p) => h(React.Fragment, null,
+    p.billing && p.billing.mudanca && p.billing.mudanca.termoId && !p.billing.mudanca.cancelada && !p.billing.cancelamento ? h(AditivoAluno, p) : null,
+    p.billing && p.billing.cancelamento ? h(CancelAluno, p) : h(AvisoRenov, p));
   const AvisoRenov = ({ billing, profPix, studentName }) => {
     const b = billing;
     const [fechado, setFechado] = React.useState(() => {
@@ -664,16 +670,17 @@
       if (typeof DB === "undefined" || !DB.save) return false;
       return DB.save("termos_cancelamento", id, data, studentId);
     },
-    async modelo() {
+    async modelo(chave, padrao) {
+      const pad = padrao || TERMO_PADRAO;
       try {
-        const r = await fetch(LV_URL + "/rest/v1/termos_cancelamento?select=*&student_id=eq.__modelo__&limit=1", { headers: await cabecalhos() });
+        const r = await fetch(LV_URL + "/rest/v1/termos_cancelamento?select=*&student_id=eq." + (chave || "__modelo__") + "&limit=1", { headers: await cabecalhos() });
         const rows = r.ok ? await r.json() : [];
-        return rows[0] && rows[0].data && rows[0].data.texto || TERMO_PADRAO;
+        return rows[0] && rows[0].data && rows[0].data.texto || pad;
       } catch (e) {
-        return TERMO_PADRAO;
+        return pad;
       }
     },
-    async salvarModelo(texto) {
+    async salvarModelo(texto, chave, prefixo) {
       let uid = "";
       try {
         const r = await window.__LV_SUPA.auth.getSession();
@@ -686,7 +693,7 @@
         }
       }
       if (!uid) return false;
-      return termos.salvar("tcm-" + uid, { tipo: "modelo", texto }, "__modelo__");
+      return termos.salvar((prefixo || "tcm-") + uid, { tipo: "modelo", texto }, chave || "__modelo__");
     },
     async assinarAluno(id, assinatura) {
       const r = await fetch(LV_URL + "/rest/v1/rpc/rpc_assinar_termo_cancelamento", { method: "POST", headers: await cabecalhos(), body: JSON.stringify({ p_id: id, p_assinatura: assinatura }) });
@@ -694,10 +701,10 @@
       return r.json();
     }
   };
-  const pdfTermo = (termo, nomeAluno) => {
+  const pdfTermo = (termo, nomeAluno, prefixo) => {
     const d = termo && termo.data || {};
     const a = d.assinatura || {};
-    baixarPdf({ created_at: d.assinadoEm || "", data: { textoAssinado: d.texto || "", nomeDigitado: a.nomeDigitado || nomeAluno || "", cpf: a.cpf || "", assinaturaImg: a.assinaturaImg || "" } }, nomeAluno, "termo-cancelamento");
+    baixarPdf({ created_at: d.assinadoEm || "", data: { textoAssinado: d.texto || "", nomeDigitado: a.nomeDigitado || nomeAluno || "", cpf: a.cpf || "", assinaturaImg: a.assinaturaImg || "" } }, nomeAluno, prefixo || "termo-cancelamento");
   };
 
   // Campo de assinatura com o dedo
@@ -767,7 +774,7 @@
   };
 
   // Leitura e assinatura do termo (usado no app do aluno e no celular do professor)
-  const TermoAssinar = ({ termo, nomePadrao, cpfPadrao, onAssinar, onDepois, rotuloDepois }) => {
+  const TermoAssinar = ({ termo, nomePadrao, cpfPadrao, onAssinar, onDepois, rotuloDepois, rotuloAceite }) => {
     const d = termo && termo.data || {};
     const [nome, setNome] = React.useState(nomePadrao || d.nomeAluno || "");
     const [cpf, setCpf] = React.useState(cpfPadrao || d.cpf || "");
@@ -797,7 +804,7 @@
       h(AssinaturaPad, { onChange: setImg }),
       h("label", { style: { display: "flex", gap: 10, alignItems: "flex-start", marginTop: 12, fontSize: 13.5, color: "#334155", lineHeight: 1.45, cursor: "pointer" } },
         h("input", { type: "checkbox", checked: ok, onChange: (e) => setOk(e.target.checked), style: { width: 20, height: 20, marginTop: 1, accentColor: "#FF5603", flexShrink: 0 } }),
-        "Li o termo e concordo com o cancelamento nas condições acima."),
+        rotuloAceite || "Li o termo e concordo com o cancelamento nas condições acima."),
       erro ? h("div", { style: { fontSize: 13, color: "#dc2626", marginTop: 8 } }, erro) : null,
       h("button", { type: "button", onClick: assinar, disabled: !pode, style: { width: "100%", marginTop: 14, border: "none", background: "#FF5603", color: "#fff", borderRadius: 14, padding: "14px", fontSize: 15, fontWeight: 800, cursor: pode ? "pointer" : "default", opacity: pode ? 1 : 0.5, fontFamily: "inherit" } }, salvando ? "Salvando..." : "Assinar termo"),
       onDepois ? h("button", { type: "button", onClick: onDepois, style: { width: "100%", marginTop: 8, border: "1.5px solid #e2e8f0", background: "#fff", color: "#475569", borderRadius: 14, padding: "12px", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, rotuloDepois || "Assinar depois") : null);
@@ -947,32 +954,33 @@
   };
 
   // Contrato › Modelos: texto do termo de cancelamento
-  const ModeloTermo = () => {
+  const ModeloTermo = ({ chave, prefixo, padrao, titulo, sub, vars } = {}) => {
+    const PAD = padrao || TERMO_PADRAO;
     const [txt, setTxt] = React.useState(null);
     const [aberto, setAberto] = React.useState(false);
     const [msg, setMsg] = React.useState("");
     React.useEffect(() => {
-      if (aberto && txt === null) termos.modelo().then(setTxt);
+      if (aberto && txt === null) termos.modelo(chave, PAD).then(setTxt);
     }, [aberto]);
     const salvar = async () => {
-      const ok = await termos.salvarModelo(txt);
+      const ok = await termos.salvarModelo(txt, chave, prefixo);
       setMsg(ok ? "Modelo salvo." : "Não consegui salvar. Tente de novo.");
     };
     return h("div", { style: { background: "#fff", border: "1.5px solid #fecaca", borderRadius: 14, padding: "14px 16px", marginBottom: 16 } },
       h("div", { onClick: () => setAberto((a) => !a), style: { display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" } },
         h("div", null,
-          h("div", { style: { fontWeight: 700, fontSize: 14, color: "#0f172a" } }, "Termo de cancelamento"),
-          h("div", { style: { fontSize: 11, color: "#94a3b8", marginTop: 2 } }, "Usado ao cancelar o plano de um aluno")),
+          h("div", { style: { fontWeight: 700, fontSize: 14, color: "#0f172a" } }, titulo || "Termo de cancelamento"),
+          h("div", { style: { fontSize: 11, color: "#94a3b8", marginTop: 2 } }, sub || "Usado ao cancelar o plano de um aluno")),
         h("span", { style: { color: "#94a3b8", fontSize: 18 } }, aberto ? "˅" : "›")),
       aberto ? txt === null ? h("div", { style: { fontSize: 13, color: "#94a3b8", marginTop: 10 } }, "Carregando...") : h("div", { style: { marginTop: 10 } },
-        h("div", { style: { fontSize: 11, color: "#94a3b8", marginBottom: 8, lineHeight: 1.5 } }, "Preenchidos sozinhos: " + VARS_TERMO.join(", ")),
+        h("div", { style: { fontSize: 11, color: "#94a3b8", marginBottom: 8, lineHeight: 1.5 } }, "Preenchidos sozinhos: " + (vars || VARS_TERMO).join(", ")),
         h("textarea", { value: txt, onChange: (e) => {
           setTxt(e.target.value);
           setMsg("");
         }, rows: 14, style: { width: "100%", boxSizing: "border-box", padding: "12px 14px", borderRadius: 9, border: "1.5px solid #e2e8f0", background: "#f8fafc", fontSize: 13, fontFamily: "inherit", resize: "vertical", lineHeight: 1.5 } }),
         h("div", { style: { display: "flex", gap: 8, marginTop: 8 } },
           h("button", { type: "button", onClick: () => {
-            setTxt(TERMO_PADRAO);
+            setTxt(PAD);
             setMsg("");
           }, style: { flex: 1, border: "1.5px solid #e2e8f0", background: "#fff", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, color: "#64748b", cursor: "pointer" } }, "Restaurar padrão"),
           h("button", { type: "button", onClick: salvar, style: { flex: 1, border: "none", background: "#FF5603", color: "#fff", borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, cursor: "pointer" } }, "Salvar")),
@@ -1340,5 +1348,370 @@
       h("button", { type: "button", onClick: () => setForm(null), style: b2(false) }, "Voltar"));
   };
 
-  window.LongevusContrato = { MinhaConta, solicitacoes, PedidosAluno, baixarPdf, Aba, excluirAssinatura, BotaoExcluirAssinatura, AVISO_DIAS, TIPOS, TIPOS_OPTS, fimDe, doPlano, situacao, renovar, comPrazo, temContrato, Campos, Ficha, Lista, AvisoAluno, ModeloTermo, aplicarEncerramentos, limparFuturos, podeCobrar, ajustarTrancamentos, pedidosTranc, CancelamentoPainel, TrancamentoPainel, termos, TERMO_PADRAO };
+  // ---------- Mudança de plano (cláusula 4.6): upgrade na hora com proporcional, downgrade com 30 dias, contrato novo e aditivo ----------
+  const ADITIVO_PADRAO = "TERMO ADITIVO DE MUDANÇA DE PLANO\n\nEu, {nome}, CPF {cpf}, e Wellington Brito, Personal Trainer, CREF 089836-G/SP, acordamos a mudança do meu plano, conforme a cláusula 4.6 do contrato.\n\n1. Plano anterior: {plano_anterior}, {valor_anterior} por mês.\n\n2. Novo plano: {plano_novo}, {valor_novo} por mês, a partir de {data_inicio}.\n\n3. {regra_cobranca}\n\n4. Inicia-se nova vigência contratual ({tipo_contrato}) a partir de {data_inicio}{data_fim_txt}.\n\n5. As demais cláusulas do contrato permanecem inalteradas.\n\nSão Bernardo do Campo, {data}.";
+  const VARS_ADITIVO = ["{nome}", "{cpf}", "{plano_anterior}", "{valor_anterior}", "{plano_novo}", "{valor_novo}", "{data_inicio}", "{regra_cobranca}", "{tipo_contrato}", "{data_fim_txt}", "{data}"];
+  const num = (v) => Number(String(v == null ? "" : v).replace(",", ".")) || 0;
+  const moedaZ = (v) => num(v) > 0 ? moeda(v) : "R$ 0,00";
+  const proxVenc = (b, v) => typeof proximoVencimentoMensal === "function" ? proximoVencimentoMensal(b, v) : somaDias(v, 30);
+  // Quando a mudança vale e quanto custa o proporcional
+  const calcMudanca = (b, novoValor, dataPedido) => {
+    const atual = num(b.valor), novo = num(novoValor);
+    const up = novo > atual;
+    if (up) {
+      const v = valida(b.vencimento) && b.vencimento > dataPedido ? b.vencimento : null;
+      const dias = v ? diasEntre(dataPedido, v) - 1 : 0;
+      const prop = v ? Math.round((novo - atual) * Math.min(dias, 30) / 30 * 100) / 100 : 0;
+      return { up, efetivaEm: dataPedido, dias, proporcional: prop, ateVenc: v };
+    }
+    const limite = somaDias(dataPedido, 30);
+    let v = valida(b.vencimento) ? b.vencimento : limite, g = 0;
+    while (v < limite && g < 24) {
+      v = proxVenc(b, v);
+      g++;
+    }
+    return { up, efetivaEm: v, dias: 0, proporcional: 0, ateVenc: null };
+  };
+  const aplicarNoBilling = (xb, m) => {
+    const hist = (xb.contratoHistorico || []).concat(valida(xb.contratoInicio) || xb.plano ? [{ tipo: xb.contratoTipo || "mensal", inicio: xb.contratoInicio || "", fim: somaDias(m.efetivaEm, -1), plano: xb.plano || "", valor: xb.valor || "", mudancaEm: m.efetivaEm }] : []);
+    return { ...xb, plano: m.para.plano, valor: String(m.para.valor), contratoTipo: m.para.tipo, contratoInicio: m.efetivaEm, contratoFim: fimDe(m.efetivaEm, m.para.tipo), contratoHistorico: hist, mudanca: { ...(xb.mudanca && xb.mudanca.id === m.id ? xb.mudanca : m), aplicado: true } };
+  };
+  const pedidosMud = {
+    async pendentes() {
+      try {
+        const r = await fetch(LV_URL + "/rest/v1/pedidos_mudanca?select=*&data->>status=eq.pendente&order=created_at.desc", { headers: await cabecalhos() });
+        return r.ok ? await r.json() : [];
+      } catch (e) {
+        return [];
+      }
+    },
+    async doAluno(studentId) {
+      try {
+        const r = await fetch(LV_URL + "/rest/v1/pedidos_mudanca?select=*&student_id=eq." + encodeURIComponent(studentId) + "&order=created_at.desc", { headers: await cabecalhos() });
+        return r.ok ? await r.json() : [];
+      } catch (e) {
+        return [];
+      }
+    },
+    async criar(studentId, ownerId, dados) {
+      const row = { id: "pm" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), student_id: studentId, owner_id: ownerId, created_at: new Date().toISOString(), data: { ...dados, status: "pendente" } };
+      const r = await fetch(LV_URL + "/rest/v1/pedidos_mudanca", { method: "POST", headers: { ...await cabecalhos(), Prefer: "return=minimal" }, body: JSON.stringify(row) });
+      if (!r.ok) throw new Error("falha");
+      return row;
+    },
+    async atualizar(row, patch) {
+      const data = { ...(row.data || {}), ...patch };
+      if (typeof DB !== "undefined" && DB.save) await DB.save("pedidos_mudanca", row.id, data, row.student_id);
+      return { ...row, data };
+    }
+  };
+  const catalogoPlanos = async () => {
+    if (window.__lvPlanos && window.__lvPlanos.length) return window.__lvPlanos;
+    try {
+      const r = await fetch(LV_URL + "/rest/v1/planos?select=*&order=created_at.asc", { headers: await cabecalhos() });
+      return r.ok ? (await r.json()).map((x) => x.data) : [];
+    } catch (e) {
+      return [];
+    }
+  };
+
+  // Efeito do painel: aplica downgrade no dia, ajusta mensalidades e lança o proporcional do upgrade
+  const aplicarMudancas = (students, setStudents, pagamentos, setPagamentos) => {
+    const h0 = hoje();
+    const novosPg = [], mudPg = {}, mudSt = {};
+    (students || []).forEach((s) => {
+      const m = s.billing && s.billing.mudanca;
+      if (!m || !m.id) return;
+      if (m.cancelada) {
+        (pagamentos || []).forEach((pg) => {
+          if (pg.studentId === s.id && pg.status === "previsto" && pg.mudancaId === m.id && pg.valorAntesMudanca != null) mudPg[pg.id] = { valorPrevisto: pg.valorAntesMudanca, plano: pg.planoAntesMudanca || pg.plano, mudancaId: null };
+        });
+        mudSt[s.id] = (xb) => {
+          const nb = { ...xb };
+          delete nb.mudanca;
+          return nb;
+        };
+        return;
+      }
+      if (m.up && m.proporcional > 0 && !m.proporcionalLancado) {
+        novosPg.push({ id: "pg" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), studentId: s.id, tipo: "avulso", plano: m.para.plano, dataPrevista: m.efetivaEm, valorPrevisto: m.proporcional, dataPagamento: null, valorPago: null, status: "previsto", origem: "mudanca", agendaEntryId: null, obs: "Diferença proporcional da mudança de plano (" + m.dias + " dias)", createdAt: h0 });
+        mudSt[s.id] = (xb) => ({ ...xb, mudanca: { ...xb.mudanca, proporcionalLancado: true } });
+      }
+      (pagamentos || []).forEach((pg) => {
+        if (pg.studentId !== s.id || pg.status !== "previsto" || pg.tipo !== "mensal" || !pg.dataPrevista || pg.trancamento) return;
+        const entra = m.up ? pg.dataPrevista > m.efetivaEm : pg.dataPrevista >= m.efetivaEm;
+        if (entra && pg.mudancaId !== m.id) mudPg[pg.id] = { valorPrevisto: num(m.para.valor), plano: m.para.plano, mudancaId: m.id, valorAntesMudanca: pg.valorPrevisto, planoAntesMudanca: pg.plano };
+      });
+      if (!m.aplicado && m.efetivaEm <= h0) {
+        const ant = mudSt[s.id];
+        mudSt[s.id] = (xb) => aplicarNoBilling(ant ? ant(xb) : xb, m);
+      }
+    });
+    if (novosPg.length || Object.keys(mudPg).length) setPagamentos((l) => l.map((pg) => mudPg[pg.id] ? { ...pg, ...mudPg[pg.id] } : pg).concat(novosPg));
+    if (Object.keys(mudSt).length) setStudents((l) => l.map((x) => mudSt[x.id] ? { ...x, billing: mudSt[x.id](x.billing || {}) } : x));
+  };
+
+  // Painel: pedidos, mudança agendada, aditivo e registro manual
+  const MudancaPainel = ({ st, setStudents, assin }) => {
+    const b = st && st.billing || {};
+    const m = b.mudanca;
+    const [pedidos, setPedidos] = React.useState([]);
+    const [planos, setPlanos] = React.useState([]);
+    const [form, setForm] = React.useState(null);
+    const [modeloTxt, setModeloTxt] = React.useState(null);
+    const [editTexto, setEditTexto] = React.useState(null);
+    const [salvando, setSalvando] = React.useState(false);
+    const [termo, setTermo] = React.useState(undefined);
+    const [modal, setModal] = React.useState(null);
+    React.useEffect(() => {
+      let vivo = true;
+      pedidosMud.doAluno(st.id).then((l) => vivo && setPedidos(l));
+      catalogoPlanos().then((l) => vivo && setPlanos((l || []).filter((p) => p && p.nome)));
+      return () => {
+        vivo = false;
+      };
+    }, [st.id]);
+    const carregarTermo = () => {
+      if (m && m.termoId) termos.porId(m.termoId).then(setTermo);
+      else setTermo(null);
+    };
+    React.useEffect(carregarTermo, [m && m.termoId]);
+    if (b.cancelamento || !temContrato(b)) return null;
+    const pend = pedidos.filter((p) => p.data && p.data.status === "pendente");
+    const ad = assin && assin.data || {};
+    const box = { background: "#fff", border: "1.5px solid #bfdbfe", borderRadius: 14, padding: "12px 14px", marginBottom: 12 };
+    const bt = (cor, cheio) => ({ flex: 1, width: "100%", marginTop: 8, border: cheio ? "none" : "1.5px solid " + cor + "55", background: cheio ? cor : "#fff", color: cheio ? "#fff" : cor, borderRadius: 10, padding: "10px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" });
+    const campoP = { width: "100%", boxSizing: "border-box", border: "1.5px solid #e2e8f0", borderRadius: 10, padding: "9px 10px", fontSize: 14, fontFamily: "inherit", background: "#fff", marginBottom: 10 };
+    const calc = form ? calcMudanca(b, form.valor, form.dataPedido) : null;
+    const vars = (f, c) => ({
+      nome: ad.nomeDigitado || st.name || "",
+      cpf: ad.cpf || st.cpf || "",
+      plano_anterior: b.plano || "atual",
+      valor_anterior: moedaZ(b.valor),
+      plano_novo: f.plano,
+      valor_novo: moedaZ(f.valor),
+      data_inicio: dataBR(c.efetivaEm),
+      regra_cobranca: c.up ? c.proporcional > 0 ? "Por se tratar de mudança para plano de maior valor, o novo valor vale a partir de " + dataBR(c.efetivaEm) + ", e será cobrada a diferença proporcional de " + moeda(c.proporcional) + ", referente a " + c.dias + " dia(s) até " + dataBR(c.ateVenc) + "." : "Por se tratar de mudança para plano de maior valor, o novo valor vale a partir de " + dataBR(c.efetivaEm) + "." : "Por se tratar de mudança para plano de menor valor, solicitada em " + dataBR(f.dataPedido) + ", o novo valor passa a valer a partir da mensalidade com vencimento em " + dataBR(c.efetivaEm) + ". Até lá, permanece o valor atual.",
+      tipo_contrato: (TIPOS[f.tipo] || TIPOS.mensal).rot.toLowerCase(),
+      data_fim_txt: fimDe(c.efetivaEm, f.tipo) ? " até " + dataBR(fimDe(c.efetivaEm, f.tipo)) : ", com renovação mensal",
+      data: dataBR(hoje())
+    });
+    const texto = form && modeloTxt !== null ? editTexto !== null ? editTexto : preencherTermo(modeloTxt, vars(form, calc)) : "";
+    const abrir = async (ped) => {
+      const p0 = ped ? planos.find((p) => p.nome === ped.data.plano) : null;
+      setForm({ pedido: ped || null, plano: ped ? ped.data.plano : "", valor: ped ? String(ped.data.valor || (p0 && p0.valor) || "") : "", tipo: b.contratoTipo || "mensal", dataPedido: ped ? iso(new Date(ped.created_at)) : hoje() });
+      setEditTexto(null);
+      setModeloTxt(await termos.modelo("__modelo_aditivo__", ADITIVO_PADRAO));
+    };
+    const escolherPlano = (nome) => {
+      const p = planos.find((x) => x.nome === nome);
+      setForm((f) => ({ ...f, plano: nome, valor: p ? String(num(p.valor)) : f.valor }));
+      setEditTexto(null);
+    };
+    const confirmar = async () => {
+      if (!form.plano) {
+        alert("Escolha o novo plano.");
+        return;
+      }
+      if (num(form.valor) === num(b.valor) && form.plano === b.plano) {
+        alert("O plano e o valor são os mesmos de hoje.");
+        return;
+      }
+      const c = calc;
+      const msg = (c.up ? "Upgrade" : "Downgrade") + " de " + st.name + ":\n" + (b.plano || "plano atual") + " " + moedaZ(b.valor) + " → " + form.plano + " " + moedaZ(form.valor) + "\n\nVale a partir de " + dataBR(c.efetivaEm) + (c.proporcional > 0 ? "\nDiferença proporcional: " + moeda(c.proporcional) : "") + "\nNovo contrato " + (TIPOS[form.tipo] || TIPOS.mensal).rot.toLowerCase() + " a partir dessa data.\n\nConfirmar?";
+      if (!window.confirm(msg)) return;
+      setSalvando(true);
+      const tid = "ta" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const ok = await termos.salvar(tid, { tipo: "aditivo", status: "pendente", texto, nomeAluno: ad.nomeDigitado || st.name || "", cpf: ad.cpf || st.cpf || "", criadoEm: new Date().toISOString() }, st.id);
+      if (!ok) {
+        setSalvando(false);
+        alert("Não consegui salvar o aditivo. Verifique a conexão e tente de novo.");
+        return;
+      }
+      const mud = { id: "md" + Date.now().toString(36), up: c.up, de: { plano: b.plano || "", valor: b.valor || "", tipo: b.contratoTipo || "" }, para: { plano: form.plano, valor: String(num(form.valor)), tipo: form.tipo }, dataPedido: form.dataPedido, efetivaEm: c.efetivaEm, dias: c.dias, proporcional: c.proporcional, proporcionalLancado: false, aplicado: false, termoId: tid, registradoEm: hoje(), pedidoId: form.pedido ? form.pedido.id : null };
+      setStudents((l) => l.map((x) => {
+        if (x.id !== st.id) return x;
+        const xb = { ...(x.billing || {}), mudanca: mud };
+        return { ...x, billing: mud.efetivaEm <= hoje() ? aplicarNoBilling(xb, mud) : xb };
+      }));
+      if (form.pedido) {
+        const novo = await pedidosMud.atualizar(form.pedido, { status: "aprovado", resolvidoEm: new Date().toISOString() });
+        setPedidos((l) => l.map((x) => x.id === novo.id ? novo : x));
+      }
+      setSalvando(false);
+      setForm(null);
+    };
+    const recusar = async (p) => {
+      const motivo = window.prompt("Motivo da recusa (o aluno vê no app):", "");
+      if (motivo === null) return;
+      const novo = await pedidosMud.atualizar(p, { status: "recusado", resposta: motivo, resolvidoEm: new Date().toISOString() });
+      setPedidos((l) => l.map((x) => x.id === p.id ? novo : x));
+    };
+    const cancelarAgendada = async () => {
+      if (!window.confirm("Cancelar a mudança agendada para " + dataBR(m.efetivaEm) + "?\n\nO plano e as mensalidades continuam como estão hoje, e o aditivo é revogado.")) return;
+      if (termo && termo.id) await termos.salvar(termo.id, { ...(termo.data || {}), status: "revogado", revogadoEm: new Date().toISOString() }, st.id);
+      setStudents((l) => l.map((x) => x.id === st.id ? { ...x, billing: { ...x.billing, mudanca: { ...x.billing.mudanca, cancelada: true } } } : x));
+    };
+    const assinarAqui = async (a) => {
+      const novo = { ...(termo && termo.data || {}), status: "assinado", assinatura: a, assinadoEm: new Date().toISOString(), assinadoOnde: "presencial" };
+      const ok = await termos.salvar(termo.id, novo, st.id);
+      if (!ok) throw new Error("falha");
+      setTermo({ ...termo, data: novo });
+      setModal(null);
+    };
+    const td = termo && termo.data || {};
+    const assinado = td.status === "assinado";
+    const mostrarMud = m && !m.cancelada && (!m.aplicado || termo && td.status === "pendente" || m.registradoEm && diasEntre(m.registradoEm, hoje()) <= 30);
+    return h("div", { style: box },
+      h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
+        h("div", { style: { fontSize: 14, fontWeight: 800, color: "#0f172a" } }, "Mudança de plano"),
+        mostrarMud && termo !== undefined ? h("span", { style: { fontSize: 11, fontWeight: 700, borderRadius: 99, padding: "3px 9px", color: assinado ? "#15803d" : "#b45309", background: assinado ? "#dcfce7" : "#fef3c7" } }, !termo ? "Sem aditivo" : assinado ? "Aditivo assinado" : td.status === "revogado" ? "Aditivo revogado" : "Aditivo pendente") : null),
+      pend.map((p) => h("div", { key: p.id, style: { background: "#eff6ff", borderRadius: 10, padding: "10px 12px", marginTop: 10 } },
+        h("div", { style: { fontSize: 13, fontWeight: 700, color: "#0f172a" } }, "Pedido: " + (p.data.planoAtual || b.plano || "atual") + " → " + p.data.plano + " (" + moedaZ(p.data.valor) + ")"),
+        h("div", { style: { fontSize: 12, color: "#64748b", marginTop: 3 } }, "Enviado em " + new Date(p.created_at).toLocaleDateString("pt-BR") + (p.data.obs ? " · " + p.data.obs : "")),
+        h("div", { style: { display: "flex", gap: 8 } },
+          h("button", { type: "button", onClick: () => recusar(p), style: bt("#dc2626") }, "Recusar"),
+          h("button", { type: "button", onClick: () => abrir(p), style: bt("#1d4ed8", true) }, "Aprovar")))),
+      mostrarMud ? h("div", { style: { fontSize: 12.5, color: "#475569", marginTop: 8, lineHeight: 1.6 } },
+        (m.up ? "Upgrade" : "Downgrade") + ": " + (m.de.plano || "plano anterior") + " " + moedaZ(m.de.valor) + " → " + m.para.plano + " " + moedaZ(m.para.valor), h("br"),
+        (m.aplicado ? "Em vigor desde " : "Agendado para ") + dataBR(m.efetivaEm) + (m.proporcional > 0 ? " · proporcional de " + moeda(m.proporcional) + " lançado" : "")) : null,
+      mostrarMud && !m.aplicado ? h("button", { type: "button", onClick: cancelarAgendada, style: bt("#64748b") }, "Cancelar mudança agendada") : null,
+      mostrarMud && termo && !assinado && td.status === "pendente" ? h("button", { type: "button", onClick: () => setModal("assinar"), style: bt("#FF5603", true) }, "Assinar aditivo agora no meu celular") : null,
+      mostrarMud && termo ? h("div", { style: { display: "flex", gap: 8 } },
+        h("button", { type: "button", onClick: () => setModal("ver"), style: bt("#334155") }, "Ver aditivo"),
+        assinado ? h("button", { type: "button", onClick: () => pdfTermo(termo, st.name, "termo-aditivo"), style: bt("#334155") }, "Baixar PDF") : h("button", { type: "button", onClick: carregarTermo, style: bt("#334155") }, "Atualizar")) : null,
+      !form && !(m && !m.aplicado && !m.cancelada) ? h("button", { type: "button", onClick: () => abrir(null), style: bt("#1d4ed8") }, "Mudar plano (upgrade ou downgrade)") : null,
+      form ? h(Modal, { title: "Mudar plano", onClose: () => setForm(null) },
+        h("div", { style: { fontSize: 12.5, color: "#64748b", lineHeight: 1.45, marginBottom: 12 } }, "Plano atual: " + (b.plano || "sem nome") + " · " + moedaZ(b.valor) + (valida(b.vencimento) ? " · vence " + dataBR(b.vencimento) : "")),
+        h("div", { style: rot }, "Novo plano"),
+        h("select", { value: form.plano, onChange: (e) => escolherPlano(e.target.value), style: campoP }, [h("option", { key: "", value: "" }, "Selecione")].concat(planos.map((p) => h("option", { key: p.id || p.nome, value: p.nome }, p.nome + (num(p.valor) ? " · " + moeda(p.valor) : ""))))),
+        h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } },
+          h("div", null, h("div", { style: rot }, "Valor mensal (R$)"), h("input", { type: "number", inputMode: "decimal", value: form.valor, onChange: (e) => {
+            setForm((f) => ({ ...f, valor: e.target.value }));
+            setEditTexto(null);
+          }, style: campoP })),
+          h("div", null, h("div", { style: rot }, "Data do pedido"), h("input", { type: "date", value: form.dataPedido, onChange: (e) => {
+            setForm((f) => ({ ...f, dataPedido: e.target.value }));
+            setEditTexto(null);
+          }, style: campoP }))),
+        h("div", { style: rot }, "Novo contrato"),
+        h("select", { value: form.tipo, onChange: (e) => {
+          setForm((f) => ({ ...f, tipo: e.target.value }));
+          setEditTexto(null);
+        }, style: campoP }, TIPOS_OPTS.map((o) => h("option", { key: o.v, value: o.v }, o.l))),
+        form.plano && valida(form.dataPedido) ? h("div", { style: { background: calc.up ? "#eff6ff" : "#fff7ed", borderRadius: 10, padding: "10px 12px", fontSize: 12.5, color: "#334155", lineHeight: 1.6, marginBottom: 10 } },
+          h("b", null, calc.up ? "Upgrade" : "Downgrade"), h("br"),
+          "Vale a partir de " + dataBR(calc.efetivaEm) + (calc.up ? "" : " (1ª mensalidade após 30 dias)"), h("br"),
+          calc.up ? calc.proporcional > 0 ? "Diferença proporcional: " + moeda(calc.proporcional) + " (" + calc.dias + " dias até " + dataBR(calc.ateVenc) + ")" : "Sem proporcional a cobrar" : "Até lá, cobra o valor atual", h("br"),
+          "Contrato " + (TIPOS[form.tipo] || TIPOS.mensal).rot.toLowerCase() + ": " + dataBR(calc.efetivaEm) + (fimDe(calc.efetivaEm, form.tipo) ? " a " + dataBR(fimDe(calc.efetivaEm, form.tipo)) : "")) : null,
+        form.plano ? h(React.Fragment, null,
+          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", margin: "4px 0 6px" } },
+            h("div", { style: { fontSize: 13, fontWeight: 800, color: "#0f172a" } }, "Termo aditivo"),
+            h("button", { type: "button", onClick: () => setEditTexto(editTexto === null ? texto : null), style: { border: "none", background: "none", color: "#c2410c", fontSize: 12.5, fontWeight: 700, cursor: "pointer" } }, editTexto === null ? "Editar texto" : "Voltar ao modelo")),
+          modeloTxt === null ? h("div", { style: { fontSize: 13, color: "#94a3b8" } }, "Carregando modelo...") : editTexto !== null ? h("textarea", { value: editTexto, onChange: (e) => setEditTexto(e.target.value), rows: 12, style: { ...campoP, fontSize: 13, lineHeight: 1.5, resize: "vertical" } }) : h("div", { style: { fontSize: 12.5, color: "#334155", whiteSpace: "pre-wrap", background: "#f8fafc", borderRadius: 10, padding: "12px", lineHeight: 1.5, maxHeight: 240, overflowY: "auto", marginBottom: 10 } }, texto),
+          h("button", { type: "button", onClick: confirmar, disabled: salvando || modeloTxt === null, style: { ...bt("#1d4ed8", true), padding: "12px", fontSize: 14, opacity: salvando ? 0.6 : 1 } }, salvando ? "Registrando..." : "Confirmar mudança e gerar aditivo")) : null) : null,
+      modal === "assinar" && termo ? h(Modal, { title: "Assinatura do aditivo", onClose: () => setModal(null) },
+        h("div", { style: { fontSize: 12.5, color: "#64748b", marginBottom: 12, lineHeight: 1.45 } }, "Entregue o celular ao aluno para ler e assinar."),
+        h(TermoAssinar, { termo, nomePadrao: td.nomeAluno, cpfPadrao: td.cpf, onAssinar: assinarAqui, rotuloAceite: "Li o termo aditivo e concordo com a mudança de plano." })) : null,
+      modal === "ver" && termo ? h(Modal, { title: "Termo aditivo", onClose: () => setModal(null) },
+        h("div", { style: { fontSize: 12.5, color: "#334155", whiteSpace: "pre-wrap", background: "#f8fafc", borderRadius: 10, padding: "12px", lineHeight: 1.5, marginBottom: 12 } }, td.texto || ""),
+        assinado && td.assinatura && td.assinatura.assinaturaImg ? h("img", { src: td.assinatura.assinaturaImg, alt: "Assinatura", style: { width: "100%", maxWidth: 320, border: "1.5px solid #e2e8f0", borderRadius: 9 } }) : null) : null);
+  };
+
+  // App do aluno: pedir mudança de plano (Minha conta)
+  const MudancaConta = ({ b, studentId, ownerId, studentName, prof }) => {
+    const [pedidos, setPedidos] = React.useState(null);
+    const [planos, setPlanos] = React.useState([]);
+    const [esc, setEsc] = React.useState(null);
+    const [abrir, setAbrir] = React.useState(false);
+    const [erro, setErro] = React.useState("");
+    const [enviando, setEnviando] = React.useState(false);
+    React.useEffect(() => {
+      pedidosMud.doAluno(studentId).then(setPedidos);
+      catalogoPlanos().then((l) => setPlanos((l || []).filter((p) => p && p.nome && !p.cortesia && num(p.valor) > 0 && p.nome !== b.plano)));
+    }, [studentId]);
+    const ESC = "#0F172A", CINZA = "#64748B";
+    const b2 = (prim) => ({ width: "100%", border: prim ? "none" : "1.5px solid #E2E8F0", background: prim ? "#1D4ED8" : "#fff", color: prim ? "#fff" : ESC, borderRadius: 14, padding: "13px", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 10, fontFamily: "inherit" });
+    const m = b.mudanca;
+    const pend = (pedidos || []).find((p) => p.data && p.data.status === "pendente");
+    const recusado = (pedidos || []).find((p) => p.data && p.data.status === "recusado" && p.data.resolvidoEm && Date.now() - new Date(p.data.resolvidoEm).getTime() < 30 * 864e5);
+    if (pedidos === null) return h("div", { style: { fontSize: 14, color: CINZA } }, "Carregando...");
+    if (m && !m.aplicado && !m.cancelada) return h(React.Fragment, null,
+      h("div", { style: { fontSize: 15, fontWeight: 700, color: ESC } }, "Mudança agendada"),
+      h("div", { style: { fontSize: 13.5, color: CINZA, marginTop: 4, lineHeight: 1.5 } }, "Seu plano passa para " + m.para.plano + " (" + moedaZ(m.para.valor) + " por mês) a partir de " + dataBR(m.efetivaEm) + "."));
+    if (pend) return h(React.Fragment, null,
+      h("div", { style: { fontSize: 15, fontWeight: 700, color: ESC } }, "Pedido enviado"),
+      h("div", { style: { fontSize: 13.5, color: CINZA, marginTop: 4, lineHeight: 1.5 } }, "Você pediu para mudar para " + pend.data.plano + ". O " + prof + " vai confirmar em breve."));
+    const enviar = async () => {
+      if (!esc) {
+        setErro("Escolha o novo plano.");
+        return;
+      }
+      setEnviando(true);
+      setErro("");
+      try {
+        const c = calcMudanca(b, esc.valor, hoje());
+        const row = await pedidosMud.criar(studentId, ownerId, { plano: esc.nome, valor: String(num(esc.valor)), planoAtual: b.plano || "", valorAtual: b.valor || "", up: c.up, efetivaPrevista: c.efetivaEm, nome: studentName || "" });
+        setPedidos((l) => [row, ...(l || [])]);
+        setAbrir(false);
+      } catch (e) {
+        setErro("Não consegui enviar agora. Verifique sua internet e tente de novo.");
+      }
+      setEnviando(false);
+    };
+    if (!abrir) return h(React.Fragment, null,
+      recusado ? h("div", { style: { fontSize: 13, color: "#B91C1C", background: "#FEF2F2", borderRadius: 10, padding: "10px 12px", marginBottom: 10, lineHeight: 1.45 } }, "Seu último pedido não foi aprovado" + (recusado.data.resposta ? ": " + recusado.data.resposta : ".")) : null,
+      h("div", { style: { fontSize: 13.5, color: CINZA, lineHeight: 1.5 } }, "Quer treinar mais ou menos vezes? Peça a mudança de plano. Para um plano maior, ela vale assim que aprovada. Para um menor, vale com 30 dias de aviso."),
+      planos.length ? h("button", { type: "button", onClick: () => {
+        setAbrir(true);
+        setEsc(null);
+        setErro("");
+      }, style: b2(false) }, "Mudar de plano") : null);
+    const c = esc ? calcMudanca(b, esc.valor, hoje()) : null;
+    return h(React.Fragment, null,
+      planos.map((p) => {
+        const sel = esc && esc.nome === p.nome;
+        return h("div", { key: p.id || p.nome, onClick: () => setEsc(p), style: { border: "1.5px solid " + (sel ? "#1D4ED8" : "#E2E8F0"), background: sel ? "#EFF6FF" : "#fff", borderRadius: 14, padding: "12px 14px", marginBottom: 8, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 } },
+          h("div", { style: { fontSize: 15, fontWeight: 700, color: ESC } }, p.nome),
+          h("div", { style: { fontSize: 14, fontWeight: 700, color: sel ? "#1D4ED8" : CINZA } }, moeda(p.valor) + "/mês"));
+      }),
+      c ? h("div", { style: { fontSize: 13, color: "#334155", background: "#F8FAFC", borderRadius: 12, padding: "12px 14px", lineHeight: 1.55, marginTop: 4 } }, c.up ? "Vale a partir da aprovação do " + prof + "." + (c.proporcional > 0 ? " Você paga a diferença proporcional até o próximo vencimento (cerca de " + moeda(c.proporcional) + " se aprovado hoje)." : "") : "Vale a partir da mensalidade de " + dataBR(c.efetivaEm) + ". Até lá, continua o valor atual.", " Começa um novo contrato a partir dessa data, e você assina um termo aditivo no app.") : null,
+      erro ? h("div", { style: { fontSize: 13, color: "#DC2626", marginTop: 8 } }, erro) : null,
+      h("button", { type: "button", onClick: enviar, disabled: enviando || !esc, style: { ...b2(true), opacity: enviando || !esc ? 0.5 : 1 } }, enviando ? "Enviando..." : "Enviar pedido"),
+      h("button", { type: "button", onClick: () => setAbrir(false), style: b2(false) }, "Voltar"));
+  };
+
+  // App do aluno: aditivo pendente para assinar
+  const AditivoAluno = ({ billing, studentName }) => {
+    const m = billing.mudanca;
+    const [termo, setTermo] = React.useState(undefined);
+    const [depois, setDepois] = React.useState(() => {
+      try {
+        return sessionStorage.getItem("lv_aditivo_depois") === m.termoId;
+      } catch (e) {
+        return false;
+      }
+    });
+    React.useEffect(() => {
+      termos.porId(m.termoId).then(setTermo);
+    }, [m.termoId]);
+    const td = termo && termo.data || {};
+    if (!termo || td.status !== "pendente" || depois) return null;
+    return h("div", { style: { position: "fixed", inset: 0, zIndex: 1200, background: "#F1F5F9", overflowY: "auto", fontFamily: "inherit" } }, h("div", { style: { maxWidth: 560, margin: "0 auto", padding: "20px 16px 40px" } },
+      h("div", { style: { fontSize: 21, fontWeight: 800, color: "#0F172A" } }, "Termo aditivo"),
+      h("div", { style: { fontSize: 14, color: "#64748B", margin: "6px 0 16px", lineHeight: 1.5 } }, "Seu plano vai mudar para " + m.para.plano + " a partir de " + dataBR(m.efetivaEm) + ". Leia e assine o termo abaixo."),
+      h("div", { style: { background: "#fff", borderRadius: 18, padding: 16, boxShadow: "0 1px 3px rgba(15,23,42,0.06)" } },
+        h(TermoAssinar, { termo, nomePadrao: td.nomeAluno || studentName, cpfPadrao: td.cpf, rotuloAceite: "Li o termo aditivo e concordo com a mudança de plano.", onDepois: () => {
+          try {
+            sessionStorage.setItem("lv_aditivo_depois", m.termoId);
+          } catch (e) {
+          }
+          setDepois(true);
+        }, onAssinar: async (a) => {
+          const novo = await termos.assinarAluno(termo.id, a);
+          setTermo({ ...termo, data: novo });
+        } }))));
+  };
+
+  window.LongevusContrato = { MinhaConta, solicitacoes, PedidosAluno, baixarPdf, Aba, excluirAssinatura, BotaoExcluirAssinatura, AVISO_DIAS, TIPOS, TIPOS_OPTS, fimDe, doPlano, situacao, renovar, comPrazo, temContrato, Campos, Ficha, Lista, AvisoAluno, ModeloTermo, aplicarEncerramentos, limparFuturos, podeCobrar, ajustarTrancamentos, pedidosTranc, aplicarMudancas, pedidosMud, MudancaPainel, ADITIVO_PADRAO, VARS_ADITIVO, CancelamentoPainel, TrancamentoPainel, termos, TERMO_PADRAO };
 })();
