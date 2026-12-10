@@ -52,6 +52,7 @@
     const [docsPend, setDocsPend] = useState([]);
     const [cancel, setCancel] = useState([]);
     const [tranc, setTranc] = useState([]);
+    const [mudPed, setMudPed] = useState([]);
     useEffect(() => {
       let vivo = true;
       if (window.LongevusContrato && window.LongevusContrato.solicitacoes) {
@@ -60,6 +61,9 @@
         });
         if (window.LongevusContrato.pedidosTranc) window.LongevusContrato.pedidosTranc.pendentes().then((l) => {
           if (vivo) setTranc(l || []);
+        });
+        if (window.LongevusContrato.pedidosMud) window.LongevusContrato.pedidosMud.pendentes().then((l) => {
+          if (vivo) setMudPed(l || []);
         });
       }
       if (window.LongevusPeso && window.LongevusPeso.api) {
@@ -153,6 +157,9 @@
       setAberto(null);
       nav("studentDetail", { studentId: r.student_id, initialTab: "contrato" });
     } }))).concat(tranc.filter((r) => porId[r.student_id]).map((r) => ({ k: "tr" + r.id, t: "Trancamento: " + nome(r.student_id), n: 1, go: () => {
+      setAberto(null);
+      nav("studentDetail", { studentId: r.student_id, initialTab: "contrato" });
+    } }))).concat(mudPed.filter((r) => porId[r.student_id]).map((r) => ({ k: "md" + r.id, t: "Mudança de plano: " + nome(r.student_id), n: 1, go: () => {
       setAberto(null);
       nav("studentDetail", { studentId: r.student_id, initialTab: "contrato" });
     } }))).filter((x) => x.n > 0);
