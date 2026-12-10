@@ -88,7 +88,7 @@
         presencial: s.source === "professor_presencial" || ck.source === "professor_presencial",
         duracao: num(ck.duracao), esforco: ESF[ck.esforco] || "", tot, feitos,
         kcal: num(ck.musculacaoKcal), relogio: ck.musculacaoKcalFonte === "relogio",
-        dor: ck.dor && ck.dor !== "nenhuma" ? ck.dor : "", obs: String(ck.obs || "").trim()
+        dor: ck.dor && ck.dor !== "nenhuma" ? ck.dor : "", obs: String(ck.obs || "").trim(), coment: String(s.comentarioProf || "").trim()
       };
     });
     const cardios = d.sess.filter((s) => dentro(s) && s.source === "cardio_separado").map((s) => {
@@ -629,7 +629,7 @@
         t.musc.length > 0 && h(Abre, { titulo: "Musculação da semana", resumo: nm + " " + plural(nm, "feito", "feitos") + (t.freq > nm ? " · " + (t.freq - nm) + " " + plural(t.freq - nm, "previsto", "previstos") : ""), aberto: !!abertos.musc, onClick: () => alterna("musc") }),
         abertos.musc && t.musc.map((m, i) => h(Item, { key: "m" + i, st: m.status, titulo: diaSem(m.date) + " " + m.date.slice(8, 10) + " · " + m.nome,
           det: [m.duracao ? Math.round(m.duracao) + " min" : null, m.esforco || null, m.tot ? m.feitos + " de " + m.tot + " exercícios" : null, m.kcal ? m.kcal + " kcal" + (m.relogio ? " (relógio)" : "") : null, m.presencial ? "presencial" : "app"].filter(Boolean).join(" · "),
-          obs: m.obs || m.dor ? (m.obs ? "“" + m.obs + "”" : "") + (m.obs && m.dor ? " · " : "") + (m.dor ? "dor " + m.dor : "") : null })),
+          obs: [m.obs || m.dor ? (m.obs ? "“" + m.obs + "”" : "") + (m.obs && m.dor ? " · " : "") + (m.dor ? "dor " + m.dor : "") : null, m.coment ? "Seu comentário: " + m.coment : null].filter(Boolean).join(" · ") || null })),
         (t.cardios.length > 0 || t.naoFeitos.length > 0 || t.resto > 0 || t.extrasCardio > 0) && h(Abre, { titulo: "Cardio da semana", resumo: nc + " " + plural(nc, "feito", "feitos") + (t.naoFeitos.length + t.resto ? " · " + (t.naoFeitos.length + t.resto) + " " + plural(t.naoFeitos.length + t.resto, "pendente", "pendentes") : "") + (t.extrasCardio ? " · +" + t.extrasCardio + " " + plural(t.extrasCardio, "extra", "extras") : ""), aberto: !!abertos.cardio, onClick: () => alterna("cardio") }),
         abertos.cardio && t.cardios.map((c, i) => h(Item, { key: "c" + i, st: c.status, titulo: diaSem(c.date) + " " + c.date.slice(8, 10) + " · " + c.ergo + " · " + (c.status === "parcial" && c.total ? Math.round(c.min) + " de " + Math.round(c.total) : Math.round(c.min)) + " min",
           det: [c.texto || null, c.kcal ? c.kcal + " kcal" + (c.relogio ? " (relógio)" : "") : null, c.fc ? "FC média " + c.fc : null].filter(Boolean).join(" · ") })),
