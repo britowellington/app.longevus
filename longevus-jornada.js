@@ -119,13 +119,13 @@
     const extras = [];
     (d.gasto || []).filter((g) => dentro(g)).forEach((g) => {
       const mod = g.modalidade || String(g.tipo || "").split("_")[0];
-      extras.push({ date: g.date, rotulo: EXTRA_NOME[mod] || g.rotulo || "atividade extra", cardio: !!EXTRA_NOME[mod] && EXTRA_CARDIO.indexOf(mod) >= 0, min: num(g.minutos), kcal: num(g.kcal), createdAt: g.createdAt || "" });
+      extras.push({ date: g.date, rotulo: EXTRA_NOME[mod] || g.rotulo || "atividade extra", cardio: !!EXTRA_NOME[mod] && EXTRA_CARDIO.indexOf(mod) >= 0, min: num(g.minutos), kcal: num(g.kcal), origem: "aluno", createdAt: g.createdAt || "" });
     });
     d.sess.filter((s) => dentro(s) && s.source === "atividade_extra").forEach((s) => {
       const ax = (d.extrasProf || []).find((x) => x.__id === s.atividadeExtraId || x.id === s.atividadeExtraId) || {};
       const tit = String(ax.titulo || "").trim();
       const mod = Object.keys(EXTRA_NOME).find((k) => tit.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").indexOf(k) >= 0 || k === "bicicleta" && /\bbike\b/i.test(tit));
-      extras.push({ date: s.date, rotulo: mod ? EXTRA_NOME[mod] : tit ? tit.charAt(0).toLowerCase() + tit.slice(1) : "atividade extra", cardio: EXTRA_CARDIO.indexOf(mod) >= 0, min: 0, kcal: 0, createdAt: s.createdAt || "" });
+      extras.push({ date: s.date, rotulo: mod ? EXTRA_NOME[mod] : tit ? tit.charAt(0).toLowerCase() + tit.slice(1) : "atividade extra", cardio: EXTRA_CARDIO.indexOf(mod) >= 0, min: 0, kcal: 0, origem: "professor", createdAt: s.createdAt || "" });
     });
     extras.sort((a, b) => (a.date + a.createdAt).localeCompare(b.date + b.createdAt));
     const extrasCardio = extras.filter((x) => x.cardio).length;
@@ -338,7 +338,7 @@
     pct != null && h("div", { style: { height: 6, background: "#e2e8f0", borderRadius: 3, marginTop: 5 } }, h("div", { style: { width: Math.max(0, Math.min(100, pct)) + "%", height: 6, borderRadius: 3, background: cor || LAR } })),
     s && h("div", { style: { fontSize: 11, color: sc || "#64748b", marginTop: pct != null ? 4 : 0 } }, s));
   const g2 = { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginTop: 8 };
-  const ST = { completo: ["✓", "#DCFCE7", "#15803D", "completo"], parcial: ["!", "#FEF3C7", "#B45309", "parcial"], nao: ["✕", "#FEE2E2", "#B91C1C", "não feito"] };
+  const ST = { completo: ["✓", "#DCFCE7", "#15803D", "completo"], parcial: ["!", "#FEF3C7", "#B45309", "parcial"], nao: ["✕", "#FEE2E2", "#B91C1C", "não feito"], extra: ["+", "#E0F2FE", "#0369A1", "extra"] };
   const Item = ({ st, titulo, det, obs, rot }) => {
     const c = ST[st];
     return h("div", { style: { display: "flex", gap: 10, padding: "9px 0", borderTop: "1px solid #f1f5f9" } },
@@ -350,6 +350,9 @@
         det && h("div", { style: { fontSize: 11.5, color: "#64748b", marginTop: 1 } }, det),
         obs && h("div", { style: { fontSize: 11.5, color: "#475569", background: "#f8fafc", borderRadius: 8, padding: "5px 8px", marginTop: 4, lineHeight: 1.4 } }, obs)));
   };
+  const ItemExtra = ({ x }) => h(Item, { st: "extra",
+    titulo: DSEM[new Date(x.date + "T12:00:00").getDay()] + " " + x.date.slice(8, 10) + " · " + x.rotulo.charAt(0).toUpperCase() + x.rotulo.slice(1) + (x.min ? " · " + Math.round(x.min) + " min" : ""),
+    det: [x.kcal ? Math.round(x.kcal) + " kcal" : null, x.origem === "professor" ? "atividade extra passada por você" : "registrada pelo aluno, fora do programa"].filter(Boolean).join(" · ") });
   const Abre = ({ titulo, resumo, aberto, onClick }) => h("button", { type: "button", onClick, "aria-expanded": aberto, style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, width: "100%", background: "none", border: "none", borderTop: "1px solid #f1f5f9", marginTop: 10, padding: "11px 0 9px", cursor: "pointer", fontFamily: "inherit", textAlign: "left" } },
     h("span", { style: { fontSize: 12.5, fontWeight: 800, color: "#0f172a" } }, titulo),
     h("span", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, color: "#64748b", whiteSpace: "nowrap" } }, resumo,
@@ -627,11 +630,14 @@
         abertos.musc && t.musc.map((m, i) => h(Item, { key: "m" + i, st: m.status, titulo: diaSem(m.date) + " " + m.date.slice(8, 10) + " · " + m.nome,
           det: [m.duracao ? Math.round(m.duracao) + " min" : null, m.esforco || null, m.tot ? m.feitos + " de " + m.tot + " exercícios" : null, m.kcal ? m.kcal + " kcal" + (m.relogio ? " (relógio)" : "") : null, m.presencial ? "presencial" : "app"].filter(Boolean).join(" · "),
           obs: m.obs || m.dor ? (m.obs ? "“" + m.obs + "”" : "") + (m.obs && m.dor ? " · " : "") + (m.dor ? "dor " + m.dor : "") : null })),
-        (t.cardios.length > 0 || t.naoFeitos.length > 0 || t.resto > 0) && h(Abre, { titulo: "Cardio da semana", resumo: nc + " " + plural(nc, "feito", "feitos") + (t.naoFeitos.length + t.resto ? " · " + (t.naoFeitos.length + t.resto) + " " + plural(t.naoFeitos.length + t.resto, "pendente", "pendentes") : ""), aberto: !!abertos.cardio, onClick: () => alterna("cardio") }),
+        (t.cardios.length > 0 || t.naoFeitos.length > 0 || t.resto > 0 || t.extrasCardio > 0) && h(Abre, { titulo: "Cardio da semana", resumo: nc + " " + plural(nc, "feito", "feitos") + (t.naoFeitos.length + t.resto ? " · " + (t.naoFeitos.length + t.resto) + " " + plural(t.naoFeitos.length + t.resto, "pendente", "pendentes") : "") + (t.extrasCardio ? " · +" + t.extrasCardio + " " + plural(t.extrasCardio, "extra", "extras") : ""), aberto: !!abertos.cardio, onClick: () => alterna("cardio") }),
         abertos.cardio && t.cardios.map((c, i) => h(Item, { key: "c" + i, st: c.status, titulo: diaSem(c.date) + " " + c.date.slice(8, 10) + " · " + c.ergo + " · " + (c.status === "parcial" && c.total ? Math.round(c.min) + " de " + Math.round(c.total) : Math.round(c.min)) + " min",
           det: [c.texto || null, c.kcal ? c.kcal + " kcal" + (c.relogio ? " (relógio)" : "") : null, c.fc ? "FC média " + c.fc : null].filter(Boolean).join(" · ") })),
         abertos.cardio && t.naoFeitos.map((c, i) => h(Item, { key: "n" + i, st: "nao", titulo: diaSem(c.date) + " " + c.date.slice(8, 10) + " · " + c.ergo, det: c.obs })),
         abertos.cardio && t.resto > 0 && h(Item, { key: "r", st: "nao", titulo: t.resto + " " + plural(t.resto, "cardio previsto", "cardios previstos"), det: atual ? "ainda dá tempo nesta semana" : "não registrados na semana" }),
+        abertos.cardio && t.extras.filter((x) => x.cardio).map((x, i) => h(ItemExtra, { key: "xc" + i, x })),
+        t.extras.some((x) => !x.cardio) && h(Abre, { titulo: "Outras atividades extras", resumo: t.extras.filter((x) => !x.cardio).length + " na semana", aberto: !!abertos.extras, onClick: () => alterna("extras") }),
+        abertos.extras && t.extras.filter((x) => !x.cardio).map((x, i) => h(ItemExtra, { key: "xo" + i, x })),
         !t.musc.length && !t.cardios.length && h("div", { style: { fontSize: 12, color: "#94a3b8", marginTop: 8 } }, "Nenhum treino registrado nesta semana.")),
       cg && cg.mente && h(CaixaMente, { m: cg.mente, ini }),
       cg && cg.elo && h(CaixaElo, { e: cg.elo, ini, st, aberto: !!abertos.elo, onAbre: () => alterna("elo") }),
