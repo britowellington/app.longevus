@@ -2354,6 +2354,7 @@ function App() {
       { id: "extprograma", label: "Gerador de Programa" },
       { id: "extbiblioteca", label: "Biblioteca" },
       { id: "extcircuito", label: "Aulas em Circuito" },
+      { id: "extcronometro", label: "Cronômetro" },
       { id: "documents", label: "Documentos" }
     ] },
     { id: "financeiro", label: "Financeiro", icon: "money" },
@@ -2498,6 +2499,10 @@ function App() {
           }
           if (it.id === "extcircuito") {
             window.open("longevus-circuito.html", "_self");
+            return;
+          }
+          if (it.id === "extcronometro") {
+            window.open("longevus-cronometro.html", "_self");
             return;
           }
           if (it.id === "extmenteativa") {
