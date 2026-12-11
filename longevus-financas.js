@@ -18,6 +18,8 @@
     ["cat_s_apps", "saida", "Apps e plataformas", "custo", "#6D5BD0"],
     ["cat_s_transp", "saida", "Transporte", "custo", "#0B6E8A"],
     ["cat_s_mkt", "saida", "Marketing", "custo", "#2F7D4F"],
+    ["cat_s_prolabore", "saida", "Pró-labore", "custo", "#0E7490"],
+    ["cat_s_colab", "saida", "Colaboradores", "custo", "#BE185D"],
     ["cat_s_taxas", "saida", "Taxas e impostos", "custo", "#5E6470"],
     ["cat_s_outros", "saida", "Outros", "custo", "#8A8F99"],
     ["cat_e_consult", "entrada", "Consultoria online", null, "#6D5BD0"],

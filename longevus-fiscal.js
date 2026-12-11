@@ -352,7 +352,10 @@
     if (!st.empresa?.cnpj) return null;
     const e = st.empresa;
     const ents = p.ents || [];
-    const custos = (p.sais || []).filter((s) => s.natureza !== "retirada");
+    const ehCat = (s, id, nome) => (s.saida && s.saida.categoriaId === id) || s.cat === nome;
+    const prolabore = (p.sais || []).filter((s) => ehCat(s, "cat_s_prolabore", "Pró-labore"));
+    const colab = (p.sais || []).filter((s) => ehCat(s, "cat_s_colab", "Colaboradores"));
+    const custos = (p.sais || []).filter((s) => s.natureza !== "retirada" && prolabore.indexOf(s) < 0 && colab.indexOf(s) < 0);
     const retiradas = (p.sais || []).filter((s) => s.natureza === "retirada");
     const soma = (l) => l.reduce((a, x) => a + (Number(x.valor) || 0), 0);
     const emitidas = ents.filter((m) => statusNota(st, m) === "emitida");
@@ -362,7 +365,9 @@
       "Faturamento do mês: " + brl(soma(ents)),
       "Notas emitidas: " + emitidas.length + " (" + brl(soma(emitidas)) + ")",
       "Notas pendentes: " + pend.length,
-      "Despesas da empresa: " + brl(soma(custos)),
+      "Pró-labore: " + brl(soma(prolabore)),
+      "Colaboradores: " + brl(soma(colab)) + (colab.length ? " (" + colab.length + " pagamento" + (colab.length > 1 ? "s" : "") + ")" : ""),
+      "Outras despesas da empresa: " + brl(soma(custos)),
       "Retiradas: " + brl(soma(retiradas)),
       "Faturamento dos últimos 12 meses: " + brl(p.fat12 || 0)
     ].join("\n");
@@ -382,12 +387,12 @@
         linha(dataBR(m.data) + "  " + m.titulo + " (" + m.cat + ")  " + brl(m.valor) + "  " + (s === "emitida" ? "NFS-e " + (n?.numero || "") : s === "pendente" ? "nota pendente" : s === "dispensada" ? "sem nota" : s === "contador" ? "conferir" : "-"), 9);
       });
       y += 4; linha("Saídas", 12, true);
-      (p.sais || []).slice().sort((a, b) => a.data.localeCompare(b.data)).forEach((s) => linha(dataBR(s.data) + "  " + s.titulo + " (" + s.cat + ", " + (s.natureza === "retirada" ? "retirada" : "despesa") + ")  " + brl(s.valor), 9));
+      (p.sais || []).slice().sort((a, b) => a.data.localeCompare(b.data)).forEach((s) => linha(dataBR(s.data) + "  " + s.titulo + " (" + s.cat + ", " + (s.natureza === "retirada" ? "retirada" : ehCat(s, "cat_s_prolabore", "Pró-labore") ? "pró-labore" : ehCat(s, "cat_s_colab", "Colaboradores") ? "colaborador" + (s.saida && s.saida.pessoa ? ": " + s.saida.pessoa : "") : "despesa") + ")  " + brl(s.valor), 9));
       doc.save("relatorio-contador-" + p.chave + ".pdf");
     };
     return h("div", { style: cartao({ marginTop: 4 }) },
       h("div", { style: { fontSize: 15, fontWeight: 800 } }, "Relatório do contador"),
-      h("div", { style: { fontSize: 12, color: COR.cinza, lineHeight: 1.45, margin: "4px 0 12px" } }, "Faturamento do mês, notas, despesas da empresa e faturamento dos últimos 12 meses."),
+      h("div", { style: { fontSize: 12, color: COR.cinza, lineHeight: 1.45, margin: "4px 0 12px" } }, "Faturamento do mês, notas, pró-labore, colaboradores, despesas e faturamento dos últimos 12 meses."),
       h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } },
         botao("Baixar PDF", pdf, "linha"),
         botao("Enviar no WhatsApp", () => abrirUrl(e.contadorWhats ? waLink(e.contadorWhats, resumo()) : "https://wa.me/?text=" + encodeURIComponent(resumo())), "navy")));
