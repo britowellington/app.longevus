@@ -13,7 +13,6 @@
   const DIAS_SEM = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
   const CATS_PADRAO = [
-    ["cat_s_familia", "saida", "Transferências familiares", "retirada", "#C2410C"],
     ["cat_s_equip", "saida", "Equipamentos", "custo", "#B7791F"],
     ["cat_s_apps", "saida", "Apps e plataformas", "custo", "#6D5BD0"],
     ["cat_s_transp", "saida", "Transporte", "custo", "#0B6E8A"],
