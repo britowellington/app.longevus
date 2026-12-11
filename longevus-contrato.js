@@ -1353,11 +1353,12 @@
   const VARS_ADITIVO = ["{nome}", "{cpf}", "{plano_anterior}", "{valor_anterior}", "{plano_novo}", "{valor_novo}", "{data_inicio}", "{regra_cobranca}", "{tipo_contrato}", "{data_fim_txt}", "{data}"];
   const num = (v) => Number(String(v == null ? "" : v).replace(",", ".")) || 0;
   const moedaZ = (v) => num(v) > 0 ? moeda(v) : "R$ 0,00";
+  const rotMud = (de, para) => num(para) > num(de) ? "Upgrade" : num(para) < num(de) ? "Downgrade" : "Mudança de plano (mesmo valor)";
   const proxVenc = (b, v) => typeof proximoVencimentoMensal === "function" ? proximoVencimentoMensal(b, v) : somaDias(v, 30);
   // Quando a mudança vale e quanto custa o proporcional
   const calcMudanca = (b, novoValor, dataPedido) => {
     const atual = num(b.valor), novo = num(novoValor);
-    const up = novo > atual;
+    const up = novo >= atual;
     if (up) {
       const v = valida(b.vencimento) && b.vencimento > dataPedido ? b.vencimento : null;
       const dias = v ? diasEntre(dataPedido, v) - 1 : 0;
@@ -1374,7 +1375,7 @@
   };
   const aplicarNoBilling = (xb, m) => {
     const hist = (xb.contratoHistorico || []).concat(valida(xb.contratoInicio) || xb.plano ? [{ tipo: xb.contratoTipo || "mensal", inicio: xb.contratoInicio || "", fim: somaDias(m.efetivaEm, -1), plano: xb.plano || "", valor: xb.valor || "", mudancaEm: m.efetivaEm }] : []);
-    return { ...xb, plano: m.para.plano, valor: String(m.para.valor), contratoTipo: m.para.tipo, contratoInicio: m.efetivaEm, contratoFim: fimDe(m.efetivaEm, m.para.tipo), contratoHistorico: hist, mudanca: { ...(xb.mudanca && xb.mudanca.id === m.id ? xb.mudanca : m), aplicado: true } };
+    return { ...xb, plano: m.para.plano, valor: String(m.para.valor), contratoTipo: m.para.tipo, contratoInicio: m.efetivaEm, contratoFim: fimDe(m.efetivaEm, m.para.tipo), contratoHistorico: hist, mudanca: { ...m, proporcionalLancado: xb.mudanca && xb.mudanca.id === m.id ? !!xb.mudanca.proporcionalLancado : !!m.proporcionalLancado, aplicado: true } };
   };
   const pedidosMud = {
     async pendentes() {
@@ -1420,8 +1421,9 @@
     const h0 = hoje();
     const novosPg = [], mudPg = {}, mudSt = {};
     (students || []).forEach((s) => {
-      const m = s.billing && s.billing.mudanca;
+      let m = s.billing && s.billing.mudanca;
       if (!m || !m.id) return;
+      if (!m.aplicado && !m.cancelada && !m.up && num(m.para.valor) === num(m.de.valor)) m = { ...m, up: true, efetivaEm: m.registradoEm && m.registradoEm < m.efetivaEm ? m.registradoEm : h0 };
       if (m.cancelada) {
         (pagamentos || []).forEach((pg) => {
           if (pg.studentId === s.id && pg.status === "previsto" && pg.mudancaId === m.id && pg.valorAntesMudanca != null) mudPg[pg.id] = { valorPrevisto: pg.valorAntesMudanca, plano: pg.planoAntesMudanca || pg.plano, mudancaId: null };
@@ -1491,7 +1493,7 @@
       plano_novo: f.plano,
       valor_novo: moedaZ(f.valor),
       data_inicio: dataBR(c.efetivaEm),
-      regra_cobranca: c.up ? c.proporcional > 0 ? "Por se tratar de mudança para plano de maior valor, o novo valor vale a partir de " + dataBR(c.efetivaEm) + ", e será cobrada a diferença proporcional de " + moeda(c.proporcional) + ", referente a " + c.dias + " dia(s) até " + dataBR(c.ateVenc) + "." : "Por se tratar de mudança para plano de maior valor, o novo valor vale a partir de " + dataBR(c.efetivaEm) + "." : "Por se tratar de mudança para plano de menor valor, solicitada em " + dataBR(f.dataPedido) + ", o novo valor passa a valer a partir da mensalidade com vencimento em " + dataBR(c.efetivaEm) + ". Até lá, permanece o valor atual.",
+      regra_cobranca: c.up && num(f.valor) === num(b.valor) ? "Como o valor mensal permanece o mesmo, a mudança vale a partir de " + dataBR(c.efetivaEm) + ", sem diferença a cobrar." : c.up ? c.proporcional > 0 ? "Por se tratar de mudança para plano de maior valor, o novo valor vale a partir de " + dataBR(c.efetivaEm) + ", e será cobrada a diferença proporcional de " + moeda(c.proporcional) + ", referente a " + c.dias + " dia(s) até " + dataBR(c.ateVenc) + "." : "Por se tratar de mudança para plano de maior valor, o novo valor vale a partir de " + dataBR(c.efetivaEm) + "." : "Por se tratar de mudança para plano de menor valor, solicitada em " + dataBR(f.dataPedido) + ", o novo valor passa a valer a partir da mensalidade com vencimento em " + dataBR(c.efetivaEm) + ". Até lá, permanece o valor atual.",
       tipo_contrato: (TIPOS[f.tipo] || TIPOS.mensal).rot.toLowerCase(),
       data_fim_txt: fimDe(c.efetivaEm, f.tipo) ? " até " + dataBR(fimDe(c.efetivaEm, f.tipo)) : ", com renovação mensal",
       data: dataBR(hoje())
@@ -1518,7 +1520,7 @@
         return;
       }
       const c = calc;
-      const msg = (c.up ? "Upgrade" : "Downgrade") + " de " + st.name + ":\n" + (b.plano || "plano atual") + " " + moedaZ(b.valor) + " → " + form.plano + " " + moedaZ(form.valor) + "\n\nVale a partir de " + dataBR(c.efetivaEm) + (c.proporcional > 0 ? "\nDiferença proporcional: " + moeda(c.proporcional) : "") + "\nNovo contrato " + (TIPOS[form.tipo] || TIPOS.mensal).rot.toLowerCase() + " a partir dessa data.\n\nConfirmar?";
+      const msg = rotMud(b.valor, form.valor) + " de " + st.name + ":\n" + (b.plano || "plano atual") + " " + moedaZ(b.valor) + " → " + form.plano + " " + moedaZ(form.valor) + "\n\nVale a partir de " + dataBR(c.efetivaEm) + (c.proporcional > 0 ? "\nDiferença proporcional: " + moeda(c.proporcional) : "") + "\nNovo contrato " + (TIPOS[form.tipo] || TIPOS.mensal).rot.toLowerCase() + " a partir dessa data.\n\nConfirmar?";
       if (!window.confirm(msg)) return;
       setSalvando(true);
       const tid = "ta" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -1573,7 +1575,7 @@
           h("button", { type: "button", onClick: () => recusar(p), style: bt("#dc2626") }, "Recusar"),
           h("button", { type: "button", onClick: () => abrir(p), style: bt("#1d4ed8", true) }, "Aprovar")))),
       mostrarMud ? h("div", { style: { fontSize: 12.5, color: "#475569", marginTop: 8, lineHeight: 1.6 } },
-        (m.up ? "Upgrade" : "Downgrade") + ": " + (m.de.plano || "plano anterior") + " " + moedaZ(m.de.valor) + " → " + m.para.plano + " " + moedaZ(m.para.valor), h("br"),
+        rotMud(m.de.valor, m.para.valor) + ": " + (m.de.plano || "plano anterior") + " " + moedaZ(m.de.valor) + " → " + m.para.plano + " " + moedaZ(m.para.valor), h("br"),
         (m.aplicado ? "Em vigor desde " : "Agendado para ") + dataBR(m.efetivaEm) + (m.proporcional > 0 ? " · proporcional de " + moeda(m.proporcional) + " lançado" : "")) : null,
       mostrarMud && !m.aplicado ? h("button", { type: "button", onClick: cancelarAgendada, style: bt("#64748b") }, "Cancelar mudança agendada") : null,
       mostrarMud && termo && !assinado && td.status === "pendente" ? h("button", { type: "button", onClick: () => setModal("assinar"), style: bt("#FF5603", true) }, "Assinar aditivo agora no meu celular") : null,
@@ -1600,7 +1602,7 @@
           setEditTexto(null);
         }, style: campoP }, TIPOS_OPTS.map((o) => h("option", { key: o.v, value: o.v }, o.l))),
         form.plano && valida(form.dataPedido) ? h("div", { style: { background: calc.up ? "#eff6ff" : "#fff7ed", borderRadius: 10, padding: "10px 12px", fontSize: 12.5, color: "#334155", lineHeight: 1.6, marginBottom: 10 } },
-          h("b", null, calc.up ? "Upgrade" : "Downgrade"), h("br"),
+          h("b", null, rotMud(b.valor, form.valor)), h("br"),
           "Vale a partir de " + dataBR(calc.efetivaEm) + (calc.up ? "" : " (1ª mensalidade após 30 dias)"), h("br"),
           calc.up ? calc.proporcional > 0 ? "Diferença proporcional: " + moeda(calc.proporcional) + " (" + calc.dias + " dias até " + dataBR(calc.ateVenc) + ")" : "Sem proporcional a cobrar" : "Até lá, cobra o valor atual", h("br"),
           "Contrato " + (TIPOS[form.tipo] || TIPOS.mensal).rot.toLowerCase() + ": " + dataBR(calc.efetivaEm) + (fimDe(calc.efetivaEm, form.tipo) ? " a " + dataBR(fimDe(calc.efetivaEm, form.tipo)) : "")) : null,
