@@ -27,6 +27,21 @@
     ["cat_e_palestra", "entrada", "Palestra ou evento", null, "#C2410C"],
     ["cat_e_outros", "entrada", "Outros", null, "#8A8F99"]
   ];
+  const DICAS_CAT = {
+    cat_s_equip: "halteres, elásticos, colchonetes, caneleiras, balança de bioimpedância, manutenção",
+    cat_s_apps: "Supabase, domínio, Canva, CapCut, ferramentas de IA, plano de celular e internet",
+    cat_s_transp: "combustível, estacionamento, pedágio, Uber, manutenção do carro",
+    cat_s_mkt: "impulsionamento no Instagram, artes, impressos, brindes, fotos e vídeos",
+    cat_s_prolabore: "sua retirada mensal fixa como sócio, no valor definido com o contador",
+    cat_s_colab: "estagiário, professor parceiro, assistente, freelancer de edição ou design",
+    cat_s_encargos: "INSS do pró-labore, INSS e FGTS de funcionário registrado",
+    cat_s_taxas: "DAS do Simples, anuidade do CREF, honorários do contador, tarifas do banco e do Asaas, alvará",
+    cat_s_outros: "cursos e congressos, material de escritório, o que não cabe nas outras",
+    cat_e_consult: "50+ Leve, 50+ Forte, consultoria avulsa",
+    cat_e_parceria: "comissões de parceiros, indicações pagas, repasses",
+    cat_e_palestra: "palestras, workshops, aulas em eventos e ações comunitárias",
+    cat_e_outros: "vendas avulsas, reembolsos, outras receitas"
+  };
   const CATS_AUTO = [["Mensalidade", "Vem das cobranças dos alunos"], ["Aula avulsa", "Vem dos créditos e aulas avulsas"], ["Vitrine", "Vem das vendas da vitrine"]];
 
   const pad = (n) => (n < 10 ? "0" : "") + n;
@@ -529,7 +544,8 @@
         h("span", { style: rot }, "Categoria"),
         h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 } },
           cats.map((c) => h("button", { key: c.id, type: "button", onClick: () => setF({ ...f, categoriaId: c.id, natureza: c.natureza || f.natureza }), style: { height: 38, padding: "0 13px", borderRadius: 19, fontSize: 13, fontWeight: 600, cursor: "pointer", border: "1px solid " + (f.categoriaId === c.id ? tom : COR.borda), background: f.categoriaId === c.id ? tom : "#fff", color: f.categoriaId === c.id ? "#fff" : COR.tinta } }, c.nome)),
-          p.irPara ? h("button", { type: "button", onClick: () => { fechar(); p.irPara("ajustes", "categorias"); }, style: { height: 38, padding: "0 13px", borderRadius: 19, fontSize: 13, fontWeight: 700, cursor: "pointer", border: "1.5px dashed #C9C5BC", background: "transparent", color: COR.cinza } }, "+ Nova") : null),
+          p.irPara ? h("button", { type: "button", onClick: () => { fechar(); p.irPara("ajustes", "categorias"); }, style: { height: 38, padding: "0 13px", borderRadius: 19, fontSize: 13, fontWeight: 700, cursor: "pointer", border: "1.5px dashed #C9C5BC", background: "transparent", color: COR.cinza } }, "+ Nova") : null,
+          (() => { const c = cats.find((x) => x.id === f.categoriaId); const d = c && (c.dica || DICAS_CAT[c.id]); return d ? h("div", { style: { flexBasis: "100%", fontSize: 12, lineHeight: 1.45, color: COR.cinza, marginTop: 2 } }, "Inclui: " + d) : null; })()),
         saida ? h(React.Fragment, null,
           h("span", { style: rot }, "Natureza da saída"),
           h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 16 } },
