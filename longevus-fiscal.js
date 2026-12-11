@@ -1,0 +1,397 @@
+/* Longevus: formalização 2027 (fase 1).
+   Dados da empresa (Meu Perfil), quem paga o plano (ficha do aluno › Contrato › Quem paga),
+   status da nota em cada entrada do Extrato, tela de emitir nota e relatório do contador.
+   Tabelas: professionals.empresa (jsonb), fiscal_tomadores e fiscal_notas (só o professor lê). */
+(function () {
+  if (window.LongevusFiscal) return;
+  const { useState, useEffect } = React;
+  const h = React.createElement;
+
+  const COR = { tinta: "#15171C", cinza: "#5E6470", cinza2: "#94A3B8", borda: "#E2E8F0", linha: "#EEF0F3", laranja: "#C2410C", laranjaBg: "#FFF4EC", navy: "#14213D", ok: "#166534", okBg: "#DCFCE7", pend: "#9A3412", pendBg: "#FFEDD5" };
+  const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  const EMISSOR_URL = "https://www.nfse.gov.br/EmissorNacional";
+  const PADRAO_DESDE = "2027-01-01";
+
+  const pad = (n) => (n < 10 ? "0" : "") + n;
+  const hoje = () => { const d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+  const brl = (v) => "R$ " + (Number(v) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const dataBR = (iso) => { const p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : ""; };
+  const mesRef = (iso) => { const p = String(iso || "").split("-"); return p.length >= 2 ? MESES[Number(p[1]) - 1] + "/" + p[0] : ""; };
+  const soDig = (v) => String(v || "").replace(/\D/g, "");
+  const mascCPF = (v) => { const d = soDig(v).slice(0, 11); return d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2"); };
+  const mascCNPJ = (v) => { const d = soDig(v).slice(0, 14); return d.replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2"); };
+  const mascCEP = (v) => { const d = soDig(v).slice(0, 8); return d.length > 5 ? d.slice(0, 5) + "-" + d.slice(5) : d; };
+  const mascFone = (v) => { const d = soDig(v).slice(0, 11); if (d.length <= 2) return d; if (d.length <= 7) return "(" + d.slice(0, 2) + ") " + d.slice(2); return "(" + d.slice(0, 2) + ") " + d.slice(2, d.length - 4) + "-" + d.slice(-4); };
+  const waLink = (fone, txt) => { let d = soDig(fone); if (d && d.length <= 11) d = "55" + d; return "https://wa.me/" + d + "?text=" + encodeURIComponent(txt); };
+  const abrirUrl = (url) => { const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); };
+  const copiar = async (txt) => {
+    try { await navigator.clipboard.writeText(txt); return true; } catch (e) {
+      try { const t = document.createElement("textarea"); t.value = txt; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); return true; } catch (e2) { return false; }
+    }
+  };
+  const authHeaders = async () => (typeof DB !== "undefined" ? DB.authHeaders() : {});
+  const supaUrl = () => (typeof SUPA_URL !== "undefined" ? SUPA_URL : "");
+
+  /* ---------- store ---------- */
+  const store = {
+    st: { empresa: {}, perfil: {}, tomadores: {}, notas: {}, carregado: false, semBanco: false },
+    ouvintes: new Set(),
+    DB: null,
+    carregando: false,
+    set(parcial) { this.st = { ...this.st, ...parcial }; this.ouvintes.forEach((f) => f(this.st)); },
+    async carregar(db) {
+      this.DB = db || (typeof DB !== "undefined" ? DB : null);
+      if (this.carregando || this.st.carregado || !this.DB) return;
+      this.carregando = true;
+      let empresa = {}, perfil = {};
+      try {
+        const { data } = await supa.auth.getSession();
+        const uid = data?.session?.user?.id;
+        if (uid) {
+          const r = await fetch(supaUrl() + "/rest/v1/professionals?select=nome,whatsapp,cref,especializacao,empresa&id=eq." + uid, { headers: await authHeaders() });
+          const rows = r.ok ? await r.json() : [];
+          const p = rows?.[0] || {};
+          empresa = p.empresa || {};
+          perfil = { nome: p.nome || "", whatsapp: p.whatsapp || "", cref: p.cref || "", especializacao: p.especializacao || "" };
+        }
+      } catch (e) {}
+      const [t, n] = await Promise.all([this.DB.load("fiscal_tomadores"), this.DB.load("fiscal_notas")]);
+      const porId = (lista, campo) => { const m = {}; (lista || []).forEach((x) => { if (x && x[campo]) m[x[campo]] = x; }); return m; };
+      this.set({ empresa, perfil, tomadores: porId(t, "studentId"), notas: porId(n, "id"), carregado: true, semBanco: t === null || n === null });
+      this.carregando = false;
+    },
+    async salvarEmpresa(empresa) {
+      const { data } = await supa.auth.getSession();
+      const uid = data?.session?.user?.id;
+      if (!uid) return false;
+      const r = await fetch(supaUrl() + "/rest/v1/professionals?id=eq." + uid, { method: "PATCH", headers: { ...(await authHeaders()), Prefer: "return=minimal" }, body: JSON.stringify({ empresa }) });
+      if (r.ok) this.set({ empresa });
+      return r.ok;
+    },
+    async salvarTomador(studentId, dados) {
+      const item = { ...dados, studentId, atualizadoEm: new Date().toISOString() };
+      const ok = await this.DB.save("fiscal_tomadores", studentId, item, studentId);
+      if (ok) this.set({ tomadores: { ...this.st.tomadores, [studentId]: item } });
+      return ok;
+    },
+    async salvarNota(nota) {
+      const item = { ...nota, atualizadoEm: new Date().toISOString() };
+      const ok = await this.DB.save("fiscal_notas", item.id, item, item.studentId || undefined);
+      if (ok) this.set({ notas: { ...this.st.notas, [item.id]: item } });
+      return ok;
+    },
+    async removerNota(id) {
+      const ok = await this.DB.remove("fiscal_notas", id);
+      if (ok) { const n = { ...this.st.notas }; delete n[id]; this.set({ notas: n }); }
+      return ok;
+    }
+  };
+  const useFiscal = (db) => {
+    const [st, setSt] = useState(store.st);
+    useEffect(() => { store.ouvintes.add(setSt); store.carregar(db); return () => store.ouvintes.delete(setSt); }, []);
+    return st;
+  };
+
+  /* ---------- regras ---------- */
+  // status: "emitida" | "dispensada" | "pendente" | "contador" | null (antes da empresa existir)
+  const statusNota = (st, m) => {
+    if (!m || m.tipo !== "e") return null;
+    const n = st.notas[m.id];
+    if (n && n.status) return n.status;
+    if (!st.empresa?.cnpj) return null;
+    if (m.data < (st.empresa.notasDesde || PADRAO_DESDE)) return null;
+    if (m.cat === "Achadinhos") return "contador";
+    return "pendente";
+  };
+  const ROTULO = {
+    emitida: (n) => ["NFS-e" + (n?.numero ? " nº " + n.numero : " emitida"), COR.okBg, COR.ok],
+    dispensada: () => ["Sem nota", "#EEF0F4", "#3A445C"],
+    pendente: () => ["Nota pendente", COR.pendBg, COR.pend],
+    contador: () => ["Conferir com o contador", "#EEF0F4", "#3A445C"]
+  };
+  const tagNota = (st, m) => {
+    const s = statusNota(st, m);
+    if (!s) return null;
+    const r = ROTULO[s](st.notas[m.id]);
+    return h("span", { key: "nota", style: { fontSize: 10, fontWeight: 800, padding: "2px 6px", borderRadius: 6, background: r[1], color: r[2] } }, r[0]);
+  };
+  const tomadorDe = (st, studentId, students) => {
+    const al = (students || []).find((s) => s.id === studentId);
+    const t = st.tomadores[studentId];
+    if (!t) return { falta: true, aluno: al };
+    if (t.quem === "aluno") return { ...t, nome: al?.name || "", email: t.email || al?.email || "", whatsapp: al?.whatsapp || al?.phone || "", aluno: al };
+    return { ...t, aluno: al };
+  };
+
+  /* ---------- peças ---------- */
+  const cartao = (extra) => ({ background: "#fff", border: "1px solid " + COR.borda, borderRadius: 18, padding: 16, marginBottom: 12, ...(extra || {}) });
+  const rotulo = { fontSize: 12, fontWeight: 700, color: "#475569", display: "block", marginBottom: 5 };
+  const campoSt = { width: "100%", boxSizing: "border-box", height: 46, padding: "0 12px", borderRadius: 10, border: "1.5px solid " + COR.borda, fontSize: 15, fontFamily: "inherit", background: "#fff", color: COR.tinta };
+  const campo = (label, valor, onChange, extra) => h("label", { style: { display: "block", marginBottom: 12, minWidth: 0 } },
+    h("span", { style: rotulo }, label),
+    h("input", { value: valor || "", onChange: (e) => onChange(e.target.value), style: campoSt, ...(extra || {}) }));
+  const dupla = (a, b) => h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } }, a, b);
+  const secTitulo = (txt) => h("div", { style: { fontSize: 11, fontWeight: 800, color: COR.cinza, textTransform: "uppercase", letterSpacing: "0.07em", margin: "6px 0 10px" } }, txt);
+  const botao = (txt, onClick, tipo, extra) => h("button", { type: "button", onClick, disabled: extra?.disabled, style: { height: 48, width: "100%", borderRadius: 12, fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", border: tipo === "linha" ? "1.5px solid " + COR.navy : "none", background: tipo === "linha" ? "#fff" : tipo === "navy" ? COR.navy : tipo === "ok" ? COR.ok : COR.laranja, color: tipo === "linha" ? COR.navy : "#fff", opacity: extra?.disabled ? 0.6 : 1 } }, txt);
+  const icone = (d, tam, cor) => h("svg", { width: tam || 18, height: tam || 18, viewBox: "0 0 24 24", fill: "none", stroke: cor || "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, h("path", { d }));
+  const avisoBox = (txt) => h("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", background: COR.laranjaBg, borderRadius: 10, padding: 12, marginBottom: 12 } },
+    h("span", { style: { flexShrink: 0, marginTop: 1 } }, icone("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 8v5M12 16.5v.5", 18, COR.laranja)),
+    h("div", { style: { fontSize: 13, lineHeight: 1.45, color: "#7C2D12" } }, txt));
+
+  /* ---------- 1. Dados da empresa (Meu Perfil) ---------- */
+  const DadosEmpresa = () => {
+    const st = useFiscal();
+    const [aberto, setAberto] = useState(false);
+    const [f, setF] = useState(null);
+    const [msg, setMsg] = useState("");
+    const [salvando, setSalvando] = useState(false);
+    const e = st.empresa || {};
+    const editar = () => { setF({ regime: "Simples Nacional", notasDesde: PADRAO_DESDE, ...e }); setAberto(true); setMsg(""); };
+    const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
+    const salvar = async () => {
+      setSalvando(true);
+      const ok = await store.salvarEmpresa({ ...f, cnpj: mascCNPJ(f.cnpj) });
+      setSalvando(false);
+      if (ok) { setAberto(false); setMsg("Dados da empresa salvos."); } else setMsg("Não foi possível salvar. Tente de novo.");
+    };
+    const perfil = st.perfil || {};
+    const cabeca = h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 12 } },
+      h("div", null, h("div", { style: { fontWeight: 800, fontSize: 16 } }, "Dados da empresa"),
+        h("div", { style: { fontSize: 12, color: COR.cinza, marginTop: 2 } }, "Usados nos contratos, nas notas e no relatório do contador.")),
+      !aberto ? h("button", { type: "button", onClick: editar, style: { flexShrink: 0, height: 40, padding: "0 14px", borderRadius: 10, border: "1.5px solid " + COR.borda, background: "#fff", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" } }, e.cnpj ? "Editar" : "Preencher") : null);
+    if (!aberto) {
+      return h("div", { style: cartao({ marginTop: 16 }) }, cabeca,
+        e.cnpj ? h("div", { style: { fontSize: 14, lineHeight: 1.6 } },
+          h("div", { style: { fontWeight: 700 } }, e.razaoSocial || e.nomeFantasia || "Empresa"),
+          h("div", { style: { color: COR.cinza } }, "CNPJ " + e.cnpj + (e.regime ? " · " + e.regime : "")),
+          h("div", { style: { color: COR.cinza } }, "Notas a partir de " + dataBR(e.notasDesde || PADRAO_DESDE)),
+          e.contadorNome ? h("div", { style: { color: COR.cinza } }, "Contador: " + e.contadorNome) : null)
+          : h("div", { style: { fontSize: 13, color: COR.cinza } }, "Ainda sem CNPJ. Enquanto estiver vazio, o app não cobra notas no Financeiro."),
+        msg ? h("div", { style: { fontSize: 12, color: COR.ok, marginTop: 8 } }, msg) : null);
+    }
+    return h("div", { style: cartao({ marginTop: 16 }) }, cabeca,
+      secTitulo("Empresa"),
+      campo("Razão social", f.razaoSocial, set("razaoSocial")),
+      campo("Nome fantasia", f.nomeFantasia, set("nomeFantasia"), { placeholder: "Longevus" }),
+      dupla(campo("CNPJ", f.cnpj, (v) => set("cnpj")(mascCNPJ(v)), { inputMode: "numeric", placeholder: "00.000.000/0001-00" }), campo("Inscrição municipal", f.inscricaoMunicipal, set("inscricaoMunicipal"), { inputMode: "numeric" })),
+      campo("Endereço da empresa", f.endereco, set("endereco"), { placeholder: "Rua, nº, bairro" }),
+      campo("Cidade/UF", f.cidadeUf, set("cidadeUf"), { placeholder: "São Bernardo do Campo/SP" }),
+      secTitulo("Tributação"),
+      h("label", { style: { display: "block", marginBottom: 12 } }, h("span", { style: rotulo }, "Regime tributário"),
+        h("select", { value: f.regime || "", onChange: (ev) => set("regime")(ev.target.value), style: campoSt }, ["Simples Nacional", "Lucro Presumido", "MEI"].map((o) => h("option", { key: o, value: o }, o)))),
+      campo("Código do serviço (do contador)", f.servicoCodigo, set("servicoCodigo")),
+      campo("Descrição padrão do serviço", f.servicoDescricao, set("servicoDescricao"), { placeholder: "Treinamento personalizado" }),
+      campo("Cobrar notas a partir de", f.notasDesde, set("notasDesde"), { type: "date" }),
+      avisoBox("Código do serviço e anexo do Simples vêm do contador. O app só guarda e repete em cada nota."),
+      secTitulo("Responsável técnico"),
+      h("div", { style: { fontSize: 14, marginBottom: 14, lineHeight: 1.5 } }, h("div", { style: { fontWeight: 700 } }, perfil.nome || "—"), h("div", { style: { color: COR.cinza } }, [perfil.cref ? "CREF " + perfil.cref : "", perfil.especializacao].filter(Boolean).join(" · "))),
+      secTitulo("Contador"),
+      campo("Nome ou escritório", f.contadorNome, set("contadorNome")),
+      dupla(campo("WhatsApp", f.contadorWhats, (v) => set("contadorWhats")(mascFone(v)), { inputMode: "tel" }), campo("E-mail", f.contadorEmail, set("contadorEmail"), { type: "email" })),
+      msg ? h("div", { style: { fontSize: 12, color: "#dc2626", marginBottom: 10 } }, msg) : null,
+      h("div", { style: { display: "grid", gridTemplateColumns: "1fr 2fr", gap: 8 } },
+        botao("Cancelar", () => setAberto(false), "linha"),
+        botao(salvando ? "Salvando..." : "Salvar dados da empresa", salvar, null, { disabled: salvando })));
+  };
+
+  /* ---------- 2. Quem paga (ficha do aluno) ---------- */
+  const Responsavel = (p) => {
+    const st = useFiscal(p.DB);
+    const al = p.st || {};
+    const salvo = st.tomadores[al.id];
+    const [f, setF] = useState(null);
+    const [msg, setMsg] = useState("");
+    const [salvando, setSalvando] = useState(false);
+    useEffect(() => { if (st.carregado && !f) setF(salvo || { quem: al.responsibleName ? "outro" : "aluno", nome: al.responsibleName || "", whatsapp: al.responsiblePhone || "" }); }, [st.carregado]);
+    if (!f) return h("div", { style: { padding: 20, color: COR.cinza2, fontSize: 13 } }, "Carregando...");
+    const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
+    const buscarCep = async (v) => {
+      const cep = mascCEP(v);
+      set("cep")(cep);
+      if (soDig(cep).length !== 8) return;
+      try {
+        const r = await fetch("https://viacep.com.br/ws/" + soDig(cep) + "/json/");
+        const j = await r.json();
+        if (!j.erro) setF((x) => ({ ...x, cidade: j.localidade + "/" + j.uf, endereco: x.endereco || [j.logradouro, j.bairro].filter(Boolean).join(", ") }));
+      } catch (e) {}
+    };
+    const salvar = async () => {
+      setSalvando(true);
+      const ok = await store.salvarTomador(al.id, f);
+      setSalvando(false);
+      setMsg(ok ? "Salvo." : "Não foi possível salvar. Tente de novo.");
+    };
+    const outro = f.quem === "outro";
+    const opcao = (v, txt) => h("button", { type: "button", onClick: () => set("quem")(v), "aria-pressed": f.quem === v, style: { height: 52, borderRadius: 12, fontSize: 15, fontFamily: "inherit", cursor: "pointer", border: f.quem === v ? "2px solid " + COR.laranja : "1.5px solid " + COR.borda, background: f.quem === v ? COR.laranjaBg : "#fff", color: f.quem === v ? "#9A3412" : "#3A445C", fontWeight: f.quem === v ? 800 : 600 } }, txt);
+    return h("div", null,
+      st.semBanco ? avisoBox("As tabelas fiscais ainda não existem no banco.") : null,
+      h("div", { style: cartao() },
+        h("div", { style: { fontWeight: 800, fontSize: 16 } }, "Quem paga o plano?"),
+        h("div", { style: { fontSize: 13, color: COR.cinza, lineHeight: 1.45, margin: "4px 0 12px" } }, "A nota fiscal e o contrato saem no nome de quem paga. O aluno continua sendo quem treina."),
+        h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } }, opcao("aluno", "O próprio aluno"), opcao("outro", "Outra pessoa"))),
+      outro ? h("div", { style: cartao() },
+        secTitulo("Responsável financeiro"),
+        campo("Nome completo", f.nome, set("nome")),
+        dupla(h("label", { style: { display: "block", marginBottom: 12, minWidth: 0 } }, h("span", { style: rotulo }, "Parentesco"),
+          h("select", { value: f.parentesco || "", onChange: (ev) => set("parentesco")(ev.target.value), style: campoSt }, ["", "Filha", "Filho", "Cônjuge", "Neta", "Neto", "Outro"].map((o) => h("option", { key: o, value: o }, o || "Escolha")))),
+          campo("CPF", f.cpf, (v) => set("cpf")(mascCPF(v)), { inputMode: "numeric", placeholder: "000.000.000-00" })),
+        dupla(campo("WhatsApp", f.whatsapp, (v) => set("whatsapp")(mascFone(v)), { inputMode: "tel" }), campo("E-mail para a nota", f.email, set("email"), { type: "email" }))) : null,
+      h("div", { style: cartao() },
+        secTitulo(outro ? "Endereço do responsável" : "Dados do aluno para a nota"),
+        !outro ? dupla(campo("CPF do aluno", f.cpf, (v) => set("cpf")(mascCPF(v)), { inputMode: "numeric", placeholder: "000.000.000-00" }), campo("E-mail para a nota", f.email || al.email, set("email"), { type: "email" })) : null,
+        h("div", { style: { display: "grid", gridTemplateColumns: "130px 1fr", gap: 10 } },
+          campo("CEP", f.cep, buscarCep, { inputMode: "numeric", placeholder: "09700-000" }),
+          campo("Cidade/UF", f.cidade, set("cidade"))),
+        campo("Endereço", f.endereco, set("endereco"), { placeholder: "Rua, nº, complemento" }),
+        h("div", { style: { fontSize: 12, color: COR.cinza } }, "O CEP preenche cidade e rua sozinho.")),
+      h("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", padding: "0 4px", marginBottom: 12 } },
+        h("span", { style: { flexShrink: 0 } }, icone("M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3", 18, "#3A445C")),
+        h("div", { style: { fontSize: 12, lineHeight: 1.45, color: "#3A445C" } }, "CPF e endereço ficam só no seu painel. O aluno não vê esses dados no app dele.")),
+      msg ? h("div", { style: { fontSize: 13, color: msg === "Salvo." ? COR.ok : "#dc2626", marginBottom: 8, textAlign: "center", fontWeight: 700 } }, msg) : null,
+      botao(salvando ? "Salvando..." : "Salvar", salvar, null, { disabled: salvando }));
+  };
+
+  /* ---------- 3. Emitir nota ---------- */
+  const canal = { abrir: null };
+  const abrirNota = (m) => { if (canal.abrir) canal.abrir(m); };
+
+  const textoNota = (st, m, tom) => {
+    const e = st.empresa || {};
+    const aluno = tom.aluno?.name || m.titulo;
+    const desc = (e.servicoDescricao || "Treinamento personalizado") + (e.nomeFantasia ? " · " + e.nomeFantasia : "") + ". Aluno(a): " + aluno + ". Referente a " + mesRef(m.data) + ".";
+    return { desc, linhas: [
+      "Tomador: " + (tom.nome || "[cadastrar quem paga]"),
+      "CPF: " + (tom.cpf || "[CPF]"),
+      tom.email ? "E-mail: " + tom.email : null,
+      (tom.endereco || tom.cidade) ? "Endereço: " + [tom.endereco, tom.cep, tom.cidade].filter(Boolean).join(" · ") : null,
+      e.servicoCodigo ? "Código do serviço: " + e.servicoCodigo : null,
+      "Descrição: " + desc,
+      "Valor: " + brl(m.valor),
+      "Recebido em: " + dataBR(m.data)
+    ].filter(Boolean).join("\n") };
+  };
+
+  const Modal = (p) => {
+    const st = useFiscal();
+    const [m, setM] = useState(null);
+    const [f, setF] = useState({});
+    const [copiado, setCopiado] = useState(false);
+    const [avisar, setAvisar] = useState(true);
+    const [salvando, setSalvando] = useState(false);
+    useEffect(() => {
+      canal.abrir = (x) => { const n = store.st.notas[x.id] || {}; setM(x); setF({ numero: n.numero || "", dataEmissao: n.dataEmissao || hoje(), link: n.link || "" }); setCopiado(false); };
+      return () => { canal.abrir = null; };
+    }, []);
+    if (!m) return null;
+    const fechar = () => setM(null);
+    const tom = m.studentId ? tomadorDe(st, m.studentId, p.students) : { nome: "", aluno: null };
+    const nota = st.notas[m.id];
+    const status = statusNota(st, m);
+    const { linhas } = textoNota(st, m, tom);
+    const gravar = async (novoStatus) => {
+      setSalvando(true);
+      const ok = await store.salvarNota({ id: m.id, studentId: m.studentId || null, status: novoStatus, numero: novoStatus === "emitida" ? f.numero : "", dataEmissao: novoStatus === "emitida" ? f.dataEmissao : "", link: novoStatus === "emitida" ? f.link : "", valor: m.valor, dataRecebimento: m.data, tomadorNome: tom.nome || "", tomadorCpf: tom.cpf || "" });
+      setSalvando(false);
+      if (!ok) return;
+      if (novoStatus === "emitida" && avisar && tom.whatsapp) {
+        const nome = String(tom.nome || "").split(" ")[0];
+        abrirUrl(waLink(tom.whatsapp, "Olá" + (nome ? ", " + nome : "") + "! A nota fiscal da mensalidade de " + mesRef(m.data) + " foi emitida" + (f.numero ? " (nº " + f.numero + ")" : "") + "." + (f.link ? " Segue o link: " + f.link : "")));
+      }
+      fechar();
+    };
+    const passo = (n, txt) => h("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 12 } },
+      h("span", { style: { width: 28, height: 28, borderRadius: 14, background: COR.navy, color: "#fff", fontSize: 14, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, n),
+      h("div", { style: { fontSize: 16, fontWeight: 800 } }, txt));
+    const item = (rot, val, sub) => h("div", { style: { marginBottom: 10 } },
+      h("div", { style: { fontSize: 11, fontWeight: 800, color: COR.cinza, textTransform: "uppercase", letterSpacing: "0.06em" } }, rot),
+      h("div", { style: { fontSize: 15, fontWeight: 700, marginTop: 2 } }, val), sub ? h("div", { style: { fontSize: 13, color: "#3A445C" } }, sub) : null);
+    return h("div", { role: "dialog", "aria-modal": "true", "aria-label": "Emitir nota", style: { position: "fixed", inset: 0, zIndex: 1000, background: "rgba(15,23,42,0.55)", display: "flex", alignItems: "flex-end", justifyContent: "center" }, onClick: fechar },
+      h("div", { onClick: (ev) => ev.stopPropagation(), style: { background: "#F6F4EF", width: "100%", maxWidth: 520, maxHeight: "92vh", overflowY: "auto", borderRadius: "20px 20px 0 0", padding: "18px 16px 28px", boxSizing: "border-box", color: COR.tinta } },
+        h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 14 } },
+          h("button", { type: "button", onClick: fechar, "aria-label": "Voltar", style: { border: "none", background: "#fff", borderRadius: 10, width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" } }, icone("M15 18l-6-6 6-6", 20)),
+          h("div", null, h("div", { style: { fontSize: 18, fontWeight: 800 } }, "Emitir nota"),
+            h("div", { style: { fontSize: 13, color: COR.cinza } }, (tom.aluno?.name || m.titulo) + " · " + mesRef(m.data)))),
+        !st.empresa?.cnpj ? avisoBox("Preencha os dados da empresa em Meu Perfil para o resumo sair completo.") : null,
+        h("div", { style: cartao() },
+          passo("1", "Dados para a nota"),
+          tom.falta && m.studentId ? avisoBox("Falta cadastrar quem paga: ficha do aluno › Contrato › Quem paga.") : null,
+          item("Tomador (quem paga)", tom.nome || "—", tom.cpf ? "CPF " + tom.cpf : "CPF não cadastrado"),
+          item("Serviço", textoNota(st, m, tom).desc),
+          h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } }, item("Valor", brl(m.valor)), item("Recebido em", dataBR(m.data))),
+          h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 4 } },
+            botao(copiado ? "Copiado" : "Copiar tudo", async () => { if (await copiar(linhas)) setCopiado(true); }, "linha"),
+            botao("Abrir Emissor", () => abrirUrl(EMISSOR_URL), "navy"))),
+        h("div", { style: cartao() },
+          passo("2", "Depois de emitir"),
+          dupla(campo("Nº da NFS-e", f.numero, (v) => setF((x) => ({ ...x, numero: v })), { inputMode: "numeric" }), campo("Data de emissão", f.dataEmissao, (v) => setF((x) => ({ ...x, dataEmissao: v })), { type: "date" })),
+          campo("Link da nota (opcional)", f.link, (v) => setF((x) => ({ ...x, link: v })), { placeholder: "Cole aqui o link do PDF" }),
+          tom.whatsapp ? h("label", { style: { display: "flex", alignItems: "center", gap: 10, minHeight: 44, fontSize: 14, color: "#3A445C", marginBottom: 10 } },
+            h("input", { type: "checkbox", checked: avisar, onChange: (ev) => setAvisar(ev.target.checked), style: { width: 20, height: 20, accentColor: COR.laranja } }),
+            "Avisar " + (String(tom.nome || "").split(" ")[0] || "quem paga") + " no WhatsApp") : null,
+          botao(salvando ? "Salvando..." : status === "emitida" ? "Atualizar nota" : "Marcar nota como emitida", () => gravar("emitida"), status === "emitida" ? "ok" : null, { disabled: salvando || !String(f.numero).trim() }),
+          h("div", { style: { display: "flex", justifyContent: "center", gap: 18, marginTop: 12 } },
+            status !== "dispensada" ? h("button", { type: "button", onClick: () => gravar("dispensada"), style: { border: "none", background: "none", color: COR.cinza, fontSize: 13, fontWeight: 700, cursor: "pointer", minHeight: 40 } }, "Não precisa de nota") : null,
+            nota ? h("button", { type: "button", onClick: async () => { await store.removerNota(m.id); fechar(); }, style: { border: "none", background: "none", color: COR.pend, fontSize: 13, fontWeight: 700, cursor: "pointer", minHeight: 40 } }, "Voltar para pendente") : null))));
+  };
+
+  /* ---------- 4. Card de pendentes ---------- */
+  const BannerPendentes = (p) => {
+    const st = useFiscal();
+    const n = (p.ents || []).filter((m) => statusNota(st, m) === "pendente").length;
+    if (!n) return null;
+    return h("button", { type: "button", onClick: p.onAbrir, style: { display: "flex", alignItems: "center", gap: 12, width: "100%", border: "none", borderRadius: 16, background: COR.laranja, color: "#fff", padding: 14, marginBottom: 12, textAlign: "left", cursor: "pointer", fontFamily: "inherit" } },
+      h("span", { style: { width: 40, height: 40, borderRadius: 12, background: "rgba(255,255,255,0.18)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, icone("M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h4", 20, "#fff")),
+      h("span", { style: { flex: 1 } }, h("span", { style: { display: "block", fontSize: 16, fontWeight: 800 } }, n + (n === 1 ? " nota para emitir" : " notas para emitir")),
+        h("span", { style: { display: "block", fontSize: 12, color: "#FFE4D4" } }, "Recebimentos deste mês sem NFS-e")),
+      icone("M9 6l6 6-6 6", 20, "#fff"));
+  };
+
+  /* ---------- 5. Relatório do contador ---------- */
+  const Relatorio = (p) => {
+    const st = useFiscal();
+    if (!st.empresa?.cnpj) return null;
+    const e = st.empresa;
+    const ents = p.ents || [];
+    const custos = (p.sais || []).filter((s) => s.natureza !== "retirada");
+    const retiradas = (p.sais || []).filter((s) => s.natureza === "retirada");
+    const soma = (l) => l.reduce((a, x) => a + (Number(x.valor) || 0), 0);
+    const emitidas = ents.filter((m) => statusNota(st, m) === "emitida");
+    const pend = ents.filter((m) => statusNota(st, m) === "pendente");
+    const resumo = () => [
+      "Relatório " + p.rotuloMes + " · " + (e.razaoSocial || e.nomeFantasia || "") + " (CNPJ " + e.cnpj + ")",
+      "Faturamento do mês: " + brl(soma(ents)),
+      "Notas emitidas: " + emitidas.length + " (" + brl(soma(emitidas)) + ")",
+      "Notas pendentes: " + pend.length,
+      "Despesas da empresa: " + brl(soma(custos)),
+      "Retiradas: " + brl(soma(retiradas)),
+      "Faturamento dos últimos 12 meses: " + brl(p.fat12 || 0)
+    ].join("\n");
+    const pdf = () => {
+      if (!window.jspdf) return;
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: "mm", format: "a4" });
+      let y = 18;
+      const linha = (txt, tam, negrito) => { if (y > 280) { doc.addPage(); y = 18; } doc.setFont("helvetica", negrito ? "bold" : "normal"); doc.setFontSize(tam || 10); doc.text(String(txt), 14, y); y += (tam || 10) * 0.5 + 2; };
+      linha("Relatório para o contador · " + p.rotuloMes, 15, true);
+      linha((e.razaoSocial || e.nomeFantasia || "") + " · CNPJ " + e.cnpj + (e.regime ? " · " + e.regime : ""), 10);
+      y += 3;
+      resumo().split("\n").slice(1).forEach((l) => linha(l, 11));
+      y += 4; linha("Entradas", 12, true);
+      ents.slice().sort((a, b) => a.data.localeCompare(b.data)).forEach((m) => {
+        const s = statusNota(st, m); const n = st.notas[m.id];
+        linha(dataBR(m.data) + "  " + m.titulo + " (" + m.cat + ")  " + brl(m.valor) + "  " + (s === "emitida" ? "NFS-e " + (n?.numero || "") : s === "pendente" ? "nota pendente" : s === "dispensada" ? "sem nota" : s === "contador" ? "conferir" : "-"), 9);
+      });
+      y += 4; linha("Saídas", 12, true);
+      (p.sais || []).slice().sort((a, b) => a.data.localeCompare(b.data)).forEach((s) => linha(dataBR(s.data) + "  " + s.titulo + " (" + s.cat + ", " + (s.natureza === "retirada" ? "retirada" : "despesa") + ")  " + brl(s.valor), 9));
+      doc.save("relatorio-contador-" + p.chave + ".pdf");
+    };
+    return h("div", { style: cartao({ marginTop: 4 }) },
+      h("div", { style: { fontSize: 15, fontWeight: 800 } }, "Relatório do contador"),
+      h("div", { style: { fontSize: 12, color: COR.cinza, lineHeight: 1.45, margin: "4px 0 12px" } }, "Faturamento do mês, notas, despesas da empresa e faturamento dos últimos 12 meses."),
+      h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } },
+        botao("Baixar PDF", pdf, "linha"),
+        botao("Enviar no WhatsApp", () => abrirUrl(e.contadorWhats ? waLink(e.contadorWhats, resumo()) : "https://wa.me/?text=" + encodeURIComponent(resumo())), "navy")));
+  };
+
+  window.LongevusFiscal = { store, useFiscal, statusNota, tagNota, abrirNota, DadosEmpresa, Responsavel, Modal, BannerPendentes, Relatorio };
+})();

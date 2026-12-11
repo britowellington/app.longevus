@@ -246,6 +246,8 @@
     const [offset, setOffset] = useState(0);
     const [filtro, setFiltro] = useState("Todas");
     const [busca, setBusca] = useState("");
+    const F = window.LongevusFiscal;
+    const fst = F ? F.useFiscal(p.DB) : null;
     const chave = mesDesloc(offset);
     const [ini, fim] = limitesMes(chave);
     const ents = entradasLista(p.pagamentos, p.receitasExtras, p.students, st, ini, fim).map((e) => ({ ...e, tipo: "e" }));
@@ -258,6 +260,7 @@
       if (filtro === "Entradas" && m.tipo !== "e") return false;
       if (filtro === "Saídas" && m.tipo !== "s") return false;
       if (filtro === "Extras" && m.fonte !== "extra") return false;
+      if (filtro === "Notas" && !(fst && F.statusNota(fst, m))) return false;
       if (q && (m.titulo + " " + m.cat + " " + m.conta).toLowerCase().indexOf(q) < 0) return false;
       return true;
     }).sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora));
@@ -265,6 +268,7 @@
     todos.forEach((m) => { const g = dias[dias.length - 1]; if (g && g.data === m.data) g.itens.push(m); else dias.push({ data: m.data, itens: [m] }); });
     const tag = (m) => m.tipo === "e" ? (m.fonte === "auto" ? ["Automático", "#DCFCE7", "#166534"] : ["Extra", "#DBEAFE", "#1E40AF"]) : (m.natureza === "retirada" ? ["Retirada", "#F1F5F9", "#334155"] : ["Custo", "#FFEDD5", "#9A3412"]);
     const abrir = (m) => {
+      if (filtro === "Notas" && F) return F.abrirNota(m);
       if (m.tipo === "s") abrirLancar({ tipo: "saida", saida: m.saida });
       else if (m.extra && m.extra.categoriaFin) abrirLancar({ tipo: "entrada", extra: m.extra });
       else if (m.extra) p.irPara && p.irPara("extras");
@@ -276,10 +280,12 @@
         h("button", { type: "button", onClick: () => abrirLancar({ tipo: "entrada" }), style: { height: 48, borderRadius: 14, border: "1.5px solid " + COR.ent, background: "#fff", color: COR.ent, fontSize: 15, fontWeight: 800, cursor: "pointer" } }, "+ Entrada"),
         h("button", { type: "button", onClick: () => abrirLancar({ tipo: "saida" }), style: { height: 48, borderRadius: 14, border: "1.5px solid " + COR.sai, background: "#fff", color: COR.sai, fontSize: 15, fontWeight: 800, cursor: "pointer" } }, "− Saída")),
       seletorMes(chave, setOffset, offset),
+      F ? h(F.BannerPendentes, { ents, onAbrir: () => setFiltro("Notas") }) : null,
       h("div", { style: { position: "relative", marginBottom: 10 } },
         h("span", { style: { position: "absolute", left: 12, top: 13, color: COR.cinza2 } }, icone("M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM20 20l-3.5-3.5", 16)),
         h("input", { value: busca, onChange: (e) => setBusca(e.target.value), placeholder: "Buscar aluno, pessoa ou categoria", "aria-label": "Buscar no extrato", style: { width: "100%", boxSizing: "border-box", height: 44, padding: "0 12px 0 36px", borderRadius: 12, border: "1px solid " + COR.borda, fontSize: 14, fontFamily: "inherit", background: "#fff" } })),
-      h("div", { style: { display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2, marginBottom: 12 } }, ["Todas", "Entradas", "Saídas", "Extras"].map((f) => chip(f, filtro === f, () => setFiltro(f)))),
+      h("div", { style: { display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2, marginBottom: 12 } }, ["Todas", "Entradas", "Saídas", "Extras"].concat(F ? ["Notas"] : []).map((f) => chip(f, filtro === f, () => setFiltro(f)))),
+      filtro === "Notas" ? h("div", { style: { fontSize: 12, color: COR.cinza, marginBottom: 12 } }, "Toque numa entrada para emitir ou registrar a nota.") : null,
       h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 } },
         h("div", { style: { background: COR.entBg, borderRadius: 14, padding: 12 } }, h("div", { style: { fontSize: 12, fontWeight: 600, color: "#0B5A70" } }, "Entradas no mês"), h("div", { style: { fontSize: 17, fontWeight: 800, color: "#0B5A70" } }, brl(somaEnt(ents)))),
         h("div", { style: { background: COR.saiBg, borderRadius: 14, padding: 12 } }, h("div", { style: { fontSize: 12, fontWeight: 600, color: "#9A3309" } }, "Saídas no mês"), h("div", { style: { fontSize: 17, fontWeight: 800, color: "#9A3309" } }, brl(somaEnt(sais))))),
@@ -298,10 +304,13 @@
                     h("div", { style: { fontSize: 14, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, m.titulo),
                     h("div", { style: { display: "flex", alignItems: "center", gap: 6, marginTop: 3, flexWrap: "wrap" } },
                       h("span", { style: { fontSize: 10, fontWeight: 800, padding: "2px 6px", borderRadius: 6, background: t[1], color: t[2] } }, t[0]),
+                      fst ? F.tagNota(fst, m) : null,
                       h("span", { style: { fontSize: 12, color: COR.cinza } }, [m.cat, m.hora, m.conta].filter(Boolean).join(" · ")))),
                   h("span", { style: { fontSize: 14, fontWeight: 800, color: m.tipo === "e" ? COR.ent : COR.sai, whiteSpace: "nowrap" } }, (m.tipo === "e" ? "+ " : "− ") + brl(m.valor)));
               })));
-        })
+        }),
+      F ? h(F.Relatorio, { ents, sais, chave, rotuloMes: rotuloMes(chave), fat12: (() => { const [y, mm] = chave.split("-").map(Number); return somaEnt(entradasLista(p.pagamentos, p.receitasExtras, p.students, st, isoLocal(new Date(y, mm - 12, 1)), fim)); })() }) : null,
+      F ? h(F.Modal, { students: p.students }) : null
     );
   };
 
