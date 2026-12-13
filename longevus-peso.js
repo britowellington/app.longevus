@@ -133,9 +133,12 @@
     const LA = window.LongevusAntropometria;
     const auto = LA && LA.metaPesoDe ? LA.metaPesoDe(antroLista || [], sd) : null;
     const previsao = m.previsao !== false;
-    if (num(m.peso)) return { peso: num(m.peso), data: m.data || "", inicioPeso: num(m.inicioPeso) || (auto ? auto.inicioPeso : 0), inicioData: m.inicioData || (auto ? auto.inicioData : ""), fonte: "professor", previsao };
-    return auto ? { ...auto, data: m.data || "", previsao } : null;
+    const extra = { previsao, hist: Array.isArray(sd && sd.acompanhamento && sd.acompanhamento.metasHist) ? sd.acompanhamento.metasHist : [], nota: m.nota || "", notaVisivel: m.notaVisivel !== false };
+    if (num(m.peso)) return { peso: num(m.peso), data: m.data || "", inicioPeso: num(m.inicioPeso) || (auto ? auto.inicioPeso : 0), inicioData: m.inicioData || (auto ? auto.inicioData : ""), fonte: "professor", ...extra };
+    return auto ? { ...auto, data: m.data || "", ...extra } : null;
   };
+  const histGraf = (meta) => (meta && meta.hist || []).map((e) => ({ v: num(e.peso), desde: e.inicioData, ate: e.fimData, alcancada: !!e.alcancada, atingidaD: e.atingidaEm }));
+  const antesDoPrevisto = (e) => !!(e.alcancada && e.data && e.atingidaEm && String(e.atingidaEm) < String(e.data));
   const progressoDe = (meta, pts) => {
     if (!meta) return null;
     const conf = (pts.lista || []).filter((p) => p.tipo !== "previa");
@@ -167,52 +170,93 @@
   };
 
   const Grafico = ({ pontos, largura, meta }) => {
-    const W = largura || 320, H = 132, padX = 12, top = 12, base = 104;
+    const W = largura || 320, H = meta ? 158 : 132, padX = 12, top = meta ? 30 : 12, base = meta ? 120 : 104;
     const pts = pontos.slice(-12);
     if (pts.length < 2) return h("div", { style: { fontSize: 12.5, color: CINZA, padding: "6px 0 2px" } }, pts.length ? "O gráfico aparece a partir do segundo registro." : "Registre seu peso para começar o gráfico.");
-    const vs = pts.map((p) => p.v).concat(meta ? [meta.v] : []);
+    const hist = meta && meta.hist || [];
+    const vs = pts.map((p) => p.v).concat(meta ? [meta.v] : []).concat(hist.map((e) => e.v));
     let mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
     if (mx - mn < 2) {
       const m = (mx + mn) / 2;
       mn = m - 1;
       mx = m + 1;
     }
-    const nS = pts.length + (meta && meta.prev ? 1 : 0);
+    const fut = !!(meta && (meta.prev || hist.length));
+    const nS = pts.length + (fut ? 1 : 0);
     const x = (i) => padX + i * (W - padX * 2) / (nS - 1);
+    const fimTxt = meta && meta.prev ? "~" + dm(meta.prev) : meta && meta.data ? dm(meta.data) : "";
     const y = (v) => top + (mx - v) / (mx - mn) * (base - top);
+    const idx = (d, padrao) => {
+      if (!d) return padrao;
+      const i = pts.findIndex((p) => String(p.d) >= String(d));
+      return i < 0 ? pts.length - 1 : i;
+    };
     const conf = pts.map((p, i) => ({ ...p, i })).filter((p) => p.tipo !== "previa");
     const prev = pts[pts.length - 1].tipo === "previa" ? pts.length - 1 : -1;
     const linha = conf.map((p) => x(p.i).toFixed(1) + "," + y(p.v).toFixed(1)).join(" ");
     const passo = (W - padX * 2) / (nS - 1);
-    const rot = [0, Math.floor((pts.length - 1) / 2), pts.length - 1].filter((v, i, a) => a.indexOf(v) === i && !(meta && meta.prev && v === pts.length - 1 && passo < 40 && pts.length > 2));
+    const corte = hist.length && meta.corte ? idx(meta.corte, 0) : -1;
+    const rot = [0, Math.floor((pts.length - 1) / 2), pts.length - 1].concat(corte > 0 ? [corte] : []).filter((v, i, a) => a.indexOf(v) === i && !(fut && v === pts.length - 1 && v !== corte && passo < 40 && pts.length > 2) && !(corte > 0 && v !== corte && Math.abs(v - corte) * passo < 36));
     const yM = meta ? y(meta.v) : 0, ultI = pts.length - 1;
+    const xIniM = corte > 0 ? x(corte) : padX;
+    const ultH = hist[hist.length - 1];
+    const okI = ultH && ultH.alcancada && ultH.atingidaD ? pts.findIndex((p) => p.d === ultH.atingidaD && p.tipo !== "previa") : -1;
+    const ini = pts[0], xI = x(0), yI = y(ini.v);
+    const rotuloIni = meta ? "início " + kg(ini.v) + " kg" : "";
+    const lIni = rotuloIni.length * 6.2 + 14;
     return h("svg", { width: "100%", height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Evolução do peso de " + kg(pts[0].v) + " kg para " + kg(pts[pts.length - 1].v) + " kg" },
       [top, (top + base) / 2, base].map((yy, k) => h("line", { key: "g" + k, x1: padX, y1: yy, x2: W - padX, y2: yy, stroke: "#eef2f7", strokeWidth: 1 })),
-      meta ? h("line", { x1: padX, y1: yM, x2: W - padX, y2: yM, stroke: VERDE_M, strokeWidth: 1.5, strokeDasharray: "6 5" }) : null,
-      meta ? h("text", { x: padX + 2, y: yM < top + 14 ? yM + 14 : yM - 6, fill: VERDE_TXT, fontSize: 10.5, fontWeight: 700, textAnchor: "start" }, "meta " + kg(meta.v) + " kg") : null,
+      hist.map((e, k) => {
+        const i0 = idx(e.desde, 0), i1 = idx(e.ate, ultI);
+        return i1 > i0 ? h("line", { key: "h" + k, x1: x(i0), y1: y(e.v), x2: x(i1), y2: y(e.v), stroke: VERDE_M, strokeWidth: 1.5, strokeDasharray: "6 5", opacity: 0.45 }) : null;
+      }),
+      ultH ? h("text", { x: x(idx(ultH.desde, 0)) + 6, y: Math.min(base + 2, y(ultH.v) + 15), fill: VERDE_TXT, fontSize: 10.5, fontWeight: 700 }, hist.length + "ª meta " + kg(ultH.v) + " kg" + (ultH.alcancada ? " ✓" : "")) : null,
+      meta ? h("line", { x1: xIniM, y1: yM, x2: W - padX, y2: yM, stroke: VERDE_M, strokeWidth: 1.5, strokeDasharray: "6 5" }) : null,
+      corte > 0 ? h("line", { x1: x(corte), y1: top - 4, x2: x(corte), y2: base + 6, stroke: "#94a3b8", strokeWidth: 1, strokeDasharray: "3 3" }) : null,
+      corte > 0 ? h("g", null, h("rect", { x: Math.min(W - 68, x(corte) + 5), y: 2, width: 62, height: 16, rx: 8, fill: "#E1F5EE" }), h("text", { x: Math.min(W - 68, x(corte) + 5) + 31, y: 13.5, fill: "#085041", fontSize: 10, fontWeight: 700, textAnchor: "middle" }, "nova meta")) : null,
+      meta ? (hist.length
+        ? h("text", { x: W - padX, y: yM + 14 > base + 4 ? yM - 6 : yM + 14, fill: VERDE_TXT, fontSize: 10.5, fontWeight: 700, textAnchor: "end" }, "nova meta " + kg(meta.v) + " kg")
+        : h("text", { x: padX + 2, y: yM < top + 14 ? yM + 14 : yM - 6, fill: VERDE_TXT, fontSize: 10.5, fontWeight: 700, textAnchor: "start" }, "meta " + kg(meta.v) + " kg")) : null,
       meta && meta.prev ? h("line", { x1: x(ultI), y1: y(pts[ultI].v), x2: x(nS - 1), y2: yM, stroke: LAR, strokeWidth: 2.2, strokeDasharray: "1 6", strokeLinecap: "round" }) : null,
-      meta && meta.prev ? h("circle", { cx: x(nS - 1), cy: yM, r: 5.5, fill: "#fff", stroke: VERDE_M, strokeWidth: 2.5 }) : null,
-      meta && meta.prev ? h("text", { x: W - 2, y: H - 6, fill: VERDE_TXT, fontSize: 11, fontWeight: 700, textAnchor: "end" }, "~" + dm(meta.prev)) : null,
+      fut ? h("circle", { cx: x(nS - 1), cy: yM, r: 5.5, fill: "#fff", stroke: VERDE_M, strokeWidth: 2.5 }) : null,
+      fut && fimTxt ? h("text", { x: W - 2, y: H - 6, fill: VERDE_TXT, fontSize: 11, fontWeight: 700, textAnchor: "end" }, fimTxt) : null,
       h("polyline", { points: linha, fill: "none", stroke: LAR, strokeWidth: 2.5, strokeLinejoin: "round", strokeLinecap: "round" }),
       prev > 0 && conf.length ? h("line", { x1: x(conf[conf.length - 1].i), y1: y(conf[conf.length - 1].v), x2: x(prev), y2: y(pts[prev].v), stroke: LAR, strokeWidth: 2.5, strokeDasharray: "4 4" }) : null,
-      pts.map((p, i) => p.tipo === "aval"
+      pts.map((p, i) => i === okI
+        ? h("g", { key: "p" + i }, h("circle", { cx: x(i), cy: y(p.v), r: 7.5, fill: VERDE_M }), h("path", { d: "M" + (x(i) - 3.6) + " " + (y(p.v) + 0.2) + "l2.5 2.5 4.7-4.9", fill: "none", stroke: "#fff", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" }))
+        : p.tipo === "aval"
         ? h("rect", { key: "p" + i, x: x(i) - 5.5, y: y(p.v) - 5.5, width: 11, height: 11, rx: 2, fill: AZUL })
         : p.tipo === "previa"
           ? h("circle", { key: "p" + i, cx: x(i), cy: y(p.v), r: 5.5, fill: "#fff", stroke: LAR, strokeWidth: 2.5 })
           : h("circle", { key: "p" + i, cx: x(i), cy: y(p.v), r: 4.5, fill: LAR })),
-      rot.map((i) => h("text", { key: "t" + i, x: Math.min(W - 16, Math.max(16, x(i))), y: H - 6, fill: i === prev ? LAR_TXT : CINZA2, fontSize: 11, fontWeight: i === prev ? 700 : 400, textAnchor: "middle" }, pts[i].d === hojeISO() ? "hoje" : dm(pts[i].d))));
+      meta ? h("g", null, h("rect", { x: xI - 6, y: Math.max(1, yI - 27), width: lIni, height: 18, rx: 9, fill: "#EEF6F8" }), h("text", { x: xI - 6 + lIni / 2, y: Math.max(1, yI - 27) + 12.5, fill: AZUL, fontSize: 10.5, fontWeight: 700, textAnchor: "middle" }, rotuloIni)) : null,
+      rot.map((i) => h("text", { key: "t" + i, x: Math.min(W - 16, Math.max(16, x(i))), y: H - 6, fill: i === prev ? LAR_TXT : i === corte ? ESC : CINZA2, fontSize: 11, fontWeight: i === prev || i === corte ? 700 : 400, textAnchor: "middle" }, pts[i].d === hojeISO() ? "hoje" : dm(pts[i].d))));
   };
 
-  const Legenda = ({ meta, prev, temPrevia, temAval }) => h("div", { style: { display: "flex", gap: 10, flexWrap: "wrap", fontSize: 11, color: CINZA } },
+  const Legenda = ({ meta, prev, temPrevia, temAval, alcancou }) => h("div", { style: { display: "flex", gap: 10, flexWrap: "wrap", fontSize: 11, color: CINZA } },
     h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 9, height: 9, borderRadius: 5, background: LAR } }), "conferido"),
     temPrevia !== false ? h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 6, height: 6, borderRadius: 5, border: "2px solid " + LAR } }), "prévia") : null,
     temAval !== false ? h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 9, height: 9, borderRadius: 2, background: AZUL } }), meta ? "avaliação" : "avaliação física") : null,
     prev ? h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 14, borderTop: "2px dotted " + LAR } }), "previsão") : null,
+    alcancou ? h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 9, height: 9, borderRadius: 5, background: VERDE_M } }), "meta alcançada") : null,
     meta ? h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 14, borderTop: "2px dashed " + VERDE_M } }), "meta") : null);
+  const MinhasMetas = ({ meta }) => {
+    const hist = meta && meta.hist || [];
+    const nota = meta && meta.nota && meta.notaVisivel ? meta.nota : "";
+    if (!hist.length && !nota) return null;
+    return h("div", null,
+      h("div", { style: { fontSize: 13, fontWeight: 800, color: ESC, marginBottom: 6 } }, "Minhas metas"),
+      hist.map((e, k) => ({ e, n: k + 1 })).reverse().map(({ e, n }) => h("div", { key: n, style: { display: "flex", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 12, background: e.alcancada ? "#E1F5EE" : "#F8FAFC", marginBottom: 6 } },
+        e.alcancada ? h("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: VERDE_TXT, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, h("path", { d: "M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zM7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3" })) : null,
+        h("div", { style: { fontSize: 13, color: e.alcancada ? "#085041" : ESC, lineHeight: 1.4 } }, h("b", null, n + "ª meta: " + kg(num(e.peso)) + " kg"), h("br", null),
+          e.alcancada ? "Alcançada em " + dm(e.atingidaEm) + (antesDoPrevisto(e) ? ", antes do previsto" : "") : "Reajustada em " + dm(e.fimData)))),
+      nota ? h("div", { style: { padding: "9px 11px", borderRadius: 12, background: "#F1F5F9", fontSize: 13, color: ESC, lineHeight: 1.45 } },
+        h("div", { style: { fontSize: 11.5, color: CINZA } }, "Combinado com o professor" + (meta.inicioData && hist.length ? " em " + dm(meta.inicioData) : "")), nota) : null);
+  };
 
   const Jornada = ({ meta, pr }) => h("div", { style: { background: "#FFF4EC", borderRadius: 14, padding: "11px 13px 9px" } },
     h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
-      h("span", { style: { fontSize: 13.5, fontWeight: 800, color: "#7C2D12" } }, "Jornada até a meta"),
+      h("span", { style: { fontSize: 13.5, fontWeight: 800, color: "#7C2D12" } }, meta.hist && meta.hist.length ? "Jornada até a nova meta" : "Jornada até a meta"),
       h("span", { style: { fontSize: 21, fontWeight: 800, color: LAR_TXT } }, pr.pct + "%")),
     h("div", { style: { position: "relative", height: 10, background: "#FBD5BD", borderRadius: 5, margin: "10px 0 8px" } },
       h("div", { style: { width: pr.pct + "%", height: 10, background: LAR, borderRadius: 5 } }),
@@ -284,13 +328,14 @@
             h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: LAR_TXT, strokeWidth: 2.2, strokeLinecap: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, h("circle", { cx: 12, cy: 12, r: 9 }), h("path", { d: "M12 7v5l3 2" })),
             h("div", { style: { fontSize: 12.5, color: "#7C2D12", lineHeight: 1.35 } }, h("b", null, "Prévia: " + kg(pts.previa.v) + " kg"), " (" + dm(pts.previa.d) + ")", h("br", null), "Aguardando conferência do professor")) : null,
           pr ? h(Jornada, { meta, pr }) : null,
-          h(Grafico, { pontos: pts.lista, meta: pr ? { v: meta.peso, prev: prevA } : null }),
-          pts.lista.length > 1 ? h(Legenda, { meta: !!pr, prev: !!prevA, temPrevia: !!pts.previa, temAval: pts.lista.some((p) => p.tipo === "aval") }) : null,
+          h(Grafico, { pontos: pts.lista, meta: pr ? { v: meta.peso, prev: prevA, corte: meta.inicioData, hist: histGraf(meta) } : null }),
+          pts.lista.length > 1 ? h(Legenda, { meta: !!pr, prev: !!prevA, alcancou: !!(pr && meta.hist.some((e) => e.alcancada)), temPrevia: !!pts.previa, temAval: pts.lista.some((p) => p.tipo === "aval") }) : null,
           pr && (pr.alcancada || prevA) ? h("div", { style: { display: "flex", alignItems: "center", gap: 8, background: "#E1F5EE", borderRadius: 12, padding: "9px 12px", fontSize: 13, color: "#085041", lineHeight: 1.35 } },
             h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: VERDE_TXT, strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, h("circle", { cx: 12, cy: 12, r: 9 }), h("path", { d: "M8 12.5l2.7 2.7L16 9.8" })),
             pr.alcancada ? (meta.data && String(pr.ultD) < String(meta.data)
               ? h("span", null, h("b", null, "Parabéns, você alcançou a meta antes do previsto! "), "Era para " + dm(meta.data) + " e você chegou lá em " + dm(pr.ultD) + ". Que conquista! Converse com o seu professor para definir os próximos passos.")
-              : h("span", null, h("b", null, "Parabéns, você alcançou a meta! "), "Converse com o seu professor para definir os próximos passos.")) : h("span", null, "No seu ritmo, você chega na meta por volta de ", h("b", null, dm(prevA)))) : null)),
+              : h("span", null, h("b", null, "Parabéns, você alcançou a meta! "), "Converse com o seu professor para definir os próximos passos.")) : h("span", null, "No seu ritmo, você chega na meta por volta de ", h("b", null, dm(prevA)))) : null,
+          pr ? h(MinhasMetas, { meta }) : null)),
       h("button", { type: "button", onClick: () => {
         setRegistrando(true);
         window.scrollTo(0, 0);
@@ -477,6 +522,7 @@
     const [v, setV] = useState("");
     const [d, setD] = useState("");
     const [erro, setErro] = useState("");
+    const [nt, setNt] = useState("");
     const m0 = st.acompanhamento && st.acompanhamento.meta || {};
     const LA = window.LongevusAntropometria;
     const auto = LA && LA.metaPesoDe ? LA.metaPesoDe(antroL, st) : null;
@@ -491,9 +537,20 @@
         return { ...s, acompanhamento: { ...ac, meta: { ...ac.meta || {}, ...patch } } };
       }));
     };
+    const reajustar = (etapa, nova) => {
+      if (!setStudents) return;
+      setStudents((p) => p.map((s) => {
+        if (s.id !== st.id) return s;
+        const ac = s.acompanhamento || {};
+        const h0 = Array.isArray(ac.metasHist) ? ac.metasHist : [];
+        return { ...s, acompanhamento: { ...ac, metasHist: h0.concat([etapa]), meta: nova } };
+      }));
+    };
+    const hist = meta ? meta.hist : Array.isArray(st.acompanhamento && st.acompanhamento.metasHist) ? st.acompanhamento.metasHist : [];
     const abrir = () => {
       setV(meta ? kg(meta.peso) : "");
       setD(m0.data || "");
+      setNt(meta ? meta.nota : "");
       setErro("");
       setEdit(true);
     };
@@ -504,12 +561,17 @@
         return;
       }
       const ini = auto ? { inicioPeso: null, inicioData: null } : { inicioPeso: m0.inicioPeso || (pts.primeiro ? pts.primeiro.v : null), inicioData: m0.inicioData || (pts.primeiro ? pts.primeiro.d : null) };
-      gravar({ peso: Math.round(n * 10) / 10, data: d || "", ...ini });
+      const nv = Math.round(n * 10) / 10;
+      if (meta && pr && Math.abs(nv - meta.peso) >= 0.05) {
+        const corte = pts.ultConf ? pts.ultConf : { v: pr.atual, d: hojeISO() };
+        reajustar({ peso: meta.peso, inicioPeso: pr.ini, inicioData: pr.iniD, data: meta.data || "", fimData: corte.d, alcancada: pr.alcancada, atingidaEm: pr.alcancada ? pr.ultD : null, nota: meta.nota || "", fonte: meta.fonte, registradoEm: new Date().toISOString() },
+          { peso: nv, data: d || "", inicioPeso: corte.v, inicioData: corte.d, nota: nt.trim(), notaVisivel: m0.notaVisivel !== false, previsao: m0.previsao !== false });
+      } else gravar({ peso: nv, data: d || "", nota: nt.trim(), ...ini });
       setEdit(false);
     };
     const tit = h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
       h("div", { style: { fontSize: 15, fontWeight: 800, color: ESC } }, "Meta de peso"),
-      pr ? h("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#085041", background: "#E1F5EE", padding: "4px 10px", borderRadius: 999 } }, pr.tipo === "perder" ? "Perder peso" : "Ganhar massa") : null);
+      pr ? h("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#085041", background: "#E1F5EE", padding: "4px 10px", borderRadius: 999 } }, hist.length ? hist.length + 1 + "ª meta · " + (pr.tipo === "perder" ? "perder" : "ganhar") : pr.tipo === "perder" ? "Perder peso" : "Ganhar massa") : null);
     const inp = { height: 44, borderRadius: 12, border: "1.5px solid " + BORDA, padding: "0 10px", fontSize: 15, fontFamily: "inherit", color: ESC, width: "100%", boxSizing: "border-box" };
     if (edit) return h("div", { style: card({ display: "flex", flexDirection: "column", gap: 10, marginBottom: 10 }) }, tit,
       h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 } },
@@ -520,6 +582,9 @@
           }, style: { ...inp, fontSize: 17, fontWeight: 800, border: "2px solid " + LAR } })),
         h("label", { style: { display: "flex", flexDirection: "column", gap: 5, fontSize: 12.5, fontWeight: 700, color: CINZA } }, "Data alvo (opcional)",
           h("input", { type: "date", value: d, min: hojeISO(), onChange: (e) => setD(e.target.value || ""), style: inp }))),
+      h("label", { style: { display: "flex", flexDirection: "column", gap: 5, fontSize: 12.5, fontWeight: 700, color: CINZA } }, "O que combinamos (opcional)",
+        h("textarea", { value: nt, rows: 2, placeholder: "Ex.: agora o foco é ganhar força e chegar a 68 kg com calma.", onChange: (e) => setNt(e.target.value), style: { ...inp, height: "auto", minHeight: 64, padding: "10px", lineHeight: 1.4, resize: "vertical" } })),
+      meta && pr ? h("div", { style: { fontSize: 12, color: CINZA, lineHeight: 1.4 } }, "Mudando o valor, a meta atual (" + kg(meta.peso) + " kg) fica guardada como etapa" + (pr.alcancada ? " alcançada" : "") + " e a nova começa do peso de hoje.") : null,
       auto ? h("div", { style: { fontSize: 12, color: CINZA } }, "Meta da avaliação antropométrica: " + kg(auto.peso) + " kg (" + dm(auto.inicioData) + ")") : null,
       erro ? h("div", { style: { fontSize: 12.5, color: VERM } }, erro) : null,
       h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 } },
@@ -557,6 +622,19 @@
       rapido ? h("div", { style: { display: "flex", gap: 8, alignItems: "flex-start", background: "#FEF3C7", borderRadius: 12, padding: "9px 11px", fontSize: 12.5, color: "#78350F", lineHeight: 1.35 } },
         h("svg", { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: AMBAR, strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0, marginTop: 1 } }, h("path", { d: "M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 001.7 3h16.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" })),
         h("span", null, h("b", null, "Ritmo acima de 1 kg por semana. "), "Vale conversar sobre alimentação e recuperação. Só você vê este aviso.")) : null,
+      hist.length || meta.nota ? h("div", { style: { display: "flex", flexDirection: "column", gap: 8 } },
+        h("div", { style: { fontSize: 13, fontWeight: 800, color: ESC } }, "Etapas"),
+        h("div", { style: { borderLeft: "2px solid " + LAR, paddingLeft: 11 } },
+          h("div", { style: { fontSize: 13, color: ESC } }, h("b", null, hist.length + 1 + "ª meta · " + kg(meta.peso) + " kg"), h("span", { style: { color: CINZA } }, "  desde " + dm(pr.iniD) + " (" + kg(pr.ini) + " kg)")),
+          meta.nota ? h("div", { style: { fontSize: 12.5, color: CINZA, marginTop: 3, lineHeight: 1.4 } }, meta.nota) : null),
+        hist.map((e, k) => ({ e, n: k + 1 })).reverse().map(({ e, n }) => h("div", { key: n, style: { borderLeft: "2px solid " + (e.alcancada ? VERDE_M : CINZA2), paddingLeft: 11 } },
+          h("div", { style: { fontSize: 13, color: ESC } }, h("b", null, n + "ª meta · " + kg(num(e.peso)) + " kg"), h("span", { style: { color: e.alcancada ? VERDE_TXT : CINZA, fontWeight: 700 } }, e.alcancada ? "  alcançada em " + dm(e.atingidaEm) : "  reajustada em " + dm(e.fimData))),
+          h("div", { style: { fontSize: 12.5, color: CINZA, marginTop: 3, lineHeight: 1.4 } }, "De " + kg(num(e.inicioPeso)) + " kg (" + dm(e.inicioData) + ")" + (e.inicioData && e.fimData ? " · " + Math.max(1, Math.round(difDias(e.inicioData, e.fimData) / 7)) + " semanas" : "") + (e.data ? " · previsto para " + dm(e.data) : "")),
+          e.nota ? h("div", { style: { fontSize: 12.5, color: CINZA, marginTop: 2, lineHeight: 1.4 } }, e.nota) : null))) : null,
+      meta.nota ? h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, borderTop: "1px solid #F1F5F9", paddingTop: 10 } },
+        h("div", null, h("div", { style: { fontSize: 13.5, fontWeight: 700, color: ESC } }, "Mostrar anotação para a aluna"), h("div", { style: { fontSize: 11.5, color: CINZA } }, "Aparece em Minhas metas no app")),
+        h("button", { type: "button", role: "switch", "aria-checked": meta.notaVisivel ? "true" : "false", "aria-label": "Mostrar anotação para a aluna", onClick: () => gravar({ notaVisivel: !meta.notaVisivel }), style: { width: 50, height: 30, borderRadius: 15, border: "none", background: meta.notaVisivel ? LAR : "#CBD5E1", position: "relative", flexShrink: 0, cursor: "pointer" } },
+          h("span", { style: { position: "absolute", top: 3, left: meta.notaVisivel ? 23 : 3, width: 24, height: 24, borderRadius: 12, background: "#fff", transition: "left .15s" } }))) : null,
       h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 } },
         h("div", null, h("div", { style: { fontSize: 13.5, fontWeight: 700, color: ESC } }, "Mostrar previsão ao aluno"), h("div", { style: { fontSize: 11.5, color: CINZA } }, "Aparece após 3 pesos conferidos")),
         h("button", { type: "button", role: "switch", "aria-checked": meta.previsao ? "true" : "false", "aria-label": "Mostrar previsão ao aluno", onClick: () => gravar({ previsao: !meta.previsao }), style: { width: 50, height: 30, borderRadius: 15, border: "none", background: meta.previsao ? LAR : "#CBD5E1", position: "relative", flexShrink: 0, cursor: "pointer" } },
