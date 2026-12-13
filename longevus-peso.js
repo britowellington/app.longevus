@@ -163,7 +163,7 @@
       const dias = slope ? (meta.peso - atual) / slope : -1;
       if (serie.length >= 3 && pct < 100 && dias > 0 && dias <= 365) previsao = maisDias(ult.d, Math.ceil(dias));
     }
-    return { ini, iniD, atual, pct, falta: Math.abs(meta.peso - atual), tipo: total < 0 ? "perder" : "ganhar", ritmo, previsao, alcancada: pct >= 100 };
+    return { ini, iniD, atual, ultD: ult.d, pct, falta: Math.abs(meta.peso - atual), tipo: total < 0 ? "perder" : "ganhar", ritmo, previsao, alcancada: pct >= 100 };
   };
 
   const Grafico = ({ pontos, largura, meta }) => {
@@ -288,7 +288,7 @@
           pts.lista.length > 1 ? h(Legenda, { meta: !!pr, prev: !!prevA, temPrevia: !!pts.previa, temAval: pts.lista.some((p) => p.tipo === "aval") }) : null,
           pr && (pr.alcancada || prevA) ? h("div", { style: { display: "flex", alignItems: "center", gap: 8, background: "#E1F5EE", borderRadius: 12, padding: "9px 12px", fontSize: 13, color: "#085041", lineHeight: 1.35 } },
             h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: VERDE_TXT, strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, h("circle", { cx: 12, cy: 12, r: 9 }), h("path", { d: "M8 12.5l2.7 2.7L16 9.8" })),
-            pr.alcancada ? h("span", null, h("b", null, "Você alcançou a meta! "), "Agora o foco é manter.") : h("span", null, "No seu ritmo, você chega na meta por volta de ", h("b", null, dm(prevA)))) : null)),
+            pr.alcancada ? h("span", null, h("b", null, "Parabéns, você alcançou a meta! "), meta.data && String(pr.ultD) < String(meta.data) ? "Chegou antes do previsto (era para " + dm(meta.data) + "). " : "", "Converse com seu professor para ajustar a meta e definir os próximos passos.") : h("span", null, "No seu ritmo, você chega na meta por volta de ", h("b", null, dm(prevA)))) : null)),
       h("button", { type: "button", onClick: () => {
         setRegistrando(true);
         window.scrollTo(0, 0);
@@ -550,6 +550,8 @@
         stat(pr.alcancada ? "situação" : pr.tipo === "perder" ? "falta perder" : "falta ganhar", pr.alcancada ? "alcançada" : kg(pr.falta) + " kg"),
         stat("ritmo real", pr.ritmo === null ? "--" : sinal(pr.ritmo) + "/sem"),
         stat(semanas ? "ritmo pedido" : "previsão", semanas ? kg(pr.falta / semanas) + "/sem" : pr.previsao ? "~" + dm(pr.previsao) : "--")),
+      pr.alcancada ? h("div", { style: { background: "#E1F5EE", borderRadius: 12, padding: "9px 11px", fontSize: 12.5, color: "#085041", lineHeight: 1.35 } },
+        h("b", null, "Meta alcançada em " + dm(pr.ultD) + (meta.data && String(pr.ultD) < String(meta.data) ? ", antes do previsto. " : ". ")), "O aluno foi orientado a falar com você. Toque em Ajustar para definir a próxima meta.") : null,
       rapido ? h("div", { style: { display: "flex", gap: 8, alignItems: "flex-start", background: "#FEF3C7", borderRadius: 12, padding: "9px 11px", fontSize: 12.5, color: "#78350F", lineHeight: 1.35 } },
         h("svg", { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: AMBAR, strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0, marginTop: 1 } }, h("path", { d: "M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 001.7 3h16.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" })),
         h("span", null, h("b", null, "Ritmo acima de 1 kg por semana. "), "Vale conversar sobre alimentação e recuperação. Só você vê este aviso.")) : null,
