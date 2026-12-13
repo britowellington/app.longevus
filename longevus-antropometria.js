@@ -1333,7 +1333,7 @@
   const antroComAjuste = (rec, ajuste) => {
     const wA = antroNum(ajuste && ajuste.peso);
     if (!rec || !wA) return rec;
-    const rel = { ...rec.relatorio || {}, modoMeta: "peso", metaPeso: wA, etapasPeso: null };
+    const rel = { ...rec.relatorio || {}, modoMeta: "musculo", metaPeso: wA, etapasPeso: null };
     const w0 = antroNum(rec.peso), wI = antroNum(ajuste.inicioPeso), dI = String(ajuste.inicioData || "").slice(0, 10);
     if (!w0 || !wI || !dI || dI <= String(rec.date || "").slice(0, 10)) return { ...rec, relatorio: rel };
     const d = w0 - wI;
