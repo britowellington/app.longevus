@@ -496,6 +496,21 @@
     const porKg = peso && nutriNum(f.prot) ? (Math.round(nutriNum(f.prot) / peso * 10) / 10).toString().replace(".", ",") + " g por kg" : "por dia";
     const aguaDica = peso ? "30 ml por kg: " + nutriFmtL(nutriAguaSug(peso)) : "30 ml por kg de peso";
     const quem = ini.atualizadoPor ? "Atualizado " + (ini.atualizadoPor === papel ? "por você" : ini.atualizadoPor === "aluno" ? "pelo aluno" : "pelo professor") + " em " + nutriDataCurta(ini.atualizadoEm) : "";
+    if (papel === "aluno") {
+      const linhaRO = (rot, val) => React.createElement("div", { key: rot, style: { display: "flex", justifyContent: "space-between", padding: "10px 0", borderBottom: "1px solid #F1F5F9", fontSize: 14 } }, React.createElement("span", { style: { color: "#64748b" } }, rot), React.createElement("b", { style: { color: "#0f172a" } }, val || "--"));
+      const kc = kcalRef || nutriNum(f.kcal);
+      return React.createElement("div", null,
+        React.createElement("div", { style: { background: "#FFF4EE", border: "1.5px solid #FED7AA", borderRadius: 14, padding: "11px 13px", fontSize: 13, color: "#9A3412", lineHeight: 1.45, marginBottom: 12 } }, React.createElement("b", null, "Suas metas são definidas pelo seu professor. "), "Se quiser ajustar alguma, converse com ele."),
+        linhaRO("Objetivo", nomeObj),
+        linhaRO("Calorias por dia", kc ? Math.round(kc) + " kcal" : ""),
+        linhaRO("Proteína", nutriNum(f.prot) ? Math.round(nutriNum(f.prot)) + " g" : ""),
+        linhaRO("Carboidrato", nutriNum(f.carb) ? Math.round(nutriNum(f.carb)) + " g" : ""),
+        linhaRO("Gorduras", nutriNum(f.gord) ? Math.round(nutriNum(f.gord)) + " g" : ""),
+        linhaRO("Fibras", nutriNum(f.fibra) ? Math.round(nutriNum(f.fibra)) + " g" : ""),
+        linhaRO("Água", nutriNum(f.agua) ? nutriFmtL(f.agua) : ""),
+        quem ? React.createElement("div", { style: { fontSize: 12, color: "#64748b", marginTop: 10 } }, quem) : null,
+        onCancelar ? React.createElement("button", { type: "button", onClick: onCancelar, style: { width: "100%", height: 46, marginTop: 14, borderRadius: 23, border: "1.5px solid #e2e8f0", background: "#fff", color: "#0f172a", fontSize: 15, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" } }, "Voltar") : null);
+    }
     const temPlano = !!(ini.energia && ini.energia.objetivo);
     if (compacto) return /* @__PURE__ */ React.createElement("div", { style: { flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column" } }, /* @__PURE__ */ React.createElement("div", { style: { flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: "12px 18px 6px", display: "flex", flexDirection: "column", gap: 8 } }, /* @__PURE__ */ React.createElement("div", { style: { background: "#fff", borderRadius: 16, boxShadow: "0 1px 2px rgba(15,23,42,0.06)", padding: "10px 14px" } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 } }, /* @__PURE__ */ React.createElement("label", { style: { display: "flex", alignItems: "baseline", gap: 6 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "#64748b" } }, "Peso"), /* @__PURE__ */ React.createElement("input", { inputMode: "decimal", value: String(f.peso || ""), onChange: (e) => set("peso")(e.target.value.replace(/[^0-9.,]/g, "")), placeholder: "—", style: { width: 54, border: "none", borderBottom: "1.5px solid #e2e8f0", fontSize: 17, fontWeight: 800, fontFamily: "inherit", padding: "2px 0", color: "#0f172a", background: "transparent" } }), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, color: "#64748b" } }, "kg")), pesoSugerido && pesoSugerido.v ? /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, color: "#64748b", textAlign: "right" } }, "último: " + String(pesoSugerido.v).replace(".", ",") + " kg" + (pesoSugerido.date ? " em " + nutriDataCurta(pesoSugerido.date) : "")) : null), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 4, background: "#F1F5F9", borderRadius: 12, padding: 3, marginTop: 10 } }, NUTRI_OBJETIVOS.map((o) => {
       const ativo = f.objetivo === o[0];
