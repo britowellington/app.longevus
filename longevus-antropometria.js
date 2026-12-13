@@ -1338,7 +1338,23 @@
     if (!j || !j.atual) return null;
     return { etapa: j.atual, n: j.n, proteina: j.proteina, pl, ritmo, avaliacao: rec };
   };
-  window.LongevusAntropometria = { Painel: AntroPainel, etapaAtual: antroEtapaAtual, Relatorio: AntroRelatorio, imprimir: antroImprimir, anteriorDe: antroAnteriorDe, Seletor: AntroSeletor, textos: antroTextos, analise: antroAnalise, medidas: function(id) {
+  // Meta de peso da avaliação antropométrica mais recente (usada no card Meu peso)
+  const antroMetaPesoDe = (lista, st) => {
+    try {
+      const ok = (lista || []).filter((r) => r && r.status !== "pendente" && r.date && antroNum(r.peso)).sort((x, y) => (x.date || "").localeCompare(y.date || ""));
+      const rec = ok[ok.length - 1];
+      if (!rec || !st) return null;
+      const pl = antroPlanoMetas(rec, antroAnalise(rec, st), antroAnteriorDe(lista, rec));
+      const w0 = antroNum(rec.peso);
+      if (!pl || pl.erro || !pl.Wt || Math.abs(pl.Wt - w0) < 0.3) return null;
+      return { peso: Math.round(pl.Wt * 10) / 10, inicioPeso: w0, inicioData: rec.date, fonte: "antropometria" };
+    } catch (e) {
+      return null;
+    }
+  };
+  window.LongevusAntropometria = { metaPesoDe: antroMetaPesoDe, listar: function(id) {
+    return antroApi.listar(id);
+  }, Painel: AntroPainel, etapaAtual: antroEtapaAtual, Relatorio: AntroRelatorio, imprimir: antroImprimir, anteriorDe: antroAnteriorDe, Seletor: AntroSeletor, textos: antroTextos, analise: antroAnalise, medidas: function(id) {
     return antroApi.medidas(id);
   } };
 })();

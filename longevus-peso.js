@@ -126,25 +126,73 @@
     return { lista, ultConf, previa: previa && (!ultConf || String(previa.d) >= String(ultConf.d)) ? previa : null, primeiro: conf[0] || null };
   };
 
-  const Grafico = ({ pontos, largura }) => {
+  // Meta de peso: ajuste do professor (acompanhamento.meta) ou a da avaliação antropométrica mais recente
+  const VERDE_M = "#1D9E75", VERDE_TXT = "#0F6E56";
+  const metaDe = (sd, antroLista) => {
+    const m = sd && sd.acompanhamento && sd.acompanhamento.meta || {};
+    const LA = window.LongevusAntropometria;
+    const auto = LA && LA.metaPesoDe ? LA.metaPesoDe(antroLista || [], sd) : null;
+    const previsao = m.previsao !== false;
+    if (num(m.peso)) return { peso: num(m.peso), data: m.data || "", inicioPeso: num(m.inicioPeso) || (auto ? auto.inicioPeso : 0), inicioData: m.inicioData || (auto ? auto.inicioData : ""), fonte: "professor", previsao };
+    return auto ? { ...auto, data: m.data || "", previsao } : null;
+  };
+  const progressoDe = (meta, pts) => {
+    if (!meta) return null;
+    const conf = (pts.lista || []).filter((p) => p.tipo !== "previa");
+    const ini = meta.inicioPeso || (pts.primeiro ? pts.primeiro.v : 0);
+    const iniD = meta.inicioData || (pts.primeiro ? pts.primeiro.d : "");
+    if (!ini) return null;
+    const total = meta.peso - ini;
+    if (Math.abs(total) < 0.1) return null;
+    const serie = conf.filter((p) => String(p.d) >= String(iniD));
+    if (!serie.length || String(serie[0].d) > String(iniD)) serie.unshift({ d: iniD, v: ini });
+    const ult = serie[serie.length - 1];
+    const atual = ult.v;
+    const pct = Math.max(0, Math.min(100, Math.round((atual - ini) / total * 100)));
+    let ritmo = null, previsao = null;
+    const span = difDias(serie[0].d, ult.d);
+    if (serie.length >= 2 && span >= 7) {
+      const xs = serie.map((p) => difDias(serie[0].d, p.d)), mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = serie.reduce((a, p) => a + p.v, 0) / serie.length;
+      let cov = 0, vr = 0;
+      xs.forEach((x, i) => {
+        cov += (x - mx) * (serie[i].v - my);
+        vr += (x - mx) * (x - mx);
+      });
+      const slope = vr ? cov / vr : 0;
+      ritmo = slope * 7;
+      const dias = slope ? (meta.peso - atual) / slope : -1;
+      if (serie.length >= 3 && pct < 100 && dias > 0 && dias <= 365) previsao = maisDias(ult.d, Math.ceil(dias));
+    }
+    return { ini, iniD, atual, pct, falta: Math.abs(meta.peso - atual), tipo: total < 0 ? "perder" : "ganhar", ritmo, previsao, alcancada: pct >= 100 };
+  };
+
+  const Grafico = ({ pontos, largura, meta }) => {
     const W = largura || 320, H = 132, padX = 12, top = 12, base = 104;
     const pts = pontos.slice(-12);
     if (pts.length < 2) return h("div", { style: { fontSize: 12.5, color: CINZA, padding: "6px 0 2px" } }, pts.length ? "O gráfico aparece a partir do segundo registro." : "Registre seu peso para começar o gráfico.");
-    const vs = pts.map((p) => p.v);
+    const vs = pts.map((p) => p.v).concat(meta ? [meta.v] : []);
     let mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
     if (mx - mn < 2) {
       const m = (mx + mn) / 2;
       mn = m - 1;
       mx = m + 1;
     }
-    const x = (i) => padX + i * (W - padX * 2) / (pts.length - 1);
+    const nS = pts.length + (meta && meta.prev ? 1 : 0);
+    const x = (i) => padX + i * (W - padX * 2) / (nS - 1);
     const y = (v) => top + (mx - v) / (mx - mn) * (base - top);
     const conf = pts.map((p, i) => ({ ...p, i })).filter((p) => p.tipo !== "previa");
     const prev = pts[pts.length - 1].tipo === "previa" ? pts.length - 1 : -1;
     const linha = conf.map((p) => x(p.i).toFixed(1) + "," + y(p.v).toFixed(1)).join(" ");
-    const rot = [0, Math.floor((pts.length - 1) / 2), pts.length - 1].filter((v, i, a) => a.indexOf(v) === i);
+    const passo = (W - padX * 2) / (nS - 1);
+    const rot = [0, Math.floor((pts.length - 1) / 2), pts.length - 1].filter((v, i, a) => a.indexOf(v) === i && !(meta && meta.prev && v === pts.length - 1 && passo < 40 && pts.length > 2));
+    const yM = meta ? y(meta.v) : 0, ultI = pts.length - 1;
     return h("svg", { width: "100%", height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Evolução do peso de " + kg(pts[0].v) + " kg para " + kg(pts[pts.length - 1].v) + " kg" },
       [top, (top + base) / 2, base].map((yy, k) => h("line", { key: "g" + k, x1: padX, y1: yy, x2: W - padX, y2: yy, stroke: "#eef2f7", strokeWidth: 1 })),
+      meta ? h("line", { x1: padX, y1: yM, x2: W - padX, y2: yM, stroke: VERDE_M, strokeWidth: 1.5, strokeDasharray: "6 5" }) : null,
+      meta ? h("text", { x: meta.prev ? W - padX - 16 : W - padX, y: yM < top + 14 ? yM + 14 : yM - 6, fill: VERDE_TXT, fontSize: 10.5, fontWeight: 700, textAnchor: "end" }, "meta " + kg(meta.v) + " kg") : null,
+      meta && meta.prev ? h("line", { x1: x(ultI), y1: y(pts[ultI].v), x2: x(nS - 1), y2: yM, stroke: LAR, strokeWidth: 2.2, strokeDasharray: "1 6", strokeLinecap: "round" }) : null,
+      meta && meta.prev ? h("circle", { cx: x(nS - 1), cy: yM, r: 5.5, fill: "#fff", stroke: VERDE_M, strokeWidth: 2.5 }) : null,
+      meta && meta.prev ? h("text", { x: Math.min(W - 18, x(nS - 1)), y: H - 6, fill: VERDE_TXT, fontSize: 11, fontWeight: 700, textAnchor: "middle" }, "~" + dm(meta.prev)) : null,
       h("polyline", { points: linha, fill: "none", stroke: LAR, strokeWidth: 2.5, strokeLinejoin: "round", strokeLinecap: "round" }),
       prev > 0 && conf.length ? h("line", { x1: x(conf[conf.length - 1].i), y1: y(conf[conf.length - 1].v), x2: x(prev), y2: y(pts[prev].v), stroke: LAR, strokeWidth: 2.5, strokeDasharray: "4 4" }) : null,
       pts.map((p, i) => p.tipo === "aval"
@@ -155,10 +203,24 @@
       rot.map((i) => h("text", { key: "t" + i, x: Math.min(W - 16, Math.max(16, x(i))), y: H - 6, fill: i === prev ? LAR_TXT : CINZA2, fontSize: 11, fontWeight: i === prev ? 700 : 400, textAnchor: "middle" }, pts[i].d === hojeISO() ? "hoje" : dm(pts[i].d))));
   };
 
-  const Legenda = () => h("div", { style: { display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11, color: CINZA } },
+  const Legenda = ({ meta, prev }) => h("div", { style: { display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11, color: CINZA } },
     h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 9, height: 9, borderRadius: 5, background: LAR } }), "conferido"),
     h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 6, height: 6, borderRadius: 5, border: "2px solid " + LAR } }), "prévia"),
-    h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 9, height: 9, borderRadius: 2, background: AZUL } }), "avaliação física"));
+    h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 9, height: 9, borderRadius: 2, background: AZUL } }), "avaliação física"),
+    prev ? h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 14, borderTop: "2px dotted " + LAR } }), "previsão") : null,
+    meta ? h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 14, borderTop: "2px dashed " + VERDE_M } }), "meta") : null);
+
+  const Jornada = ({ meta, pr }) => h("div", { style: { background: "#FFF4EC", borderRadius: 14, padding: "11px 13px 9px" } },
+    h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
+      h("span", { style: { fontSize: 13.5, fontWeight: 800, color: "#7C2D12" } }, "Jornada até a meta"),
+      h("span", { style: { fontSize: 21, fontWeight: 800, color: LAR_TXT } }, pr.pct + "%")),
+    h("div", { style: { position: "relative", height: 10, background: "#FBD5BD", borderRadius: 5, margin: "10px 0 8px" } },
+      h("div", { style: { width: pr.pct + "%", height: 10, background: LAR, borderRadius: 5 } }),
+      h("div", { style: { position: "absolute", left: pr.pct + "%", top: -5, width: 20, height: 20, marginLeft: -10, borderRadius: 10, background: "#fff", border: "4px solid " + LAR, boxSizing: "border-box" } })),
+    h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "#7C2D12" } },
+      h("span", null, "início " + kg(pr.ini)),
+      h("b", null, pr.alcancada ? "meta alcançada" : (pr.tipo === "perder" ? "faltam " : "faltam ganhar ") + kg(pr.falta) + " kg"),
+      h("span", null, "meta " + kg(meta.peso))));
 
   const STATUS = { pendente: ["Aguardando", LAR_TXT], aprovado: ["Conferido", VERDE], recusado: ["Não aprovado", VERM] };
   const card = (extra) => ({ background: "#fff", border: "1.5px solid " + BORDA, borderRadius: 16, padding: "14px", ...extra || {} });
@@ -196,6 +258,9 @@
       };
     }, [studentId]);
     const pts = pontosDe(regs, antro, aval);
+    const meta = metaDe(studentData, antro);
+    const pr = progressoDe(meta, pts);
+    const prevA = pr && meta.previsao ? pr.previsao : null;
     if (registrando) return h(Registrar, { studentId, ownerId, regs, pts, onFechar: (l) => {
       if (l) setRegs(l);
       setRegistrando(false);
@@ -218,8 +283,12 @@
           pts.previa ? h("div", { style: { display: "flex", gap: 10, alignItems: "center", background: "#FFF7ED", border: "1.5px dashed #FDBA74", borderRadius: 12, padding: "9px 11px" } },
             h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: LAR_TXT, strokeWidth: 2.2, strokeLinecap: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, h("circle", { cx: 12, cy: 12, r: 9 }), h("path", { d: "M12 7v5l3 2" })),
             h("div", { style: { fontSize: 12.5, color: "#7C2D12", lineHeight: 1.35 } }, h("b", null, "Prévia: " + kg(pts.previa.v) + " kg"), " (" + dm(pts.previa.d) + ")", h("br", null), "Aguardando conferência do professor")) : null,
-          h(Grafico, { pontos: pts.lista }),
-          pts.lista.length > 1 ? h(Legenda) : null)),
+          pr ? h(Jornada, { meta, pr }) : null,
+          h(Grafico, { pontos: pts.lista, meta: pr ? { v: meta.peso, prev: prevA } : null }),
+          pts.lista.length > 1 ? h(Legenda, { meta: !!pr, prev: !!prevA }) : null,
+          pr && (pr.alcancada || prevA) ? h("div", { style: { display: "flex", alignItems: "center", gap: 8, background: "#E1F5EE", borderRadius: 12, padding: "9px 12px", fontSize: 13, color: "#085041", lineHeight: 1.35 } },
+            h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: VERDE_TXT, strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, h("circle", { cx: 12, cy: 12, r: 9 }), h("path", { d: "M8 12.5l2.7 2.7L16 9.8" })),
+            pr.alcancada ? h("span", null, h("b", null, "Você alcançou a meta! "), "Agora o foco é manter.") : h("span", null, "No seu ritmo, você chega na meta por volta de ", h("b", null, dm(prevA)))) : null)),
       h("button", { type: "button", onClick: () => {
         setRegistrando(true);
         window.scrollTo(0, 0);
@@ -400,10 +469,101 @@
       pend.length > 3 && !mais ? h("button", { type: "button", onClick: () => setMais(true), style: { background: "transparent", border: "none", padding: "4px 0 0", fontSize: 12.5, fontWeight: 800, color: LAR_TXT, cursor: "pointer", fontFamily: "inherit" } }, "Ver mais " + (pend.length - 3)) : null);
   };
 
+  // Meta de peso na ficha (painel)
+  const MetaCard = ({ st, setStudents, regs, antroL }) => {
+    const [edit, setEdit] = useState(false);
+    const [v, setV] = useState("");
+    const [d, setD] = useState("");
+    const [erro, setErro] = useState("");
+    const m0 = st.acompanhamento && st.acompanhamento.meta || {};
+    const LA = window.LongevusAntropometria;
+    const auto = LA && LA.metaPesoDe ? LA.metaPesoDe(antroL, st) : null;
+    const meta = metaDe(st, antroL);
+    const pts = pontosDe(regs, antroL, null);
+    const pr = progressoDe(meta, pts);
+    const gravar = (patch) => {
+      if (!setStudents) return;
+      setStudents((p) => p.map((s) => {
+        if (s.id !== st.id) return s;
+        const ac = s.acompanhamento || {};
+        return { ...s, acompanhamento: { ...ac, meta: { ...ac.meta || {}, ...patch } } };
+      }));
+    };
+    const abrir = () => {
+      setV(meta ? kg(meta.peso) : "");
+      setD(m0.data || "");
+      setErro("");
+      setEdit(true);
+    };
+    const salvar = () => {
+      const n = num(v);
+      if (!n || n < 20 || n > 300) {
+        setErro("Digite uma meta válida, por exemplo 68,0.");
+        return;
+      }
+      const ini = auto ? { inicioPeso: null, inicioData: null } : { inicioPeso: m0.inicioPeso || (pts.primeiro ? pts.primeiro.v : null), inicioData: m0.inicioData || (pts.primeiro ? pts.primeiro.d : null) };
+      gravar({ peso: Math.round(n * 10) / 10, data: d || "", ...ini });
+      setEdit(false);
+    };
+    const tit = h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
+      h("div", { style: { fontSize: 15, fontWeight: 800, color: ESC } }, "Meta de peso"),
+      pr ? h("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#085041", background: "#E1F5EE", padding: "4px 10px", borderRadius: 999 } }, pr.tipo === "perder" ? "Perder peso" : "Ganhar massa") : null);
+    const inp = { height: 44, borderRadius: 12, border: "1.5px solid " + BORDA, padding: "0 10px", fontSize: 15, fontFamily: "inherit", color: ESC, width: "100%", boxSizing: "border-box" };
+    if (edit) return h("div", { style: card({ display: "flex", flexDirection: "column", gap: 10, marginBottom: 10 }) }, tit,
+      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 } },
+        h("label", { style: { display: "flex", flexDirection: "column", gap: 5, fontSize: 12.5, fontWeight: 700, color: CINZA } }, "Meta (kg)",
+          h("input", { value: v, inputMode: "decimal", placeholder: "68,0", onChange: (e) => {
+            setV(e.target.value.replace(/[^0-9.,]/g, ""));
+            setErro("");
+          }, style: { ...inp, fontSize: 17, fontWeight: 800, border: "2px solid " + LAR } })),
+        h("label", { style: { display: "flex", flexDirection: "column", gap: 5, fontSize: 12.5, fontWeight: 700, color: CINZA } }, "Data alvo (opcional)",
+          h("input", { type: "date", value: d, min: hojeISO(), onChange: (e) => setD(e.target.value || ""), style: inp }))),
+      auto ? h("div", { style: { fontSize: 12, color: CINZA } }, "Meta da avaliação antropométrica: " + kg(auto.peso) + " kg (" + dm(auto.inicioData) + ")") : null,
+      erro ? h("div", { style: { fontSize: 12.5, color: VERM } }, erro) : null,
+      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 } },
+        h("button", { type: "button", onClick: () => setEdit(false), style: btnSec() }, "Cancelar"),
+        h("button", { type: "button", onClick: salvar, style: btnPri({ height: 44, fontSize: 14 }) }, "Salvar meta")),
+      auto && num(m0.peso) ? h("button", { type: "button", onClick: () => {
+        gravar({ peso: null, inicioPeso: null, inicioData: null });
+        setEdit(false);
+      }, style: { background: "transparent", border: "none", padding: 0, fontSize: 12.5, fontWeight: 800, color: LAR_TXT, cursor: "pointer", fontFamily: "inherit", textAlign: "left" } }, "Voltar a usar a meta da avaliação") : null);
+    if (!meta || !pr) return h("div", { style: card({ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }) },
+      h("div", null, h("div", { style: { fontSize: 15, fontWeight: 800, color: ESC } }, "Meta de peso"), h("div", { style: { fontSize: 12, color: CINZA } }, "Sem meta definida. O aluno vê só o gráfico.")),
+      h("button", { type: "button", onClick: abrir, style: btnSec({ padding: "0 14px", color: LAR_TXT, border: "1.5px solid " + LAR }) }, "Definir"));
+    const semanas = meta.data && !pr.alcancada ? Math.max(1, difDias(hojeISO(), meta.data) / 7) : null;
+    const rapido = pr.ritmo !== null && pr.tipo === "perder" && pr.ritmo < -1;
+    const stat = (r, val) => h("div", { style: { background: "#F8FAFC", borderRadius: 12, padding: "8px 10px" } }, h("div", { style: { fontSize: 11, color: CINZA } }, r), h("div", { style: { fontSize: 15.5, fontWeight: 800, color: ESC } }, val));
+    return h("div", { style: card({ display: "flex", flexDirection: "column", gap: 10, marginBottom: 10 }) }, tit,
+      h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 12, background: "#EEF6F8" } },
+        h("div", null, h("div", { style: { fontSize: 11.5, color: AZUL, fontWeight: 800 } }, "Ponto de partida"), h("div", { style: { fontSize: 12.5, color: "#334155" } }, pr.iniD ? "Desde " + dm(pr.iniD) + "/" + String(pr.iniD).slice(2, 4) : "Primeiro peso")),
+        h("div", { style: { fontSize: 18, fontWeight: 800, color: ESC } }, kg(pr.ini) + " kg")),
+      h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 } },
+        h("div", null,
+          h("div", { style: { fontSize: 22, fontWeight: 800, color: ESC } }, kg(meta.peso) + " kg"),
+          h("div", { style: { fontSize: 12, color: CINZA } }, meta.fonte === "antropometria" ? "da avaliação antropométrica" : "ajustada por você", meta.data ? " · até " + dm(meta.data) + "/" + String(meta.data).slice(2, 4) : "")),
+        h("button", { type: "button", onClick: abrir, style: btnSec({ padding: "0 14px" }) }, "Ajustar")),
+      h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline" } },
+        h("span", { style: { fontSize: 13, fontWeight: 800, color: ESC } }, "Andamento"),
+        h("span", { style: { fontSize: 18, fontWeight: 800, color: LAR_TXT } }, pr.pct + "%")),
+      h("div", { style: { height: 8, background: "#FBD5BD", borderRadius: 4 } }, h("div", { style: { width: pr.pct + "%", height: 8, background: LAR, borderRadius: 4 } })),
+      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 } },
+        stat(pr.alcancada ? "situação" : pr.tipo === "perder" ? "falta perder" : "falta ganhar", pr.alcancada ? "alcançada" : kg(pr.falta) + " kg"),
+        stat("ritmo real", pr.ritmo === null ? "--" : sinal(pr.ritmo) + "/sem"),
+        stat(semanas ? "ritmo pedido" : "previsão", semanas ? kg(pr.falta / semanas) + "/sem" : pr.previsao ? "~" + dm(pr.previsao) : "--")),
+      rapido ? h("div", { style: { display: "flex", gap: 8, alignItems: "flex-start", background: "#FEF3C7", borderRadius: 12, padding: "9px 11px", fontSize: 12.5, color: "#78350F", lineHeight: 1.35 } },
+        h("svg", { width: 17, height: 17, viewBox: "0 0 24 24", fill: "none", stroke: AMBAR, strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0, marginTop: 1 } }, h("path", { d: "M12 9v4M12 17h.01M10.3 3.9L2 18a2 2 0 001.7 3h16.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z" })),
+        h("span", null, h("b", null, "Ritmo acima de 1 kg por semana. "), "Vale conversar sobre alimentação e recuperação. Só você vê este aviso.")) : null,
+      h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 } },
+        h("div", null, h("div", { style: { fontSize: 13.5, fontWeight: 700, color: ESC } }, "Mostrar previsão ao aluno"), h("div", { style: { fontSize: 11.5, color: CINZA } }, "Aparece após 3 pesos conferidos")),
+        h("button", { type: "button", role: "switch", "aria-checked": meta.previsao ? "true" : "false", "aria-label": "Mostrar previsão ao aluno", onClick: () => gravar({ previsao: !meta.previsao }), style: { width: 50, height: 30, borderRadius: 15, border: "none", background: meta.previsao ? LAR : "#CBD5E1", position: "relative", flexShrink: 0, cursor: "pointer" } },
+          h("span", { style: { position: "absolute", top: 3, left: meta.previsao ? 23 : 3, width: 24, height: 24, borderRadius: 12, background: "#fff", transition: "left .15s" } }))));
+  };
+
   // Bloco na ficha do aluno (aba de antropometria)
   const Painel = ({ st, setStudents }) => {
     const [regs, setRegs] = useState(null);
     const [emUso, setEmUso] = useState(null);
+    const [antroL, setAntroL] = useState([]);
     const [editando, setEditando] = useState(null);
     const [lancando, setLancando] = useState(false);
     const [valor, setValor] = useState("");
@@ -414,13 +574,15 @@
       const [l, med] = await Promise.all([api.listar(st.id), window.LongevusAntropometria && window.LongevusAntropometria.medidas ? window.LongevusAntropometria.medidas(st.id).catch(() => null) : null]);
       setRegs(l);
       setEmUso(med && med.peso || null);
+      const LA = window.LongevusAntropometria;
+      if (LA && LA.listar) LA.listar(st.id).then((al) => setAntroL(al || [])).catch(() => {});
     };
     useEffect(() => {
       recarregar();
     }, [st.id]);
     const mudarCfg = (k, v) => {
       if (!setStudents) return;
-      setStudents((p) => p.map((s) => s.id === st.id ? { ...s, acompanhamento: { ...cfgDe(s), [k]: v } } : s));
+      setStudents((p) => p.map((s) => s.id === st.id ? { ...s, acompanhamento: { ...s.acompanhamento || {}, ...cfgDe(s), [k]: v } } : s));
     };
     const salvarEdicao = async (rec, patch) => {
       const novo = { ...rec, ...patch, conferidoEm: new Date().toISOString() };
@@ -459,6 +621,7 @@
     const hist = (regs || []).slice().reverse();
     return h("div", { style: { marginBottom: 18 } },
       h("div", { style: { fontWeight: 800, fontSize: 17, color: ESC, marginBottom: 10 } }, "Peso e acompanhamento"),
+      regs ? h(MetaCard, { st, setStudents, regs, antroL }) : null,
       h("div", { style: card({ display: "flex", flexDirection: "column", gap: 10, marginBottom: 10 }) },
         h("div", { style: { fontSize: 13, color: CINZA, fontWeight: 700 } }, "Frequência de acompanhamento"),
         h("div", { style: { fontSize: 14, fontWeight: 700, color: ESC } }, "Peso"), seg(FREQ_PESO, cfg.peso, "peso"),
