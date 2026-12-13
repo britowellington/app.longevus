@@ -752,5 +752,10 @@
       h("div", { style: { height: 1, background: BORDA, margin: "16px 0 0" } }));
   };
 
-  window.LongevusPeso = { Aluno, Pendentes, Painel, LembreteAluno, devido, api, cfgDe };
+  // Meta ajustada pelo professor (para as outras telas usarem a mesma meta do Meu peso)
+  const metaAjuste = (sd, antroLista) => {
+    const m = metaDe(sd, antroLista);
+    return m && m.fonte === "professor" ? { peso: m.peso, inicioPeso: m.inicioPeso, inicioData: m.inicioData, data: m.data } : null;
+  };
+  window.LongevusPeso = { metaAjuste, metaDe, Aluno, Pendentes, Painel, LembreteAluno, devido, api, cfgDe };
 })();

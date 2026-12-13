@@ -1328,8 +1328,27 @@
     r.render(antroRelH(AntroRelatorio, { ...props, papel: "aluno" }));
     setTimeout(() => window.print(), 500);
   };
-  const antroEtapaAtual = (rec, anterior, st) => {
+  // ajuste: meta de peso definida pelo professor no card Meu peso (reajuste). Recalcula as etapas
+  // a partir do peso e da data do reajuste, supondo que o que já saiu foi gordura.
+  const antroComAjuste = (rec, ajuste) => {
+    const wA = antroNum(ajuste && ajuste.peso);
+    if (!rec || !wA) return rec;
+    const rel = { ...rec.relatorio || {}, modoMeta: "peso", metaPeso: wA, etapasPeso: null };
+    const w0 = antroNum(rec.peso), wI = antroNum(ajuste.inicioPeso), dI = String(ajuste.inicioData || "").slice(0, 10);
+    if (!w0 || !wI || !dI || dI <= String(rec.date || "").slice(0, 10)) return { ...rec, relatorio: rel };
+    const d = w0 - wI;
+    const ajK = (o) => o && antroNum(o.massaGorda) ? { ...o, massaGorda: Math.max(0.5, antroNum(o.massaGorda) - d) } : o;
+    return { ...rec, peso: wI, dobras: ajK(rec.dobras), bio: ajK(rec.bio), relatorio: { ...rel, inicioJornada: dI } };
+  };
+  const antroEtapaAtual = (rec, anterior, st, ajuste) => {
     if (!rec || !st) return null;
+    if (ajuste) {
+      const r2 = antroComAjuste(rec, ajuste);
+      if (r2 !== rec) {
+        const out = antroEtapaAtual(r2, anterior, st, null);
+        if (out) return out;
+      }
+    }
     const a = antroAnalise(rec, st);
     const pl = antroPlanoMetas(rec, a, anterior);
     if (!pl) return null;

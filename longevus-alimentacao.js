@@ -1400,7 +1400,9 @@
     const LA = window.LongevusAntropometria;
     const conf = (antroLista || []).filter((r) => r && r.status !== "pendente").sort((a, b) => (a.date || "").localeCompare(b.date || ""));
     const rec = conf[conf.length - 1] || null;
-    const info = rec && LA && LA.etapaAtual ? LA.etapaAtual(rec, LA.anteriorDe ? LA.anteriorDe(antroLista, rec) : null, st) : null;
+    const LP = window.LongevusPeso;
+    const ajuste = LP && LP.metaAjuste ? LP.metaAjuste(st, antroLista) : null;
+    const info = rec && LA && LA.etapaAtual ? LA.etapaAtual(rec, LA.anteriorDe ? LA.anteriorDe(antroLista, rec) : null, st, ajuste) : null;
     const e = info && info.etapa;
     const hoje = nutriHoje();
     const ini14 = nutriDiaMais(hoje, -14);

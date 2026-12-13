@@ -1046,7 +1046,9 @@
     const st = { id: studentId, name: sd.name || sd.nome || "", sex: sd.sex, dob: sd.dob };
     const lib = (antroLista || []).filter((r) => r && r.liberadoAluno && r.status !== "pendente").sort((a, b) => (a.date || "").localeCompare(b.date || ""));
     const rec = lib[lib.length - 1] || null;
-    const info = rec && LA && LA.etapaAtual ? LA.etapaAtual(rec, LA.anteriorDe ? LA.anteriorDe(antroLista, rec) : null, st) : null;
+    const LP = window.LongevusPeso;
+    const ajuste = LP && LP.metaAjuste ? LP.metaAjuste({ ...sd, sex: sd.sex, dob: sd.dob }, antroLista) : null;
+    const info = rec && LA && LA.etapaAtual ? LA.etapaAtual(rec, LA.anteriorDe ? LA.anteriorDe(antroLista, rec) : null, st, ajuste) : null;
     const e = info && info.etapa;
     const hoje = nutriHoje();
     const inicio = e && e.inicioISO ? (e.inicioISO > hoje ? hoje : e.inicioISO) : null;
