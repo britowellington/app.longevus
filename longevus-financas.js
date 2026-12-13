@@ -298,6 +298,7 @@
         h("button", { type: "button", onClick: () => abrirLancar({ tipo: "saida" }), style: { height: 48, borderRadius: 14, border: "1.5px solid " + COR.sai, background: "#fff", color: COR.sai, fontSize: 15, fontWeight: 800, cursor: "pointer" } }, "− Saída")),
       seletorMes(chave, setOffset, offset),
       F ? h(F.BannerPendentes, { ents, onAbrir: () => setFiltro("Notas") }) : null,
+      F && F.ProgressoDados ? h(F.ProgressoDados, { students: p.students }) : null,
       h("div", { style: { position: "relative", marginBottom: 10 } },
         h("span", { style: { position: "absolute", left: 12, top: 13, color: COR.cinza2 } }, icone("M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM20 20l-3.5-3.5", 16)),
         h("input", { value: busca, onChange: (e) => setBusca(e.target.value), placeholder: "Buscar aluno, pessoa ou categoria", "aria-label": "Buscar no extrato", style: { width: "100%", boxSizing: "border-box", height: 44, padding: "0 12px 0 36px", borderRadius: 12, border: "1px solid " + COR.borda, fontSize: 14, fontFamily: "inherit", background: "#fff" } })),

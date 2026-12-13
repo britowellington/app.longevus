@@ -34,7 +34,7 @@
 
   /* ---------- store ---------- */
   const store = {
-    st: { empresa: {}, perfil: {}, tomadores: {}, notas: {}, carregado: false, semBanco: false },
+    st: { empresa: {}, perfil: {}, tomadores: {}, notas: {}, convites: {}, carregado: false, semBanco: false },
     ouvintes: new Set(),
     DB: null,
     carregando: false,
@@ -55,10 +55,33 @@
           perfil = { nome: p.nome || "", whatsapp: p.whatsapp || "", cref: p.cref || "", especializacao: p.especializacao || "" };
         }
       } catch (e) {}
-      const [t, n] = await Promise.all([this.DB.load("fiscal_tomadores"), this.DB.load("fiscal_notas")]);
+      const [t, n, cv] = await Promise.all([this.DB.load("fiscal_tomadores"), this.DB.load("fiscal_notas"), this.carregarConvites()]);
       const porId = (lista, campo) => { const m = {}; (lista || []).forEach((x) => { if (x && x[campo]) m[x[campo]] = x; }); return m; };
-      this.set({ empresa, perfil, tomadores: porId(t, "studentId"), notas: porId(n, "id"), carregado: true, semBanco: t === null || n === null });
+      this.set({ empresa, perfil, tomadores: porId(t, "studentId"), notas: porId(n, "id"), convites: cv, carregado: true, semBanco: t === null || n === null });
       this.carregando = false;
+    },
+    async carregarConvites() {
+      try {
+        const r = await fetch(supaUrl() + "/rest/v1/fiscal_convites?select=token,student_id,created_at,expires_at,used_at&order=created_at.desc", { headers: await authHeaders() });
+        const rows = r.ok ? await r.json() : [];
+        const m = {};
+        rows.forEach((c) => { if (!m[c.student_id]) m[c.student_id] = c; });
+        return m;
+      } catch (e) { return {}; }
+    },
+    async criarConvite(studentId) {
+      const r = await fetch(supaUrl() + "/rest/v1/fiscal_convites", { method: "POST", headers: { ...(await authHeaders()), Prefer: "return=representation" }, body: JSON.stringify({ student_id: studentId }) });
+      if (!r.ok) return null;
+      const rows = await r.json();
+      const c = rows && rows[0];
+      if (c) this.set({ convites: { ...this.st.convites, [studentId]: c } });
+      return c || null;
+    },
+    async recarregarTomadores() {
+      const t = await this.DB.load("fiscal_tomadores");
+      if (!t) return;
+      const m = {}; t.forEach((x) => { if (x && x.studentId) m[x.studentId] = x; });
+      this.set({ tomadores: m, convites: await this.carregarConvites() });
     },
     async salvarEmpresa(empresa) {
       const { data } = await supa.auth.getSession();
@@ -122,6 +145,30 @@
     if (t.quem === "aluno") return { ...t, nome: al?.name || "", email: t.email || al?.email || "", whatsapp: al?.whatsapp || al?.phone || "", aluno: al };
     return { ...t, aluno: al };
   };
+
+  /* ---------- link para o aluno preencher ---------- */
+  const linkConvite = (token) => new URL("dados-fiscais.html?t=" + token, location.href).href;
+  const temDados = (st, id) => { const t = st.tomadores[id]; return !!(t && soDig(t.cpf).length === 11); };
+  const situacao = (st, id) => {
+    const t = st.tomadores[id];
+    if (temDados(st, id)) return { tipo: "ok", txt: t.origem === "link" && t.recebidoEm ? "Recebido pelo link em " + dataBR(String(t.recebidoEm).slice(0, 10)) : "Dados completos" };
+    const c = st.convites[id];
+    if (c && !c.used_at && new Date(c.expires_at) > new Date()) return { tipo: "enviado", txt: "Link enviado em " + dataBR(String(c.created_at).slice(0, 10)) + " · vale até " + dataBR(String(c.expires_at).slice(0, 10)) };
+    if (c && !c.used_at) return { tipo: "vencido", txt: "Link vencido, envie outro" };
+    return { tipo: "nada", txt: "Ainda sem dados" };
+  };
+  const enviarLink = async (aluno) => {
+    const janela = window.open("about:blank", "_blank");
+    const c = await store.criarConvite(aluno.id);
+    if (!c) { if (janela) janela.close(); window.alert("Não foi possível criar o link. Tente de novo."); return false; }
+    const nome = String(aluno.name || "").trim().split(" ")[0];
+    const prof = String(store.st.perfil?.nome || "").trim().split(" ")[0];
+    const txt = "Olá" + (nome ? ", " + nome : "") + "! Como conversamos, a partir de janeiro as mensalidades terão nota fiscal. Preencha aqui os dados de quem paga o plano, leva 1 minuto:\n\n" + linkConvite(c.token) + "\n\nO link é só seu e vale por 30 dias." + (prof ? " Qualquer dúvida, é só me chamar. " + prof : "");
+    const url = waLink(aluno.whatsapp || aluno.phone || "", txt);
+    if (janela) janela.location.href = url; else location.href = url;
+    return true;
+  };
+  const corSit = { ok: [COR.okBg, COR.ok], enviado: ["#DBEAFE", "#1E40AF"], vencido: [COR.pendBg, COR.pend], nada: ["#EEF0F4", "#3A445C"] };
 
   /* ---------- peças ---------- */
   const cartao = (extra) => ({ background: "#fff", border: "1px solid " + COR.borda, borderRadius: 18, padding: 16, marginBottom: 12, ...(extra || {}) });
@@ -223,8 +270,10 @@
     };
     const outro = f.quem === "outro";
     const opcao = (v, txt) => h("button", { type: "button", onClick: () => set("quem")(v), "aria-pressed": f.quem === v, style: { height: 52, borderRadius: 12, fontSize: 15, fontFamily: "inherit", cursor: "pointer", border: f.quem === v ? "2px solid " + COR.laranja : "1.5px solid " + COR.borda, background: f.quem === v ? COR.laranjaBg : "#fff", color: f.quem === v ? "#9A3412" : "#3A445C", fontWeight: f.quem === v ? 800 : 600 } }, txt);
+    const sit = situacao(st, al.id);
     return h("div", null,
       st.semBanco ? avisoBox("As tabelas fiscais ainda não existem no banco.") : null,
+      h(CardLink, { aluno: al, sit, onRecebido: (t) => setF({ ...t }) }),
       h("div", { style: cartao() },
         h("div", { style: { fontWeight: 800, fontSize: 16 } }, "Quem paga o plano?"),
         h("div", { style: { fontSize: 13, color: COR.cinza, lineHeight: 1.45, margin: "4px 0 12px" } }, "A nota fiscal e o contrato saem no nome de quem paga. O aluno continua sendo quem treina."),
@@ -249,6 +298,54 @@
         h("div", { style: { fontSize: 12, lineHeight: 1.45, color: "#3A445C" } }, "CPF e endereço ficam só no seu painel. O aluno não vê esses dados no app dele.")),
       msg ? h("div", { style: { fontSize: 13, color: msg === "Salvo." ? COR.ok : "#dc2626", marginBottom: 8, textAlign: "center", fontWeight: 700 } }, msg) : null,
       botao(salvando ? "Salvando..." : "Salvar", salvar, null, { disabled: salvando }));
+  };
+
+  const CardLink = (p) => {
+    const st = useFiscal();
+    const [enviando, setEnviando] = useState(false);
+    const [atualizando, setAtualizando] = useState(false);
+    const sit = p.sit;
+    const cor = corSit[sit.tipo];
+    const enviar = async () => { setEnviando(true); await enviarLink(p.aluno); setEnviando(false); };
+    const atualizar = async () => { setAtualizando(true); await store.recarregarTomadores(); setAtualizando(false); const t = store.st.tomadores[p.aluno.id]; if (t && p.onRecebido) p.onRecebido(t); };
+    return h("div", { style: cartao() },
+      h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 } },
+        h("div", null,
+          h("div", { style: { fontWeight: 800, fontSize: 15 } }, "Pedir os dados pelo link"),
+          h("div", { style: { fontSize: 12, color: COR.cinza, lineHeight: 1.45, marginTop: 3 } }, "O aluno ou quem paga preenche sozinho. Os dados caem aqui.")),
+        h("span", { style: { flexShrink: 0, fontSize: 11, fontWeight: 800, padding: "3px 8px", borderRadius: 8, background: cor[0], color: cor[1] } }, sit.tipo === "ok" ? "Recebido" : sit.tipo === "enviado" ? "Aguardando" : sit.tipo === "vencido" ? "Vencido" : "Pendente")),
+      h("div", { style: { fontSize: 13, color: "#3A445C", margin: "10px 0 12px" } }, sit.txt),
+      sit.tipo === "ok" ? null : h("div", { style: { display: "grid", gridTemplateColumns: sit.tipo === "enviado" ? "1fr 1fr" : "1fr", gap: 8 } },
+        botao(enviando ? "Abrindo..." : sit.tipo === "nada" ? "Enviar link pelo WhatsApp" : "Reenviar link", enviar, sit.tipo === "enviado" ? "linha" : null, { disabled: enviando }),
+        sit.tipo === "enviado" ? botao(atualizando ? "Buscando..." : "Ver se respondeu", atualizar, "navy", { disabled: atualizando }) : null));
+  };
+
+  /* ---------- Progresso da coleta (Financeiro) ---------- */
+  const ProgressoDados = (p) => {
+    const st = useFiscal();
+    const [aberto, setAberto] = useState(false);
+    const [env, setEnv] = useState("");
+    if (!st.carregado) return null;
+    const ativos = (p.students || []).filter((s) => s.status !== "inativo");
+    const faltam = ativos.filter((s) => !temDados(st, s.id));
+    if (!ativos.length || !faltam.length) return null;
+    const feitos = ativos.length - faltam.length;
+    return h("div", { style: cartao({ padding: 14 }) },
+      h("button", { type: "button", onClick: () => setAberto(!aberto), "aria-expanded": aberto, style: { display: "flex", alignItems: "center", gap: 12, width: "100%", border: "none", background: "none", padding: 0, textAlign: "left", cursor: "pointer", fontFamily: "inherit", color: COR.tinta } },
+        h("span", { style: { flex: 1 } },
+          h("span", { style: { display: "block", fontSize: 15, fontWeight: 800 } }, "Dados fiscais: " + feitos + " de " + ativos.length + " alunos"),
+          h("span", { style: { display: "block", height: 6, borderRadius: 3, background: COR.linha, marginTop: 8, overflow: "hidden" } },
+            h("span", { style: { display: "block", height: 6, width: Math.round((feitos / ativos.length) * 100) + "%", background: COR.ok } }))),
+        h("span", { style: { fontSize: 12, fontWeight: 700, color: COR.laranja, flexShrink: 0 } }, aberto ? "Fechar" : "Ver quem falta")),
+      aberto ? h("div", { style: { marginTop: 12 } }, faltam.map((s) => {
+        const sit = situacao(st, s.id); const cor = corSit[sit.tipo];
+        return h("div", { key: s.id, style: { display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderTop: "1px solid " + COR.linha } },
+          h("div", { style: { flex: 1, minWidth: 0 } },
+            h("div", { style: { fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, s.name),
+            h("span", { style: { display: "inline-block", marginTop: 3, fontSize: 11, fontWeight: 700, padding: "2px 6px", borderRadius: 6, background: cor[0], color: cor[1] } }, sit.tipo === "nada" ? "Sem link" : sit.txt)),
+          h("button", { type: "button", disabled: env === s.id, onClick: async () => { setEnv(s.id); await enviarLink(s); setEnv(""); }, style: { flexShrink: 0, height: 40, padding: "0 12px", borderRadius: 10, border: "none", background: sit.tipo === "enviado" ? COR.linha : COR.laranja, color: sit.tipo === "enviado" ? COR.tinta : "#fff", fontWeight: 800, fontSize: 13, cursor: "pointer", fontFamily: "inherit" } }, sit.tipo === "enviado" ? "Reenviar" : "Enviar link"));
+      }),
+      h("button", { type: "button", onClick: () => store.recarregarTomadores(), style: { marginTop: 6, width: "100%", height: 40, border: "none", background: "none", color: COR.cinza, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Atualizar respostas")) : null);
   };
 
   /* ---------- 3. Emitir nota ---------- */
@@ -400,5 +497,5 @@
         botao("Enviar no WhatsApp", () => abrirUrl(e.contadorWhats ? waLink(e.contadorWhats, resumo()) : "https://wa.me/?text=" + encodeURIComponent(resumo())), "navy")));
   };
 
-  window.LongevusFiscal = { store, useFiscal, statusNota, tagNota, abrirNota, DadosEmpresa, Responsavel, Modal, BannerPendentes, Relatorio };
+  window.LongevusFiscal = { store, useFiscal, statusNota, tagNota, abrirNota, DadosEmpresa, Responsavel, Modal, BannerPendentes, Relatorio, ProgressoDados, enviarLink };
 })();

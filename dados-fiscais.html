@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Dados para nota fiscal · Longevus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#F8FAFC;font-family:'DM Sans',system-ui,sans-serif;color:#0F172A;-webkit-font-smoothing:antialiased}
+  header{background:#0F172A;color:#fff;padding:26px 20px 24px}
+  header .marca{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#FF8A4C}
+  header h1{margin:8px 0 6px;font-size:26px;font-weight:800}
+  header p{margin:0;font-size:15px;line-height:1.45;color:#CBD5E1}
+  main{max-width:520px;margin:0 auto;padding:18px 16px 40px}
+  .card{background:#fff;border-radius:20px;padding:18px 16px;box-shadow:0 2px 8px rgba(15,23,42,.06);margin-bottom:14px}
+  .card h2{margin:0 0 12px;font-size:18px;font-weight:800}
+  .rot{margin:0 0 12px;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#64748B}
+  .opcoes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .op{height:56px;border-radius:14px;border:1.5px solid #E2E8F0;background:#fff;color:#334155;font:600 16px 'DM Sans',sans-serif;cursor:pointer}
+  .op[aria-pressed="true"]{border:2px solid #C2410C;background:#FFF4EE;color:#9A3412;font-weight:800}
+  .dica{margin:12px 0 0;font-size:14px;line-height:1.45;color:#64748B}
+  label{display:block;font-size:14px;font-weight:700;color:#334155;margin-bottom:14px}
+  input,select{display:block;width:100%;margin-top:6px;height:52px;border:1.5px solid #E2E8F0;border-radius:12px;padding:0 14px;font:500 17px 'DM Sans',sans-serif;color:#0F172A;background:#fff}
+  input:focus,select:focus{outline:2px solid #C2410C;outline-offset:1px;border-color:#C2410C}
+  input[aria-invalid="true"]{border-color:#DC2626}
+  .erro{display:none;color:#B91C1C;font-size:13px;font-weight:600;margin-top:6px}
+  .erro.on{display:block}
+  .dupla{display:grid;grid-template-columns:110px 1fr;gap:10px}
+  .end-ok{margin:-6px 0 14px;font-size:14px;color:#166534;font-weight:600;line-height:1.4}
+  .seguro{display:flex;gap:10px;align-items:flex-start;padding:0 4px;margin:4px 0 16px;font-size:14px;line-height:1.5;color:#334155}
+  .btn{display:flex;align-items:center;justify-content:center;width:100%;height:56px;border:none;border-radius:14px;background:#C2410C;color:#fff;font:800 17px 'DM Sans',sans-serif;cursor:pointer;text-decoration:none}
+  .btn[disabled]{opacity:.6}
+  .aviso{display:none;background:#FEF2F2;color:#991B1B;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45;margin-bottom:14px}
+  .aviso.on{display:block}
+  .centro{text-align:center;padding:36px 8px}
+  .centro .ic{width:72px;height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+  .centro h2{margin:0 0 8px;font-size:22px;font-weight:800}
+  .centro p{margin:0;font-size:16px;line-height:1.5;color:#475569}
+  .oculto{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="marca">Longevus</div>
+  <h1>Dados para nota fiscal</h1>
+  <p id="sub">A nota sai no nome de quem paga o plano.</p>
+</header>
+
+<main>
+  <div id="carregando" class="centro"><p>Carregando...</p></div>
+
+  <div id="fim" class="centro oculto">
+    <div class="ic" id="fimIc"></div>
+    <h2 id="fimTit"></h2>
+    <p id="fimTxt"></p>
+  </div>
+
+  <form id="form" class="oculto" novalidate>
+    <div class="card">
+      <h2>Quem paga o plano?</h2>
+      <div class="opcoes" role="group" aria-label="Quem paga o plano">
+        <button type="button" class="op" data-quem="aluno" aria-pressed="true">Eu mesmo(a)</button>
+        <button type="button" class="op" data-quem="outro" aria-pressed="false">Outra pessoa</button>
+      </div>
+      <p class="dica oculto" id="dicaOutro">Filho, filha ou outra pessoa. Se preferir, passe este link para ela preencher.</p>
+    </div>
+
+    <div class="card">
+      <p class="rot" id="rotDados">Seus dados</p>
+      <label>Nome completo
+        <input id="nome" autocomplete="name" required>
+        <span class="erro" id="e-nome">Escreva o nome completo.</span>
+      </label>
+      <label class="oculto" id="wrapParentesco">Parentesco com o aluno
+        <select id="parentesco"><option value="">Escolha</option><option>Filha</option><option>Filho</option><option>Cônjuge</option><option>Neta</option><option>Neto</option><option>Outro</option></select>
+      </label>
+      <label>CPF
+        <input id="cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" required>
+        <span class="erro" id="e-cpf">Confira o CPF, ele parece incompleto ou com algum número trocado.</span>
+      </label>
+      <label>E-mail para receber a nota
+        <input id="email" type="email" inputmode="email" autocomplete="email" required>
+        <span class="erro" id="e-email">Confira o e-mail.</span>
+      </label>
+      <label class="oculto" id="wrapWhats">WhatsApp
+        <input id="whatsapp" inputmode="tel" autocomplete="tel" placeholder="(11) 90000-0000">
+      </label>
+    </div>
+
+    <div class="card">
+      <p class="rot">Endereço</p>
+      <label>CEP
+        <input id="cep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" required>
+        <span class="erro" id="e-cep">Confira o CEP.</span>
+      </label>
+      <p class="end-ok oculto" id="endOk"></p>
+      <label class="oculto" id="wrapRua">Rua
+        <input id="rua" autocomplete="address-line1">
+      </label>
+      <div class="dupla">
+        <label>Número
+          <input id="numero" inputmode="numeric" required>
+          <span class="erro" id="e-numero">Informe o número.</span>
+        </label>
+        <label>Complemento
+          <input id="complemento" placeholder="Apto, bloco">
+        </label>
+      </div>
+    </div>
+
+    <div class="seguro">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+      <span id="txtSeguro">Usamos esses dados só para emitir a nota fiscal. Só o seu professor tem acesso a eles.</span>
+    </div>
+
+    <div class="aviso" id="aviso"></div>
+    <button type="submit" class="btn" id="enviar">Enviar dados</button>
+  </form>
+</main>
+
+<script>
+(function () {
+  var SUPA_URL = "https://jpduxfbigcdxmtcozqpp.supabase.co";
+  var SUPA_KEY = "sb_publishable_VZSgcxu5ps3eR9UAjuRr4Q_B65WTx_h";
+  var token = new URLSearchParams(location.search).get("t") || "";
+  var quem = "aluno";
+  var end = { cidade: "", bairro: "" };
+  var $ = function (id) { return document.getElementById(id); };
+  var dig = function (v) { return String(v || "").replace(/\D/g, ""); };
+
+  function rpc(nome, corpo) {
+    return fetch(SUPA_URL + "/rest/v1/rpc/" + nome, {
+      method: "POST",
+      headers: { apikey: SUPA_KEY, Authorization: "Bearer " + SUPA_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(corpo)
+    }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); });
+  }
+
+  function fim(tipo, tit, txt) {
+    $("carregando").classList.add("oculto");
+    $("form").classList.add("oculto");
+    var ok = tipo === "ok";
+    $("fimIc").style.background = ok ? "#DCFCE7" : "#FEF3C7";
+    $("fimIc").innerHTML = ok
+      ? '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#166534" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>'
+      : '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#92400E" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5M12 16.5v.5"></path></svg>';
+    $("fimTit").textContent = tit;
+    $("fimTxt").textContent = txt;
+    $("fim").classList.remove("oculto");
+    window.scrollTo(0, 0);
+  }
+
+  var MSG = {
+    usado: ["Dados já enviados", "Este link já foi usado. Se precisar corrigir algo, fale com o seu professor."],
+    expirado: ["Link vencido", "Este link passou do prazo. Peça um novo ao seu professor pelo WhatsApp."],
+    invalido: ["Link não encontrado", "Confira se o link foi copiado inteiro ou peça um novo ao seu professor."]
+  };
+
+  function setQuem(v) {
+    quem = v;
+    document.querySelectorAll(".op").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-quem") === v ? "true" : "false"); });
+    var outro = v === "outro";
+    $("dicaOutro").classList.toggle("oculto", !outro);
+    $("wrapParentesco").classList.toggle("oculto", !outro);
+    $("wrapWhats").classList.toggle("oculto", !outro);
+    $("rotDados").textContent = outro ? "Dados de quem paga" : "Seus dados";
+  }
+  document.querySelectorAll(".op").forEach(function (b) { b.addEventListener("click", function () { setQuem(b.getAttribute("data-quem")); }); });
+
+  function cpfValido(v) {
+    var d = dig(v);
+    if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false;
+    for (var t = 9; t < 11; t++) {
+      var s = 0;
+      for (var i = 0; i < t; i++) s += Number(d[i]) * (t + 1 - i);
+      if (((s * 10) % 11) % 10 !== Number(d[t])) return false;
+    }
+    return true;
+  }
+  $("cpf").addEventListener("input", function (e) {
+    var d = dig(e.target.value).slice(0, 11);
+    e.target.value = d.replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+  });
+  $("whatsapp").addEventListener("input", function (e) {
+    var d = dig(e.target.value).slice(0, 11);
+    e.target.value = d.length <= 2 ? d : d.length <= 7 ? "(" + d.slice(0, 2) + ") " + d.slice(2) : "(" + d.slice(0, 2) + ") " + d.slice(2, d.length - 4) + "-" + d.slice(-4);
+  });
+  $("cep").addEventListener("input", function (e) {
+    var d = dig(e.target.value).slice(0, 8);
+    e.target.value = d.length > 5 ? d.slice(0, 5) + "-" + d.slice(5) : d;
+    if (d.length !== 8) return;
+    fetch("https://viacep.com.br/ws/" + d + "/json/").then(function (r) { return r.json(); }).then(function (j) {
+      if (j.erro) { $("endOk").classList.add("oculto"); $("wrapRua").classList.remove("oculto"); return; }
+      end.cidade = j.localidade + "/" + j.uf;
+      end.bairro = j.bairro || "";
+      if (j.logradouro) $("rua").value = j.logradouro;
+      $("endOk").textContent = [j.logradouro, j.bairro, end.cidade].filter(Boolean).join(" · ");
+      $("endOk").classList.remove("oculto");
+      $("wrapRua").classList.toggle("oculto", !!j.logradouro);
+      $("numero").focus();
+    }).catch(function () { $("wrapRua").classList.remove("oculto"); });
+  });
+
+  function marca(id, ruim) {
+    $(id).setAttribute("aria-invalid", ruim ? "true" : "false");
+    var e = $("e-" + id); if (e) e.classList.toggle("on", ruim);
+    return ruim;
+  }
+
+  $("form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    $("aviso").classList.remove("on");
+    var erros = [
+      marca("nome", $("nome").value.trim().split(/\s+/).length < 2),
+      marca("cpf", !cpfValido($("cpf").value)),
+      marca("email", !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("email").value.trim())),
+      marca("cep", dig($("cep").value).length !== 8),
+      marca("numero", !$("numero").value.trim())
+    ];
+    if (erros.some(Boolean)) { var p = document.querySelector('[aria-invalid="true"]'); if (p) p.focus(); return; }
+    var rua = $("rua").value.trim();
+    var dados = {
+      quem: quem,
+      nome: $("nome").value.trim(),
+      cpf: $("cpf").value,
+      email: $("email").value.trim(),
+      cep: $("cep").value,
+      cidade: end.cidade,
+      bairro: end.bairro,
+      rua: rua,
+      numero: $("numero").value.trim(),
+      complemento: $("complemento").value.trim(),
+      endereco: [rua && rua + ", " + $("numero").value.trim(), $("complemento").value.trim(), end.bairro].filter(Boolean).join(" · ")
+    };
+    if (quem === "outro") { dados.parentesco = $("parentesco").value; dados.whatsapp = $("whatsapp").value; }
+    $("enviar").disabled = true; $("enviar").textContent = "Enviando...";
+    rpc("rpc_fiscal_convite_enviar", { p_token: token, p_dados: dados }).then(function (r) {
+      if (r && r.ok) return fim("ok", "Pronto, dados recebidos", "A partir de janeiro, a nota de cada mensalidade chega no e-mail informado. Obrigado!");
+      var m = MSG[r && r.status];
+      if (m) return fim("x", m[0], m[1]);
+      throw new Error("dados");
+    }).catch(function () {
+      $("aviso").textContent = "Não conseguimos enviar agora. Confira a internet e tente de novo.";
+      $("aviso").classList.add("on");
+      $("enviar").disabled = false; $("enviar").textContent = "Enviar dados";
+    });
+  });
+
+  if (!token) { fim("x", MSG.invalido[0], MSG.invalido[1]); return; }
+  rpc("rpc_fiscal_convite_info", { p_token: token }).then(function (r) {
+    if (!r || r.status !== "ok") { var m = MSG[(r && r.status) || "invalido"] || MSG.invalido; return fim("x", m[0], m[1]); }
+    if (r.aluno) $("sub").textContent = "Olá, " + r.aluno + "! A nota sai no nome de quem paga o plano.";
+    if (r.professor) $("txtSeguro").textContent = "Usamos esses dados só para emitir a nota fiscal. Só o " + r.professor + " tem acesso a eles.";
+    $("carregando").classList.add("oculto");
+    $("form").classList.remove("oculto");
+  }).catch(function () {
+    fim("x", "Sem conexão", "Não conseguimos abrir o formulário. Confira a internet e abra o link de novo.");
+  });
+})();
+</script>
+</body>
+</html>
