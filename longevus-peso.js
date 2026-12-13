@@ -288,7 +288,9 @@
           pts.lista.length > 1 ? h(Legenda, { meta: !!pr, prev: !!prevA, temPrevia: !!pts.previa, temAval: pts.lista.some((p) => p.tipo === "aval") }) : null,
           pr && (pr.alcancada || prevA) ? h("div", { style: { display: "flex", alignItems: "center", gap: 8, background: "#E1F5EE", borderRadius: 12, padding: "9px 12px", fontSize: 13, color: "#085041", lineHeight: 1.35 } },
             h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: VERDE_TXT, strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, h("circle", { cx: 12, cy: 12, r: 9 }), h("path", { d: "M8 12.5l2.7 2.7L16 9.8" })),
-            pr.alcancada ? h("span", null, h("b", null, "Parabéns, você alcançou a meta! "), "Converse com o seu professor para definir os próximos passos.") : h("span", null, "No seu ritmo, você chega na meta por volta de ", h("b", null, dm(prevA)))) : null)),
+            pr.alcancada ? (meta.data && String(pr.ultD) < String(meta.data)
+              ? h("span", null, h("b", null, "Parabéns, você alcançou a meta antes do previsto! "), "Era para " + dm(meta.data) + " e você chegou lá em " + dm(pr.ultD) + ". Que conquista! Converse com o seu professor para definir os próximos passos.")
+              : h("span", null, h("b", null, "Parabéns, você alcançou a meta! "), "Converse com o seu professor para definir os próximos passos.")) : h("span", null, "No seu ritmo, você chega na meta por volta de ", h("b", null, dm(prevA)))) : null)),
       h("button", { type: "button", onClick: () => {
         setRegistrando(true);
         window.scrollTo(0, 0);
