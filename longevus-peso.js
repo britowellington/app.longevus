@@ -189,10 +189,10 @@
     return h("svg", { width: "100%", height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Evolução do peso de " + kg(pts[0].v) + " kg para " + kg(pts[pts.length - 1].v) + " kg" },
       [top, (top + base) / 2, base].map((yy, k) => h("line", { key: "g" + k, x1: padX, y1: yy, x2: W - padX, y2: yy, stroke: "#eef2f7", strokeWidth: 1 })),
       meta ? h("line", { x1: padX, y1: yM, x2: W - padX, y2: yM, stroke: VERDE_M, strokeWidth: 1.5, strokeDasharray: "6 5" }) : null,
-      meta ? h("text", { x: meta.prev ? W - padX - 16 : W - padX, y: yM < top + 14 ? yM + 14 : yM - 6, fill: VERDE_TXT, fontSize: 10.5, fontWeight: 700, textAnchor: "end" }, "meta " + kg(meta.v) + " kg") : null,
+      meta ? h("text", { x: padX + 2, y: yM < top + 14 ? yM + 14 : yM - 6, fill: VERDE_TXT, fontSize: 10.5, fontWeight: 700, textAnchor: "start" }, "meta " + kg(meta.v) + " kg") : null,
       meta && meta.prev ? h("line", { x1: x(ultI), y1: y(pts[ultI].v), x2: x(nS - 1), y2: yM, stroke: LAR, strokeWidth: 2.2, strokeDasharray: "1 6", strokeLinecap: "round" }) : null,
       meta && meta.prev ? h("circle", { cx: x(nS - 1), cy: yM, r: 5.5, fill: "#fff", stroke: VERDE_M, strokeWidth: 2.5 }) : null,
-      meta && meta.prev ? h("text", { x: Math.min(W - 18, x(nS - 1)), y: H - 6, fill: VERDE_TXT, fontSize: 11, fontWeight: 700, textAnchor: "middle" }, "~" + dm(meta.prev)) : null,
+      meta && meta.prev ? h("text", { x: W - 2, y: H - 6, fill: VERDE_TXT, fontSize: 11, fontWeight: 700, textAnchor: "end" }, "~" + dm(meta.prev)) : null,
       h("polyline", { points: linha, fill: "none", stroke: LAR, strokeWidth: 2.5, strokeLinejoin: "round", strokeLinecap: "round" }),
       prev > 0 && conf.length ? h("line", { x1: x(conf[conf.length - 1].i), y1: y(conf[conf.length - 1].v), x2: x(prev), y2: y(pts[prev].v), stroke: LAR, strokeWidth: 2.5, strokeDasharray: "4 4" }) : null,
       pts.map((p, i) => p.tipo === "aval"
@@ -203,10 +203,10 @@
       rot.map((i) => h("text", { key: "t" + i, x: Math.min(W - 16, Math.max(16, x(i))), y: H - 6, fill: i === prev ? LAR_TXT : CINZA2, fontSize: 11, fontWeight: i === prev ? 700 : 400, textAnchor: "middle" }, pts[i].d === hojeISO() ? "hoje" : dm(pts[i].d))));
   };
 
-  const Legenda = ({ meta, prev }) => h("div", { style: { display: "flex", gap: 12, flexWrap: "wrap", fontSize: 11, color: CINZA } },
+  const Legenda = ({ meta, prev, temPrevia, temAval }) => h("div", { style: { display: "flex", gap: 10, flexWrap: "wrap", fontSize: 11, color: CINZA } },
     h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 9, height: 9, borderRadius: 5, background: LAR } }), "conferido"),
-    h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 6, height: 6, borderRadius: 5, border: "2px solid " + LAR } }), "prévia"),
-    h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 9, height: 9, borderRadius: 2, background: AZUL } }), "avaliação física"),
+    temPrevia !== false ? h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 6, height: 6, borderRadius: 5, border: "2px solid " + LAR } }), "prévia") : null,
+    temAval !== false ? h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 9, height: 9, borderRadius: 2, background: AZUL } }), meta ? "avaliação" : "avaliação física") : null,
     prev ? h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 14, borderTop: "2px dotted " + LAR } }), "previsão") : null,
     meta ? h("span", { style: { display: "flex", alignItems: "center", gap: 5 } }, h("span", { style: { width: 14, borderTop: "2px dashed " + VERDE_M } }), "meta") : null);
 
@@ -285,7 +285,7 @@
             h("div", { style: { fontSize: 12.5, color: "#7C2D12", lineHeight: 1.35 } }, h("b", null, "Prévia: " + kg(pts.previa.v) + " kg"), " (" + dm(pts.previa.d) + ")", h("br", null), "Aguardando conferência do professor")) : null,
           pr ? h(Jornada, { meta, pr }) : null,
           h(Grafico, { pontos: pts.lista, meta: pr ? { v: meta.peso, prev: prevA } : null }),
-          pts.lista.length > 1 ? h(Legenda, { meta: !!pr, prev: !!prevA }) : null,
+          pts.lista.length > 1 ? h(Legenda, { meta: !!pr, prev: !!prevA, temPrevia: !!pts.previa, temAval: pts.lista.some((p) => p.tipo === "aval") }) : null,
           pr && (pr.alcancada || prevA) ? h("div", { style: { display: "flex", alignItems: "center", gap: 8, background: "#E1F5EE", borderRadius: 12, padding: "9px 12px", fontSize: 13, color: "#085041", lineHeight: 1.35 } },
             h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: VERDE_TXT, strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, h("circle", { cx: 12, cy: 12, r: 9 }), h("path", { d: "M8 12.5l2.7 2.7L16 9.8" })),
             pr.alcancada ? h("span", null, h("b", null, "Você alcançou a meta! "), "Agora o foco é manter.") : h("span", null, "No seu ritmo, você chega na meta por volta de ", h("b", null, dm(prevA)))) : null)),
