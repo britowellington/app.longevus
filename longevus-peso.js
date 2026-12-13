@@ -597,10 +597,19 @@
     if (!meta || !pr) return h("div", { style: card({ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }) },
       h("div", null, h("div", { style: { fontSize: 15, fontWeight: 800, color: ESC } }, "Meta de peso"), h("div", { style: { fontSize: 12, color: CINZA } }, "Sem meta definida. O aluno vê só o gráfico.")),
       h("button", { type: "button", onClick: abrir, style: btnSec({ padding: "0 14px", color: LAR_TXT, border: "1.5px solid " + LAR }) }, "Definir"));
+    // Meta da avaliação já alcançada antes de existir o histórico: oferece registrar como 1ª etapa
+    const perdaA = auto && auto.peso < auto.inicioPeso;
+    const atA = !hist.length && auto && num(m0.peso) && Math.abs(auto.peso - num(m0.peso)) >= 0.05
+      ? (pts.lista || []).find((p) => p.tipo !== "previa" && String(p.d) >= String(auto.inicioData) && (perdaA ? p.v <= auto.peso + 0.05 : p.v >= auto.peso - 0.05)) : null;
+    const registrarEtapa = () => reajustar({ peso: auto.peso, inicioPeso: auto.inicioPeso, inicioData: auto.inicioData, data: "", fimData: atA.d, alcancada: true, atingidaEm: atA.d, nota: "", fonte: "antropometria", registradoEm: new Date().toISOString() },
+      { ...m0, inicioPeso: atA.v, inicioData: atA.d });
     const semanas = meta.data && !pr.alcancada ? Math.max(1, difDias(hojeISO(), meta.data) / 7) : null;
     const rapido = pr.ritmo !== null && pr.tipo === "perder" && pr.ritmo < -1;
     const stat = (r, val) => h("div", { style: { background: "#F8FAFC", borderRadius: 12, padding: "8px 10px" } }, h("div", { style: { fontSize: 11, color: CINZA } }, r), h("div", { style: { fontSize: 15.5, fontWeight: 800, color: ESC } }, val));
     return h("div", { style: card({ display: "flex", flexDirection: "column", gap: 10, marginBottom: 10 }) }, tit,
+      atA ? h("div", { style: { display: "flex", flexDirection: "column", gap: 8, background: "#E1F5EE", borderRadius: 12, padding: "10px 12px", fontSize: 12.5, color: "#085041", lineHeight: 1.4 } },
+        h("span", null, h("b", null, "A meta da avaliação (" + kg(auto.peso) + " kg) foi alcançada em " + dm(atA.d) + ". "), "Registre como 1ª etapa para aparecer no histórico e no gráfico do aluno, com a nova meta começando dali."),
+        h("button", { type: "button", onClick: registrarEtapa, style: btnPri({ height: 40, fontSize: 13.5, background: VERDE_M }) }, "Registrar como 1ª etapa")) : null,
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 12, background: "#EEF6F8" } },
         h("div", null, h("div", { style: { fontSize: 11.5, color: AZUL, fontWeight: 800 } }, "Ponto de partida"), h("div", { style: { fontSize: 12.5, color: "#334155" } }, pr.iniD ? "Desde " + dm(pr.iniD) + "/" + String(pr.iniD).slice(2, 4) : "Primeiro peso")),
         h("div", { style: { fontSize: 18, fontWeight: 800, color: ESC } }, kg(pr.ini) + " kg")),
