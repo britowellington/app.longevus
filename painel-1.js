@@ -529,6 +529,8 @@ e, de outro:
 
 CONTRATANTE: {nome}, CPF nº {cpf};
 
+{responsavel_financeiro}
+
 têm entre si justo e contratado o presente Contrato de Prestação de Serviços de Personal Trainer, mediante as condições abaixo.
 
 1. OBJETO
@@ -629,6 +631,8 @@ CONTRATADO: Wellington Fabiano Brito, Personal Trainer, CREF nº ____________, C
 e, de outro:
 
 CONTRATANTE: {nome}, CPF nº {cpf};
+
+{responsavel_financeiro}
 
 têm entre si justo e contratado o presente Contrato de Prestação de Serviços de Personal Trainer na modalidade de aula avulsa, mediante as condições abaixo.
 

@@ -147,11 +147,11 @@
   };
 
   /* ---------- link para o aluno preencher ---------- */
-  const linkConvite = (token) => new URL("dados-fiscais.html?t=" + token, location.href).href;
+  const linkConvite = (token, pagador) => new URL("dados-fiscais.html?t=" + token + (pagador ? "&p=1" : ""), location.href).href;
   const temDados = (st, id) => { const t = st.tomadores[id]; return !!(t && soDig(t.cpf).length === 11); };
   const situacao = (st, id) => {
     const t = st.tomadores[id];
-    if (temDados(st, id)) return { tipo: "ok", txt: t.origem === "link" && t.recebidoEm ? "Recebido pelo link em " + dataBR(String(t.recebidoEm).slice(0, 10)) : "Dados completos" };
+    if (temDados(st, id)) return { tipo: "ok", txt: (t.origem === "link" && t.recebidoEm ? "Recebido pelo link em " + dataBR(String(t.recebidoEm).slice(0, 10)) : "Dados completos") + (t.aceiteResponsavelEm ? ". Aceite de responsável financeiro em " + dataBR(String(t.aceiteResponsavelEm).slice(0, 10)) + "." : t.quem === "outro" ? ". Sem aceite de quem paga: envie o link para ela confirmar." : "") };
     const c = st.convites[id];
     if (c && !c.used_at && new Date(c.expires_at) > new Date()) return { tipo: "enviado", txt: "Link enviado em " + dataBR(String(c.created_at).slice(0, 10)) + " · vale até " + dataBR(String(c.expires_at).slice(0, 10)) };
     if (c && !c.used_at) return { tipo: "vencido", txt: "Link vencido, envie outro" };
@@ -168,7 +168,7 @@
     const corpo = paraPagador
       ? "Como conversamos, a partir de janeiro as mensalidades terão nota fiscal. Preencha aqui os seus dados para a nota do plano " + (nomeAluno ? "de " + nomeAluno : "") + ", leva 1 minuto:"
       : "Como conversamos, a partir de janeiro as mensalidades terão nota fiscal. Preencha aqui os dados de quem paga o plano, leva 1 minuto:";
-    const txt = "Olá" + (nome ? ", " + nome : "") + "! " + corpo + "\n\n" + linkConvite(c.token) + "\n\nO link é exclusivo e vale por 30 dias." + (prof ? " Qualquer dúvida, é só me chamar. " + prof : "");
+    const txt = "Olá" + (nome ? ", " + nome : "") + "! " + corpo + "\n\n" + linkConvite(c.token, paraPagador) + "\n\nO link é exclusivo e vale por 30 dias." + (prof ? " Qualquer dúvida, é só me chamar. " + prof : "");
     const url = waLink(paraPagador ? destino.fone : (aluno.whatsapp || aluno.phone || ""), txt);
     if (janela) janela.location.href = url; else location.href = url;
     return true;
@@ -331,6 +331,9 @@
     const [para, setPara] = useState(t0.quem === "outro" || p.aluno.responsiblePhone ? "pagador" : "aluno");
     const [dest, setDest] = useState({ nome: t0.quem === "outro" ? t0.nome || "" : p.aluno.responsibleName || "", fone: mascFone(t0.quem === "outro" ? t0.whatsapp || "" : p.aluno.responsiblePhone || "") });
     const sit = p.sit;
+    const tAtual = st.tomadores[p.aluno.id] || {};
+    const precisaAceite = sit.tipo === "ok" && tAtual.quem === "outro" && !tAtual.aceiteResponsavelEm;
+    const mostraEnvio = sit.tipo !== "ok" || precisaAceite;
     const cor = corSit[sit.tipo];
     const foneAluno = p.aluno.whatsapp || p.aluno.phone || "";
     const enviar = async () => {
@@ -346,13 +349,13 @@
           h("div", { style: { fontSize: 12, color: COR.cinza, lineHeight: 1.45, marginTop: 3 } }, "O aluno ou quem paga preenche sozinho. Os dados caem aqui.")),
         h("span", { style: { flexShrink: 0, fontSize: 11, fontWeight: 800, padding: "3px 8px", borderRadius: 8, background: cor[0], color: cor[1] } }, sit.tipo === "ok" ? "Recebido" : sit.tipo === "enviado" ? "Aguardando" : sit.tipo === "vencido" ? "Vencido" : "Pendente")),
       h("div", { style: { fontSize: 13, color: "#3A445C", margin: "10px 0 12px" } }, sit.txt),
-      sit.tipo === "ok" ? null : h("div", { style: { marginBottom: 12 } },
+      !mostraEnvio ? null : h("div", { style: { marginBottom: 12 } },
         h("span", { style: rotulo }, "Enviar para"),
         h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } }, opPara("aluno", "WhatsApp do aluno"), opPara("pagador", "Quem paga")),
         para === "aluno" ? h("div", { style: { fontSize: 12, color: COR.cinza, marginTop: 8 } }, foneAluno ? "Vai para " + mascFone(foneAluno) : "Este aluno não tem WhatsApp cadastrado.") :
           h("div", { style: { marginTop: 10 } }, dupla(campo("Nome de quem paga", dest.nome, (v) => setDest({ ...dest, nome: v }), { placeholder: "Ex.: Fernanda" }), campo("WhatsApp", dest.fone, (v) => setDest({ ...dest, fone: mascFone(v) }), { inputMode: "tel" })))),
-      sit.tipo === "ok" ? null : h("div", { style: { display: "grid", gridTemplateColumns: sit.tipo === "enviado" ? "1fr 1fr" : "1fr", gap: 8 } },
-        botao(enviando ? "Abrindo..." : sit.tipo === "nada" ? "Enviar link pelo WhatsApp" : "Reenviar link", enviar, sit.tipo === "enviado" ? "linha" : null, { disabled: enviando }),
+      !mostraEnvio ? null : h("div", { style: { display: "grid", gridTemplateColumns: sit.tipo === "enviado" ? "1fr 1fr" : "1fr", gap: 8 } },
+        botao(enviando ? "Abrindo..." : precisaAceite ? "Pedir o aceite de quem paga" : sit.tipo === "nada" ? "Enviar link pelo WhatsApp" : "Reenviar link", enviar, sit.tipo === "enviado" ? "linha" : null, { disabled: enviando }),
         sit.tipo === "enviado" ? botao(atualizando ? "Buscando..." : "Ver se respondeu", atualizar, "navy", { disabled: atualizando }) : null));
   };
 

@@ -112,6 +112,16 @@
       </div>
     </div>
 
+    <div class="card oculto" id="cardAceite">
+      <p class="rot">Responsável financeiro</p>
+      <p id="resumoPlano" style="margin:0 0 12px;font-size:15px;line-height:1.5;color:#334155"></p>
+      <label style="display:flex;gap:12px;align-items:flex-start;margin:0;font-weight:600;font-size:15px;line-height:1.45;color:#0F172A">
+        <input type="checkbox" id="aceite" style="flex:none;width:24px;height:24px;margin:2px 0 0;accent-color:#C2410C">
+        <span id="txtAceite"></span>
+      </label>
+      <span class="erro" id="e-aceite">Marque a declaração para continuar.</span>
+    </div>
+
     <div class="seguro">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
       <span id="txtSeguro">Usamos esses dados só para emitir a nota fiscal. Só o seu professor tem acesso a eles.</span>
@@ -129,6 +139,10 @@
   var token = new URLSearchParams(location.search).get("t") || "";
   var quem = "aluno";
   var end = { cidade: "", bairro: "" };
+  var info = {};
+  function textoAceite() {
+    return "Declaro que sou responsável pelo pagamento do plano" + (info.aluno ? " de " + info.aluno : "") + (info.plano ? " (" + info.plano + ")" : "") + " e concordo com as condições financeiras do contrato: valor, vencimento, reajuste e cancelamento. As notas fiscais serão emitidas em meu nome.";
+  }
   var $ = function (id) { return document.getElementById(id); };
   var dig = function (v) { return String(v || "").replace(/\D/g, ""); };
 
@@ -157,6 +171,7 @@
   var MSG = {
     usado: ["Dados já enviados", "Este link já foi usado. Se precisar corrigir algo, fale com o seu professor."],
     expirado: ["Link vencido", "Este link passou do prazo. Peça um novo ao seu professor pelo WhatsApp."],
+    aceite: ["Falta a declaração", "Volte e marque a declaração de responsável financeiro."],
     invalido: ["Link não encontrado", "Confira se o link foi copiado inteiro ou peça um novo ao seu professor."]
   };
 
@@ -168,6 +183,7 @@
     $("wrapParentesco").classList.toggle("oculto", !outro);
     $("wrapWhats").classList.toggle("oculto", !outro);
     $("rotDados").textContent = outro ? "Dados de quem paga" : "Dados do aluno";
+    $("cardAceite").classList.toggle("oculto", !outro);
   }
   document.querySelectorAll(".op").forEach(function (b) { b.addEventListener("click", function () { setQuem(b.getAttribute("data-quem")); }); });
 
@@ -221,6 +237,7 @@
       marca("cep", dig($("cep").value).length !== 8),
       marca("numero", !$("numero").value.trim())
     ];
+    if (quem === "outro") { var semAceite = !$("aceite").checked; $("e-aceite").classList.toggle("on", semAceite); erros.push(semAceite); }
     if (erros.some(Boolean)) { var p = document.querySelector('[aria-invalid="true"]'); if (p) p.focus(); return; }
     var rua = $("rua").value.trim();
     var dados = {
@@ -236,7 +253,7 @@
       complemento: $("complemento").value.trim(),
       endereco: [rua && rua + ", " + $("numero").value.trim(), $("complemento").value.trim(), end.bairro].filter(Boolean).join(" · ")
     };
-    if (quem === "outro") { dados.parentesco = $("parentesco").value; dados.whatsapp = $("whatsapp").value; }
+    if (quem === "outro") { dados.parentesco = $("parentesco").value; dados.whatsapp = $("whatsapp").value; dados.aceite = $("aceite").checked; dados.aceiteTexto = textoAceite(); }
     $("enviar").disabled = true; $("enviar").textContent = "Enviando...";
     rpc("rpc_fiscal_convite_enviar", { p_token: token, p_dados: dados }).then(function (r) {
       if (r && r.ok) return fim("ok", "Pronto, dados recebidos", "A partir de janeiro, a nota de cada mensalidade chega no e-mail informado. Obrigado!");
@@ -250,9 +267,15 @@
     });
   });
 
+  if (new URLSearchParams(location.search).get("p") === "1") setQuem("outro");
   if (!token) { fim("x", MSG.invalido[0], MSG.invalido[1]); return; }
   rpc("rpc_fiscal_convite_info", { p_token: token }).then(function (r) {
     if (!r || r.status !== "ok") { var m = MSG[(r && r.status) || "invalido"] || MSG.invalido; return fim("x", m[0], m[1]); }
+    info = r;
+    var valor = Number(String(r.valor || "").replace(",", "."));
+    var tipos = { anual: "anual", semestral: "semestral", mensal: "mensal" };
+    $("resumoPlano").textContent = [r.plano ? "Plano: " + r.plano : "", valor > 0 ? "Valor: R$ " + valor.toFixed(2).replace(".", ",") + (r.modo === "porSessao" ? " por sessão" : " por mês") : "", tipos[r.contratoTipo] ? "Contrato " + tipos[r.contratoTipo] + (r.contratoFim ? " até " + r.contratoFim.split("-").reverse().join("/") : "") : ""].filter(Boolean).join(" · ");
+    $("txtAceite").textContent = textoAceite();
     if (r.aluno) $("sub").textContent = "Plano de " + r.aluno + ". A nota sai no nome de quem paga o plano.";
     if (r.professor) $("txtSeguro").textContent = "Usamos esses dados só para emitir a nota fiscal. Só o " + r.professor + " tem acesso a eles.";
     $("carregando").classList.add("oculto");
