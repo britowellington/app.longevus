@@ -1338,7 +1338,8 @@
     if (!w0 || !wI || !dI || dI <= String(rec.date || "").slice(0, 10)) return { ...rec, relatorio: rel };
     const d = w0 - wI;
     const ajK = (o) => o && antroNum(o.massaGorda) ? { ...o, massaGorda: Math.max(0.5, antroNum(o.massaGorda) - d) } : o;
-    return { ...rec, peso: wI, dobras: ajK(rec.dobras), bio: ajK(rec.bio), relatorio: { ...rel, inicioJornada: dI } };
+    const fim = String(ajuste.data || "").slice(0, 10);
+    return { ...rec, peso: wI, dobras: ajK(rec.dobras), bio: ajK(rec.bio), relatorio: { ...rel, inicioJornada: dI, fimJornada: fim && fim > dI ? fim : null } };
   };
   const antroEtapaAtual = (rec, anterior, st, ajuste) => {
     if (!rec || !st) return null;
@@ -1354,6 +1355,16 @@
     if (!pl) return null;
     const ritmo = antroRitmoDe(rec, anterior);
     const j = antroEtapas(pl, rec, ritmo, rec.relatorio && rec.relatorio.etapasPeso);
+    const fimJ = rec.relatorio && rec.relatorio.fimJornada;
+    if (j && j.lista.length && fimJ && fimJ > antroInicio(rec)) {
+      // Data alvo definida pelo professor: uma etapa só, do reajuste até a data alvo
+      const ini = antroInicio(rec), ult = j.lista[j.lista.length - 1];
+      const dias = antroDiasEntre(ini, fimJ);
+      const kcal = j.lista.reduce((t, e) => t + (e.kcalEtapa || 0), 0) || null;
+      const dFat = j.lista.reduce((t, e) => t + (e.dFat || 0), 0);
+      const et = { ...ult, i: 1, final: true, editado: false, inicioISO: ini, fimISO: fimJ, dias, dFat, kcalEtapa: kcal, deficitDia: kcal ? kcal / dias : null, quando: antroMaisMeses(fimJ, 0) };
+      return { etapa: et, n: 1, proteina: j.proteina, pl, ritmo, avaliacao: rec };
+    }
     if (!j || !j.atual) return null;
     return { etapa: j.atual, n: j.n, proteina: j.proteina, pl, ritmo, avaliacao: rec };
   };
