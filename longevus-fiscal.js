@@ -157,14 +157,19 @@
     if (c && !c.used_at) return { tipo: "vencido", txt: "Link vencido, envie outro" };
     return { tipo: "nada", txt: "Ainda sem dados" };
   };
-  const enviarLink = async (aluno) => {
+  const enviarLink = async (aluno, destino) => {
     const janela = window.open("about:blank", "_blank");
     const c = await store.criarConvite(aluno.id);
     if (!c) { if (janela) janela.close(); window.alert("Não foi possível criar o link. Tente de novo."); return false; }
-    const nome = String(aluno.name || "").trim().split(" ")[0];
+    const nomeAluno = String(aluno.name || "").trim().split(" ")[0];
+    const paraPagador = !!(destino && destino.fone);
+    const nome = paraPagador ? String(destino.nome || "").trim().split(" ")[0] : nomeAluno;
     const prof = String(store.st.perfil?.nome || "").trim().split(" ")[0];
-    const txt = "Olá" + (nome ? ", " + nome : "") + "! Como conversamos, a partir de janeiro as mensalidades terão nota fiscal. Preencha aqui os dados de quem paga o plano, leva 1 minuto:\n\n" + linkConvite(c.token) + "\n\nO link é só seu e vale por 30 dias." + (prof ? " Qualquer dúvida, é só me chamar. " + prof : "");
-    const url = waLink(aluno.whatsapp || aluno.phone || "", txt);
+    const corpo = paraPagador
+      ? "Como conversamos, a partir de janeiro as mensalidades terão nota fiscal. Preencha aqui os seus dados para a nota do plano " + (nomeAluno ? "de " + nomeAluno : "") + ", leva 1 minuto:"
+      : "Como conversamos, a partir de janeiro as mensalidades terão nota fiscal. Preencha aqui os dados de quem paga o plano, leva 1 minuto:";
+    const txt = "Olá" + (nome ? ", " + nome : "") + "! " + corpo + "\n\n" + linkConvite(c.token) + "\n\nO link é exclusivo e vale por 30 dias." + (prof ? " Qualquer dúvida, é só me chamar. " + prof : "");
+    const url = waLink(paraPagador ? destino.fone : (aluno.whatsapp || aluno.phone || ""), txt);
     if (janela) janela.location.href = url; else location.href = url;
     return true;
   };
@@ -269,6 +274,20 @@
       setMsg(ok ? "Salvo." : "Não foi possível salvar. Tente de novo.");
     };
     const outro = f.quem === "outro";
+    const fontes = [];
+    (p.students || []).forEach((s) => {
+      if (s.id === al.id) return;
+      const t = st.tomadores[s.id];
+      if (!t || soDig(t.cpf).length !== 11) return;
+      const nomePag = t.quem === "aluno" ? s.name : t.nome;
+      if (!nomePag || fontes.some((x) => soDig(x.t.cpf) === soDig(t.cpf))) return;
+      fontes.push({ nomePag, aluno: s, t });
+    });
+    const copiarDe = (x) => {
+      const t = x.t;
+      setF((y) => ({ ...y, quem: "outro", nome: x.nomePag, cpf: t.cpf || "", email: t.email || (t.quem === "aluno" ? x.aluno.email || "" : ""), whatsapp: t.quem === "aluno" ? mascFone(x.aluno.whatsapp || x.aluno.phone || "") : t.whatsapp || "", cep: t.cep || "", cidade: t.cidade || "", endereco: t.endereco || "", rua: t.rua || "", numero: t.numero || "", complemento: t.complemento || "", bairro: t.bairro || "", copiadoDe: x.aluno.id }));
+      setMsg("Dados de " + String(x.nomePag).split(" ")[0] + " copiados. Confira o parentesco e salve.");
+    };
     const opcao = (v, txt) => h("button", { type: "button", onClick: () => set("quem")(v), "aria-pressed": f.quem === v, style: { height: 52, borderRadius: 12, fontSize: 15, fontFamily: "inherit", cursor: "pointer", border: f.quem === v ? "2px solid " + COR.laranja : "1.5px solid " + COR.borda, background: f.quem === v ? COR.laranjaBg : "#fff", color: f.quem === v ? "#9A3412" : "#3A445C", fontWeight: f.quem === v ? 800 : 600 } }, txt);
     const sit = situacao(st, al.id);
     return h("div", null,
@@ -278,6 +297,10 @@
         h("div", { style: { fontWeight: 800, fontSize: 16 } }, "Quem paga o plano?"),
         h("div", { style: { fontSize: 13, color: COR.cinza, lineHeight: 1.45, margin: "4px 0 12px" } }, "A nota fiscal e o contrato saem no nome de quem paga. O aluno continua sendo quem treina."),
         h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } }, opcao("aluno", "O próprio aluno"), opcao("outro", "Outra pessoa"))),
+      fontes.length ? h("div", { style: cartao({ padding: 14 }) },
+        h("div", { style: { fontSize: 13, fontWeight: 800, marginBottom: 8 } }, "Quem paga já paga outro plano?"),
+        h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 } }, fontes.slice(0, 6).map((x) => h("button", { key: x.aluno.id, type: "button", onClick: () => copiarDe(x), style: { minHeight: 40, padding: "6px 12px", borderRadius: 10, border: "1.5px solid " + COR.borda, background: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", color: COR.tinta, textAlign: "left" } },
+          "Usar os dados de " + String(x.nomePag).split(" ")[0] + (x.t.quem === "aluno" ? "" : " (plano de " + String(x.aluno.name || "").split(" ")[0] + ")"))))) : null,
       outro ? h("div", { style: cartao() },
         secTitulo("Responsável financeiro"),
         campo("Nome completo", f.nome, set("nome")),
@@ -296,7 +319,7 @@
       h("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", padding: "0 4px", marginBottom: 12 } },
         h("span", { style: { flexShrink: 0 } }, icone("M5 11h14v9H5zM8 11V8a4 4 0 0 1 8 0v3", 18, "#3A445C")),
         h("div", { style: { fontSize: 12, lineHeight: 1.45, color: "#3A445C" } }, "CPF e endereço ficam só no seu painel. O aluno não vê esses dados no app dele.")),
-      msg ? h("div", { style: { fontSize: 13, color: msg === "Salvo." ? COR.ok : "#dc2626", marginBottom: 8, textAlign: "center", fontWeight: 700 } }, msg) : null,
+      msg ? h("div", { style: { fontSize: 13, color: msg.indexOf("Não") === 0 ? "#dc2626" : COR.ok, marginBottom: 8, textAlign: "center", fontWeight: 700 } }, msg) : null,
       botao(salvando ? "Salvando..." : "Salvar", salvar, null, { disabled: salvando }));
   };
 
@@ -304,9 +327,17 @@
     const st = useFiscal();
     const [enviando, setEnviando] = useState(false);
     const [atualizando, setAtualizando] = useState(false);
+    const t0 = st.tomadores[p.aluno.id] || {};
+    const [para, setPara] = useState(t0.quem === "outro" || p.aluno.responsiblePhone ? "pagador" : "aluno");
+    const [dest, setDest] = useState({ nome: t0.quem === "outro" ? t0.nome || "" : p.aluno.responsibleName || "", fone: mascFone(t0.quem === "outro" ? t0.whatsapp || "" : p.aluno.responsiblePhone || "") });
     const sit = p.sit;
     const cor = corSit[sit.tipo];
-    const enviar = async () => { setEnviando(true); await enviarLink(p.aluno); setEnviando(false); };
+    const foneAluno = p.aluno.whatsapp || p.aluno.phone || "";
+    const enviar = async () => {
+      if (para === "pagador" && soDig(dest.fone).length < 10) { window.alert("Informe o WhatsApp de quem paga."); return; }
+      setEnviando(true); await enviarLink(p.aluno, para === "pagador" ? dest : null); setEnviando(false);
+    };
+    const opPara = (v, txt) => h("button", { type: "button", onClick: () => setPara(v), "aria-pressed": para === v, style: { height: 44, borderRadius: 10, fontSize: 13, fontFamily: "inherit", cursor: "pointer", border: para === v ? "2px solid " + COR.laranja : "1.5px solid " + COR.borda, background: para === v ? COR.laranjaBg : "#fff", color: para === v ? "#9A3412" : "#3A445C", fontWeight: para === v ? 800 : 600 } }, txt);
     const atualizar = async () => { setAtualizando(true); await store.recarregarTomadores(); setAtualizando(false); const t = store.st.tomadores[p.aluno.id]; if (t && p.onRecebido) p.onRecebido(t); };
     return h("div", { style: cartao() },
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 } },
@@ -315,6 +346,11 @@
           h("div", { style: { fontSize: 12, color: COR.cinza, lineHeight: 1.45, marginTop: 3 } }, "O aluno ou quem paga preenche sozinho. Os dados caem aqui.")),
         h("span", { style: { flexShrink: 0, fontSize: 11, fontWeight: 800, padding: "3px 8px", borderRadius: 8, background: cor[0], color: cor[1] } }, sit.tipo === "ok" ? "Recebido" : sit.tipo === "enviado" ? "Aguardando" : sit.tipo === "vencido" ? "Vencido" : "Pendente")),
       h("div", { style: { fontSize: 13, color: "#3A445C", margin: "10px 0 12px" } }, sit.txt),
+      sit.tipo === "ok" ? null : h("div", { style: { marginBottom: 12 } },
+        h("span", { style: rotulo }, "Enviar para"),
+        h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } }, opPara("aluno", "WhatsApp do aluno"), opPara("pagador", "Quem paga")),
+        para === "aluno" ? h("div", { style: { fontSize: 12, color: COR.cinza, marginTop: 8 } }, foneAluno ? "Vai para " + mascFone(foneAluno) : "Este aluno não tem WhatsApp cadastrado.") :
+          h("div", { style: { marginTop: 10 } }, dupla(campo("Nome de quem paga", dest.nome, (v) => setDest({ ...dest, nome: v }), { placeholder: "Ex.: Fernanda" }), campo("WhatsApp", dest.fone, (v) => setDest({ ...dest, fone: mascFone(v) }), { inputMode: "tel" })))),
       sit.tipo === "ok" ? null : h("div", { style: { display: "grid", gridTemplateColumns: sit.tipo === "enviado" ? "1fr 1fr" : "1fr", gap: 8 } },
         botao(enviando ? "Abrindo..." : sit.tipo === "nada" ? "Enviar link pelo WhatsApp" : "Reenviar link", enviar, sit.tipo === "enviado" ? "linha" : null, { disabled: enviando }),
         sit.tipo === "enviado" ? botao(atualizando ? "Buscando..." : "Ver se respondeu", atualizar, "navy", { disabled: atualizando }) : null));

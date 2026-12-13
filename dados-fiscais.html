@@ -63,14 +63,14 @@
     <div class="card">
       <h2>Quem paga o plano?</h2>
       <div class="opcoes" role="group" aria-label="Quem paga o plano">
-        <button type="button" class="op" data-quem="aluno" aria-pressed="true">Eu mesmo(a)</button>
+        <button type="button" class="op" data-quem="aluno" aria-pressed="true">O próprio aluno</button>
         <button type="button" class="op" data-quem="outro" aria-pressed="false">Outra pessoa</button>
       </div>
-      <p class="dica oculto" id="dicaOutro">Filho, filha ou outra pessoa. Se preferir, passe este link para ela preencher.</p>
+      <p class="dica oculto" id="dicaOutro">Filho, filha ou outra pessoa. Preencha com os dados de quem paga.</p>
     </div>
 
     <div class="card">
-      <p class="rot" id="rotDados">Seus dados</p>
+      <p class="rot" id="rotDados">Dados do aluno</p>
       <label>Nome completo
         <input id="nome" autocomplete="name" required>
         <span class="erro" id="e-nome">Escreva o nome completo.</span>
@@ -167,7 +167,7 @@
     $("dicaOutro").classList.toggle("oculto", !outro);
     $("wrapParentesco").classList.toggle("oculto", !outro);
     $("wrapWhats").classList.toggle("oculto", !outro);
-    $("rotDados").textContent = outro ? "Dados de quem paga" : "Seus dados";
+    $("rotDados").textContent = outro ? "Dados de quem paga" : "Dados do aluno";
   }
   document.querySelectorAll(".op").forEach(function (b) { b.addEventListener("click", function () { setQuem(b.getAttribute("data-quem")); }); });
 
@@ -253,7 +253,7 @@
   if (!token) { fim("x", MSG.invalido[0], MSG.invalido[1]); return; }
   rpc("rpc_fiscal_convite_info", { p_token: token }).then(function (r) {
     if (!r || r.status !== "ok") { var m = MSG[(r && r.status) || "invalido"] || MSG.invalido; return fim("x", m[0], m[1]); }
-    if (r.aluno) $("sub").textContent = "Olá, " + r.aluno + "! A nota sai no nome de quem paga o plano.";
+    if (r.aluno) $("sub").textContent = "Plano de " + r.aluno + ". A nota sai no nome de quem paga o plano.";
     if (r.professor) $("txtSeguro").textContent = "Usamos esses dados só para emitir a nota fiscal. Só o " + r.professor + " tem acesso a eles.";
     $("carregando").classList.add("oculto");
     $("form").classList.remove("oculto");
