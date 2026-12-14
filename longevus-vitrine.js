@@ -618,7 +618,11 @@
   };
   const svgIc = (d, cor, tam) => h("svg", { width: tam || 20, height: tam || 20, viewBox: "0 0 24 24", fill: "none", stroke: cor || "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, d.map((x, k) => h("path", { key: k, d: x })));
   const IC_PRESENTE = ["M20 12v9H4v-9", "M2 7h20v5H2z", "M12 21V7", "M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7z", "M12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"];
-  const FaixaIndique = ({ onAbrir }) => h("div", { onClick: onAbrir, role: "button", style: { cursor: "pointer", margin: "0 16px 12px", borderRadius: 16, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, color: "#fff", background: "linear-gradient(120deg,#FF5603,#FF8A3D)", boxShadow: "0 6px 16px rgba(255,86,3,0.22)" } },
+  const FaixaIndique = ({ onAbrir, tema }) => tema === "claro" ? h("div", { onClick: onAbrir, role: "button", style: { cursor: "pointer", borderRadius: 20, padding: "14px 16px", display: "flex", alignItems: "center", gap: 14, color: "#F7F3EE", background: "#1C1812" } },
+    h("span", { style: { width: 42, height: 42, borderRadius: 12, background: "#2E2820", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, svgIc(IC_PRESENTE, "#FF7A3D", 21)),
+    h("div", { style: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, lineHeight: 1.25 } }, "Indique um amigo e ganhe prêmios"),
+    h("span", { style: { flexShrink: 0, fontSize: 18, fontWeight: 800, color: "#FF7A3D" } }, "›"))
+  : h("div", { onClick: onAbrir, role: "button", style: { cursor: "pointer", margin: "0 16px 12px", borderRadius: 16, padding: "12px 14px", display: "flex", alignItems: "center", gap: 12, color: "#fff", background: "linear-gradient(120deg,#FF5603,#FF8A3D)", boxShadow: "0 6px 16px rgba(255,86,3,0.22)" } },
     h("span", { style: { width: 38, height: 38, borderRadius: 11, background: "rgba(255,255,255,0.2)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, svgIc(IC_PRESENTE, "#fff", 21)),
     h("div", { style: { flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 800, lineHeight: 1.25 } }, "Indique um amigo e ganhe prêmios"),
     h("span", { style: { flexShrink: 0, fontSize: 13, fontWeight: 800, whiteSpace: "nowrap" } }, "Indicar ›"));
@@ -764,7 +768,7 @@
     const indique = cards.find((d) => d.produto === "indique");
     if (p.soIndique) return indique ? h("div", { style: { flexShrink: 0 } },
       p.semTitulo ? null : h("div", { style: { padding: "0 18px", marginBottom: 9 } }, h("span", { style: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", color: COR.cinza, textTransform: "uppercase" } }, "Para você")),
-      h(FaixaIndique, { onAbrir: () => abrir(indique) }),
+      h(FaixaIndique, { onAbrir: () => abrir(indique), tema: p.tema }),
       detalhe ? h(Detalhe, { item: detalhe, ctx, ownerId: p.ownerId, studentId: p.studentId, onFechar: () => setDetalhe(null), onClique: () => api.registrar(p.ownerId, detalhe.id, p.studentId, "clique") }) : null) : null;
     const meus = cards.filter((d) => d.tipo !== "parceiro" && d.produto !== "indique");
     const parc = cards.filter((d) => d.tipo === "parceiro");
