@@ -763,7 +763,7 @@
     if (!cards.length) return null;
     const indique = cards.find((d) => d.produto === "indique");
     if (p.soIndique) return indique ? h("div", { style: { flexShrink: 0 } },
-      h("div", { style: { padding: "0 18px", marginBottom: 9 } }, h("span", { style: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", color: COR.cinza, textTransform: "uppercase" } }, "Para você")),
+      p.semTitulo ? null : h("div", { style: { padding: "0 18px", marginBottom: 9 } }, h("span", { style: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", color: COR.cinza, textTransform: "uppercase" } }, "Para você")),
       h(FaixaIndique, { onAbrir: () => abrir(indique) }),
       detalhe ? h(Detalhe, { item: detalhe, ctx, ownerId: p.ownerId, studentId: p.studentId, onFechar: () => setDetalhe(null), onClique: () => api.registrar(p.ownerId, detalhe.id, p.studentId, "clique") }) : null) : null;
     const meus = cards.filter((d) => d.tipo !== "parceiro" && d.produto !== "indique");
@@ -1390,5 +1390,5 @@
     if (itens === null) return h("div", { style: { padding: 32, textAlign: "center", color: COR.cinza, fontSize: 14 } }, "Carregando o Clube...");
     return h(ClubeTela, { ...p, itens });
   };
-  window.LongevusVitrine = { Carrossel, Clube: ClubeTela, ClubeAba, Painel, montarMensagem, linkDoItem, PixPagamento };
+  window.LongevusVitrine = { Carrossel, Clube: ClubeTela, ClubeAba, Painel, montarMensagem, linkDoItem, PixPagamento, useItens };
 })();
