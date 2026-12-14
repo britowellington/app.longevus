@@ -6,7 +6,7 @@
   const SUPA_URL = "https://jpduxfbigcdxmtcozqpp.supabase.co";
   const SUPA_KEY = "sb_publishable_VZSgcxu5ps3eR9UAjuRr4Q_B65WTx_h";
   const supa = () => window.__LV_SUPA;
-  const COR = { escuro: "#0F172A", escuro2: "#18233A", laranja: "#FF5603", laranjaTxt: "#C2410C", verde: "#0F6E56", cinza: "#64748B", borda: "#E2E8F0", fundo: "#F4F5F7" };
+  const COR = { escuro: "#1C1812", escuro2: "#18233A", laranja: "#FF5603", laranjaTxt: "#B85C38", verde: "#0F6E56", cinza: "#7A6B5F", borda: "#E6DED2", fundo: "#F7F3EE" };
 
   const PUBLICOS = [["todos", "Todos"], ["mulheres", "Mulheres"], ["homens", "Homens"], ["50mais", "50 anos ou mais"], ["menos50", "Menos de 50"], ["sem360", "Quem não tem o 360"]];
   const CATEGORIAS = [["nutricao", "Nutrição", "#E9F5F2", "#0F6E56"], ["fisio", "Fisioterapia", "#E6F1FB", "#185FA5"], ["farmacia", "Farmácia", "#FAEEDA", "#854F0B"], ["exames", "Exames e saúde", "#FBEAF0", "#993556"], ["loja", "Loja", "#EEEDFE", "#534AB7"], ["outro", "Outro", "#F1EFE8", "#5F5E5A"]];
@@ -106,9 +106,9 @@
     c.fillStyle = "#FDBA74"; c.fillText(tag, P + 28, y);
     y += 120; c.fillStyle = "#fff"; c.font = "800 80px " + F;
     quebrar(c, item.titulo || "Presente", W - 2 * P).forEach((l) => { c.fillText(l, P, y); y += 92; });
-    c.font = "500 38px " + F; c.fillStyle = "#CBD5E1";
+    c.font = "500 38px " + F; c.fillStyle = "#D8CEC2";
     quebrar(c, ["com " + (item.profissional || ctx.personal || "Wellington Brito"), item.especialidade].filter(Boolean).join(" · "), W - 2 * P).forEach((l) => { c.fillText(l, P, y); y += 50; });
-    y += 70; c.font = "500 38px " + F; c.fillStyle = "#94A3B8"; c.fillText("Para", P, y);
+    y += 70; c.font = "500 38px " + F; c.fillStyle = "#A0928A"; c.fillText("Para", P, y);
     y += 74; c.font = "800 64px " + F; c.fillStyle = "#fff"; c.fillText(pr.nome, P, y);
     if (pr.mensagem) {
       y += 60; c.font = "italic 500 42px " + F;
@@ -116,12 +116,12 @@
       const bh = ls.length * 56 + 50;
       c.fillStyle = "rgba(255,255,255,0.07)"; c.fillRect(P, y, W - 2 * P, bh);
       c.fillStyle = "#FF5603"; c.fillRect(P, y, 8, bh);
-      c.fillStyle = "#F1F5F9"; ls.forEach((l, i) => c.fillText(l, P + 40, y + 66 + i * 56));
+      c.fillStyle = "#EFEAE3"; ls.forEach((l, i) => c.fillText(l, P + 40, y + 66 + i * 56));
       y += bh;
     }
-    y += 80; c.font = "500 40px " + F; c.fillStyle = "#CBD5E1"; c.fillText("Com carinho, " + primeiroNome(ctx.aluno), P, y);
+    y += 80; c.font = "500 40px " + F; c.fillStyle = "#D8CEC2"; c.fillText("Com carinho, " + primeiroNome(ctx.aluno), P, y);
     c.fillStyle = "rgba(255,255,255,0.14)"; c.fillRect(P, H - 170, W - 2 * P, 2);
-    c.font = "500 34px " + F; c.fillStyle = "#94A3B8"; c.fillText("Já está pago. É só agendar.", P, H - 100);
+    c.font = "500 34px " + F; c.fillStyle = "#A0928A"; c.fillText("Já está pago. É só agendar.", P, H - 100);
     c.font = "800 42px " + F; c.fillStyle = "#FF5603"; c.textAlign = "right"; c.fillText("Longevus", W - P, H - 100);
     if (!alturaFinal) return desenharVale(item, ctx, pr, Math.max(1080, Math.ceil(y + 280)));
     return cv;
@@ -157,12 +157,12 @@
         h("div", { style: { position: "absolute", right: -40, top: -40, width: 150, height: 150, borderRadius: "50%", background: "rgba(255,86,3,0.18)" } }),
         h("span", { style: { position: "relative", display: "inline-block", background: "rgba(255,86,3,0.18)", color: "#FDBA74", fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", padding: "5px 10px", borderRadius: 20 } }, "VALE-PRESENTE"),
         h("div", { style: { position: "relative", fontSize: 23, fontWeight: 800, lineHeight: 1.2, margin: "14px 0 4px" } }, item.titulo),
-        h("div", { style: { position: "relative", fontSize: 12.5, color: "#CBD5E1" } }, ["com " + (item.profissional || ctx.personal || "Wellington Brito"), item.especialidade].filter(Boolean).join(" · ")),
-        h("div", { style: { marginTop: 18, fontSize: 12.5, color: "#94A3B8" } }, "Para", h("div", { style: { color: "#fff", fontSize: 20, fontWeight: 800, marginTop: 2 } }, pr.nome)),
-        pr.mensagem ? h("div", { style: { marginTop: 12, background: "rgba(255,255,255,0.07)", borderLeft: "3px solid " + COR.laranja, borderRadius: 8, padding: "10px 12px", fontSize: 14.5, fontStyle: "italic", color: "#F1F5F9", whiteSpace: "pre-wrap" } }, pr.mensagem) : null,
-        h("div", { style: { marginTop: 14, fontSize: 13, color: "#CBD5E1" } }, "Com carinho, ", h("b", { style: { color: "#fff" } }, primeiroNome(ctx.aluno))),
+        h("div", { style: { position: "relative", fontSize: 12.5, color: "#D8CEC2" } }, ["com " + (item.profissional || ctx.personal || "Wellington Brito"), item.especialidade].filter(Boolean).join(" · ")),
+        h("div", { style: { marginTop: 18, fontSize: 12.5, color: "#A0928A" } }, "Para", h("div", { style: { color: "#fff", fontSize: 20, fontWeight: 800, marginTop: 2 } }, pr.nome)),
+        pr.mensagem ? h("div", { style: { marginTop: 12, background: "rgba(255,255,255,0.07)", borderLeft: "3px solid " + COR.laranja, borderRadius: 8, padding: "10px 12px", fontSize: 14.5, fontStyle: "italic", color: "#EFEAE3", whiteSpace: "pre-wrap" } }, pr.mensagem) : null,
+        h("div", { style: { marginTop: 14, fontSize: 13, color: "#D8CEC2" } }, "Com carinho, ", h("b", { style: { color: "#fff" } }, primeiroNome(ctx.aluno))),
         h("div", { style: { height: 1, background: "rgba(255,255,255,0.12)", margin: "16px 0 10px" } }),
-        h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: "#94A3B8" } }, h("span", null, "Já está pago. É só agendar."), h("b", { style: { color: COR.laranja, fontSize: 14 } }, "Longevus"))),
+        h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: "#A0928A" } }, h("span", null, "Já está pago. É só agendar."), h("b", { style: { color: COR.laranja, fontSize: 14 } }, "Longevus"))),
       h("div", { style: { marginTop: 14, background: "#E9F5F2", borderRadius: 12, padding: 12, fontSize: 13, lineHeight: 1.5, color: COR.verde, whiteSpace: "pre-wrap" } }, h("div", { style: { fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", marginBottom: 4 } }, "VAI JUNTO NO WHATSAPP"), msg),
       h("a", { href: wa, target: "_blank", rel: "noopener noreferrer", style: { display: "block", marginTop: 14, height: 50, lineHeight: "50px", textAlign: "center", borderRadius: 25, background: "#16A34A", color: "#fff", fontWeight: 800, fontSize: 15, textDecoration: "none" } }, "Enviar vale pelo WhatsApp"),
       h("button", { type: "button", onClick: salvar, style: { display: "block", width: "100%", marginTop: 8, height: 46, borderRadius: 23, border: "1.5px solid " + COR.borda, background: "#fff", color: COR.escuro, fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "inherit" } }, salvo ? "Imagem do vale pronta" : "Salvar imagem do vale"),
@@ -187,7 +187,7 @@
     useEffect(() => {
       if (payload && qr.current && window.QRCode) {
         qr.current.innerHTML = "";
-        new window.QRCode(qr.current, { text: payload, width: 160, height: 160, colorDark: "#0f172a", colorLight: "#ffffff" });
+        new window.QRCode(qr.current, { text: payload, width: 160, height: 160, colorDark: "#1C1812", colorLight: "#ffffff" });
       }
     }, [payload]);
     const copiar = () => { try { navigator.clipboard.writeText(payload).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 2500); }); } catch (e) {} };
@@ -222,13 +222,13 @@
       setValeAberto(true);
     };
     const tit = (t) => h("div", { style: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", color: COR.cinza, textTransform: "uppercase", margin: "18px 0 8px" } }, t);
-    const inp = { width: "100%", boxSizing: "border-box", border: "1.5px solid #CBD5E1", borderRadius: 10, padding: "11px 12px", fontSize: 15, color: COR.escuro, background: "#F8FAFC", fontFamily: "inherit", outline: "none" };
+    const inp = { width: "100%", boxSizing: "border-box", border: "1.5px solid #D8CEC2", borderRadius: 10, padding: "11px 12px", fontSize: 15, color: COR.escuro, background: "#FBF8F4", fontFamily: "inherit", outline: "none" };
     const rot = (t) => h("div", { style: { fontSize: 12, fontWeight: 700, color: COR.cinza, marginBottom: 5 } }, t);
-    const segBtn = (k, rotulo, icone) => h("button", { type: "button", onClick: () => { setPara(k); setErro(""); }, style: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 0", borderRadius: 9, border: "none", background: para === k ? "#fff" : "transparent", color: para === k ? COR.laranja : "#475569", boxShadow: para === k ? "0 1px 3px rgba(0,0,0,0.1)" : "none", fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "inherit" } }, icone, rotulo);
+    const segBtn = (k, rotulo, icone) => h("button", { type: "button", onClick: () => { setPara(k); setErro(""); }, style: { flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 0", borderRadius: 9, border: "none", background: para === k ? "#fff" : "transparent", color: para === k ? COR.laranja : "#5C5046", boxShadow: para === k ? "0 1px 3px rgba(0,0,0,0.1)" : "none", fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "inherit" } }, icone, rotulo);
     return h("div", null,
       aceita ? h("div", null,
         soPresente ? null : tit("Para quem é?"),
-        soPresente ? null : h("div", { style: { display: "flex", background: COR.borda, borderRadius: 12, padding: 4 } }, segBtn("mim", "Para mim"), segBtn("presente", "Presente", h(IcPresente, { cor: para === "presente" ? COR.laranja : "#475569" }))),
+        soPresente ? null : h("div", { style: { display: "flex", background: COR.borda, borderRadius: 12, padding: 4 } }, segBtn("mim", "Para mim"), segBtn("presente", "Presente", h(IcPresente, { cor: para === "presente" ? COR.laranja : "#5C5046" }))),
         presente ? h("div", { style: { background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 16, padding: 14, marginTop: 12 } },
           h("div", { style: { marginBottom: 12 } }, rot("Nome de quem vai ganhar"), h("input", { value: pr.nome, onChange: (e) => setPr({ ...pr, nome: e.target.value }), placeholder: "Ex.: Maria Souza", autoComplete: "off", style: inp })),
           h("div", { style: { marginBottom: 12 } }, rot("WhatsApp dessa pessoa"), h("input", { value: pr.whatsapp, onChange: (e) => setPr({ ...pr, whatsapp: fmtWhats(e.target.value) }), placeholder: "(11) 90000-0000", inputMode: "tel", autoComplete: "off", style: inp })),
@@ -241,9 +241,9 @@
         payload ? h("div", null,
           h("div", { ref: qr, style: { display: "flex", justifyContent: "center", marginBottom: 10 } }),
           h("button", { type: "button", onClick: copiar, style: { width: "100%", height: 44, borderRadius: 22, border: "none", background: copiado ? "#16A34A" : COR.laranja, color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" } }, copiado ? "Código copiado" : "Copiar código Pix"),
-          h("div", { style: { fontSize: 11.5, color: "#94A3B8", marginTop: 8 } }, "Escaneie no app do banco ou cole o código no Pix copia e cola."))
+          h("div", { style: { fontSize: 11.5, color: "#A0928A", marginTop: 8 } }, "Escaneie no app do banco ou cole o código no Pix copia e cola."))
           : h("div", { style: { fontSize: 12.5, color: "#92400E", background: "#FEF9C3", borderRadius: 10, padding: "9px 10px" } }, "O Pix ainda não está configurado. Fale com seu personal pelo WhatsApp."),
-        item.posPagamento ? h("div", { style: { fontSize: 12.5, color: "#334155", marginTop: 12, lineHeight: 1.5, textAlign: "left", background: COR.fundo, borderRadius: 10, padding: "9px 11px" } }, presente ? "Assim que o pagamento for confirmado, seu personal chama " + (primeiroNome(pr.nome) || "a pessoa") + " para agendar." : item.posPagamento) : null),
+        item.posPagamento ? h("div", { style: { fontSize: 12.5, color: "#3D352C", marginTop: 12, lineHeight: 1.5, textAlign: "left", background: COR.fundo, borderRadius: 10, padding: "9px 11px" } }, presente ? "Assim que o pagamento for confirmado, seu personal chama " + (primeiroNome(pr.nome) || "a pessoa") + " para agendar." : item.posPagamento) : null),
       erro ? h("div", { role: "alert", style: { marginTop: 10, fontSize: 13, color: "#B91C1C", background: "#FEF2F2", borderRadius: 10, padding: "9px 11px" } }, erro) : null,
       presente
         ? h("button", { type: "button", onClick: avisarPresente, style: { display: "block", width: "100%", marginTop: 10, height: 46, borderRadius: 23, border: "none", background: "#16A34A", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" } }, avisado && vale ? "Ver vale-presente" : "Já paguei, gerar o vale")
@@ -251,7 +251,7 @@
       item.produto === "mente" ? h("a", { href: "longevus-hub.html?aluno=1", style: { display: "flex", alignItems: "center", gap: 10, marginTop: 14, background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 14, padding: "11px 13px", textDecoration: "none", color: COR.escuro } },
         h("span", { style: { width: 38, height: 38, borderRadius: 12, background: "linear-gradient(145deg,#FFB37A,#FF5603)", boxShadow: "0 5px 12px rgba(255,86,3,0.33), inset 0 2px 0 rgba(255,255,255,0.5), inset 0 -3px 0 rgba(0,0,0,0.12)", fontSize: 19, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, "🎨"),
         h("span", { style: { flex: 1 } }, h("span", { style: { display: "block", fontSize: 13.5, fontWeight: 800 } }, "Quer conhecer antes?"), h("span", { style: { display: "block", fontSize: 11.5, color: COR.cinza } }, "Jogue o Gênio das Cores grátis")),
-        h("span", { style: { color: COR.laranjaTxt || "#C2410C", fontWeight: 800, fontSize: 13 } }, "Jogar ›")) : null,
+        h("span", { style: { color: COR.laranjaTxt || "#B85C38", fontWeight: 800, fontSize: 13 } }, "Jogar ›")) : null,
       vale && valeAberto ? h(Vale, { item, ctx, pr: vale, onFechar: () => setValeAberto(false) }) : null);
   };
   const publicoOk = (d, ctx) => {
@@ -357,7 +357,7 @@
 
   const Selo = ({ tipo }) => h("span", { style: { alignSelf: "flex-start", fontSize: 10.5, fontWeight: 800, borderRadius: 10, padding: "3px 9px", background: tipo === "parceiro" ? "#E9F5F2" : "#3A2418", color: tipo === "parceiro" ? COR.verde : "#F5A37C" } }, tipo === "parceiro" ? "Parceiro" : "Do seu personal");
   const Icone = ({ item, tam }) => {
-    const c = item.tipo === "parceiro" ? categoria(item.categoria) : [null, null, "#FFF4EE", COR.laranja];
+    const c = item.tipo === "parceiro" ? categoria(item.categoria) : [null, null, "#F8ECE4", COR.laranja];
     const s = tam || 36;
     if (item.foto) return h("img", { src: item.foto, alt: "", style: { width: s, height: s, borderRadius: Math.round(s * 0.32), objectFit: "cover", flexShrink: 0, background: c[2] } });
     return h("span", { "aria-hidden": "true", style: { width: s, height: s, borderRadius: Math.round(s * 0.32), background: c[2], color: c[3], display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: Math.round(s * 0.42), flexShrink: 0 } }, (item.titulo || "?").trim().charAt(0).toUpperCase());
@@ -390,7 +390,7 @@
   };
   const MSG_INDIQUE = "Oi, {amigo}! Tudo bem?\n\nEstou treinando com o {personal}, meu personal trainer, e tenho gostado muito dos resultados. Lembrei de você!\n\nPor indicação minha, você ganha {beneficio} para conhecer o trabalho dele, sem compromisso.\n\nPassei seu contato para ele, tá? Ele vai te chamar aqui no WhatsApp para combinar o melhor horário. 😊";
   const msgIndique = (tpl, v) => String(tpl && tpl.trim() ? tpl : MSG_INDIQUE).replace(/\{(amigo|aluno|personal|beneficio)\}/g, (m, k) => (k === "beneficio" ? (v.beneficio ? "*" + v.beneficio + "*" : "um presente") : (v[k] || "")));
-  const ST_INDIC = { enviado: ["Convite enviado", "#F1F5F9", "#64748B"], conversa: ["Em conversa", "#FFEDD5", "#C2410C"], aluno: ["🎁 Prêmio liberado", "#DCFCE7", "#15803D"], descartado: ["Não fechou", "#F1F5F9", "#94A3B8"] };
+  const ST_INDIC = { enviado: ["Convite enviado", "#EFEAE3", "#7A6B5F"], conversa: ["Em conversa", "#FFEDD5", "#B85C38"], aluno: ["🎁 Prêmio liberado", "#DCFCE7", "#15803D"], descartado: ["Não fechou", "#EFEAE3", "#A0928A"] };
   const IndiqueTela = ({ item, ctx, ownerId, studentId, onFechar }) => {
     const [lista, setLista] = useState(null);
     const [f, setF] = useState({ nome: "", whatsapp: "" });
@@ -425,10 +425,10 @@
     const formRef = useRef(null);
     const persCompleto = ctx.personal || "Wellington Brito";
     const previa = msgIndique(item.mensagem, { amigo: primeiroNome(f.nome) || "fulano", aluno: primeiroNome(ctx.aluno), personal: persCompleto, beneficio: benef });
-    const inp = { width: "100%", boxSizing: "border-box", border: "1.5px solid #CBD5E1", borderRadius: 10, padding: "11px 12px", fontSize: 15, color: COR.escuro, background: "#F8FAFC", fontFamily: "inherit", outline: "none", marginBottom: 10 };
+    const inp = { width: "100%", boxSizing: "border-box", border: "1.5px solid #D8CEC2", borderRadius: 10, padding: "11px 12px", fontSize: 15, color: COR.escuro, background: "#FBF8F4", fontFamily: "inherit", outline: "none", marginBottom: 10 };
     const sec = (t) => h("div", { style: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", color: COR.cinza, textTransform: "uppercase", margin: "20px 0 8px" } }, t);
-    const card = { background: "#fff", borderRadius: 16, padding: 14, boxShadow: "0 1px 3px rgba(15,23,42,0.08)" };
-    const passo = (n, t, sub) => h("div", { style: { display: "flex", gap: 11, alignItems: "flex-start", padding: "8px 0" } }, h("b", { style: { width: 26, height: 26, borderRadius: 13, background: "#FFF4EE", color: COR.laranja, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, flexShrink: 0 } }, n), h("span", { style: { fontSize: 13.5, lineHeight: 1.45, color: "#334155" } }, h("b", { style: { display: "block", color: COR.escuro } }, t), sub));
+    const card = { background: "#fff", borderRadius: 16, padding: 14, boxShadow: "0 1px 3px rgba(28,24,18,0.08)" };
+    const passo = (n, t, sub) => h("div", { style: { display: "flex", gap: 11, alignItems: "flex-start", padding: "8px 0" } }, h("b", { style: { width: 26, height: 26, borderRadius: 13, background: "#F8ECE4", color: COR.laranja, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, flexShrink: 0 } }, n), h("span", { style: { fontSize: 13.5, lineHeight: 1.45, color: "#3D352C" } }, h("b", { style: { display: "block", color: COR.escuro } }, t), sub));
     const ico = (d) => h("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: COR.laranja, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, d.map((x, i) => h("path", { key: i, d: x })));
     const PARA = [
       [["M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2", "M10 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0", "M21 21v-2a4 4 0 0 0-3-3.9", "M16 3.1a4 4 0 0 1 0 7.8"], "Pais, sogros e tios", "Mais disposição e autonomia no dia a dia"],
@@ -442,7 +442,7 @@
     ];
     const irForm = () => { try { formRef.current && formRef.current.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} };
     return h("div", { style: { position: "fixed", inset: 0, bottom: navAluno(), zIndex: 310, background: COR.fundo, overflowY: "auto", WebkitOverflowScrolling: "touch", color: COR.escuro } },
-      h("div", { style: { background: COR.escuro, color: "#F8FAFC", padding: "calc(14px + env(safe-area-inset-top)) 18px 20px", borderRadius: "0 0 26px 26px" } },
+      h("div", { style: { background: COR.escuro, color: "#FBF8F4", padding: "calc(14px + env(safe-area-inset-top)) 18px 20px", borderRadius: "0 0 26px 26px" } },
         h(BotaoVoltar, { onClick: onFechar }),
         h("div", { style: { position: "relative", marginTop: 14, height: 236, borderRadius: 16, overflow: "hidden", display: "grid", gridTemplateColumns: "1.25fr 1fr", gridTemplateRows: "115px 115px", gap: 6 } },
           h("img", { src: "foto-sindicos-2.jpg", alt: "O " + pers + " corrigindo o movimento de uma aluna", style: { gridRow: "1 / 3", width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 40%", display: "block" } }),
@@ -450,23 +450,23 @@
           h("img", { src: "foto-moradores-1.jpg", alt: "O " + pers + " com uma aluna no aparelho", style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 30%", display: "block" } }),
           h("span", { style: { position: "absolute", left: 10, bottom: 10, fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", background: COR.laranja, color: "#fff", borderRadius: 8, padding: "4px 8px" } }, "INDIQUE E GANHE")),
         h("div", { style: { fontSize: 21, fontWeight: 800, lineHeight: 1.2, marginTop: 14 } }, "Cuidar da saúde fica mais fácil quando a gente vai junto"),
-        h("div", { style: { fontSize: 13.5, color: "#CBD5E1", marginTop: 4, lineHeight: 1.45 } }, "Conhece alguém que merece se cuidar? Indique para treinar com o " + pers + ". Vocês dois ganham."),
+        h("div", { style: { fontSize: 13.5, color: "#D8CEC2", marginTop: 4, lineHeight: 1.45 } }, "Conhece alguém que merece se cuidar? Indique para treinar com o " + pers + ". Vocês dois ganham."),
         h("div", { style: { display: "flex", gap: 8, marginTop: 14 } },
-          h("div", { style: { flex: 1, background: COR.escuro2, border: "1.5px solid " + COR.laranja, borderRadius: 12, padding: "9px 11px" } }, h("div", { style: { fontSize: 10.5, color: "#94A3B8" } }, "VOCÊ GANHA"), h("div", { style: { fontSize: 14, fontWeight: 800, color: "#FDBA74", lineHeight: 1.25 } }, premio)),
-          benef ? h("div", { style: { flex: 1, background: COR.escuro2, borderRadius: 12, padding: "9px 11px" } }, h("div", { style: { fontSize: 10.5, color: "#94A3B8" } }, "SEU AMIGO GANHA"), h("div", { style: { fontSize: 14, fontWeight: 800, lineHeight: 1.25 } }, benef)) : null),
+          h("div", { style: { flex: 1, background: COR.escuro2, border: "1.5px solid " + COR.laranja, borderRadius: 12, padding: "9px 11px" } }, h("div", { style: { fontSize: 10.5, color: "#A0928A" } }, "VOCÊ GANHA"), h("div", { style: { fontSize: 14, fontWeight: 800, color: "#FDBA74", lineHeight: 1.25 } }, premio)),
+          benef ? h("div", { style: { flex: 1, background: COR.escuro2, borderRadius: 12, padding: "9px 11px" } }, h("div", { style: { fontSize: 10.5, color: "#A0928A" } }, "SEU AMIGO GANHA"), h("div", { style: { fontSize: 14, fontWeight: 800, lineHeight: 1.25 } }, benef)) : null),
         h("button", { type: "button", onClick: irForm, style: { width: "100%", height: 50, marginTop: 14, borderRadius: 14, border: "none", background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 15.5, cursor: "pointer", fontFamily: "inherit" } }, "Indicar agora")),
       h("div", { style: { padding: "2px 16px calc(30px + env(safe-area-inset-bottom))" } },
         sec("Para quem indicar"),
         h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } }, PARA.map(([d, t, sub]) => h("div", { key: t, style: { ...card, padding: 12 } },
-          h("span", { style: { width: 34, height: 34, borderRadius: 10, background: "#FFF4EE", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 8 } }, ico(d)),
+          h("span", { style: { width: 34, height: 34, borderRadius: 10, background: "#F8ECE4", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 8 } }, ico(d)),
           h("div", { style: { fontSize: 13.5, fontWeight: 800, lineHeight: 1.25 } }, t),
           h("div", { style: { fontSize: 12, color: COR.cinza, lineHeight: 1.35, marginTop: 3 } }, sub)))),
         sec("O que seu amigo encontra"),
         h("div", { style: { ...card, padding: "4px 14px" } },
-          PLANOS.map(([t, sub, d], i) => h("div", { key: t, style: { display: "flex", gap: 12, alignItems: "flex-start", padding: "12px 0", borderTop: i ? "1px solid #F1F5F9" : "none" } },
-            h("span", { style: { width: 38, height: 38, borderRadius: 11, background: "#FFF4EE", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, ico(d)),
+          PLANOS.map(([t, sub, d], i) => h("div", { key: t, style: { display: "flex", gap: 12, alignItems: "flex-start", padding: "12px 0", borderTop: i ? "1px solid #EFEAE3" : "none" } },
+            h("span", { style: { width: 38, height: 38, borderRadius: 11, background: "#F8ECE4", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, ico(d)),
             h("span", null, h("b", { style: { display: "block", fontSize: 14.5 } }, t), h("span", { style: { display: "block", fontSize: 12.5, color: COR.cinza, lineHeight: 1.4, marginTop: 2 } }, sub)))),
-          h("div", { style: { fontSize: 12.5, color: "#9A3412", background: "#FFF4EE", borderRadius: 10, padding: "9px 11px", margin: "2px 0 12px", lineHeight: 1.45 } }, "Treino pensado para quem tem 50 anos ou mais." + (benef ? " E tudo começa com " + benef.charAt(0).toLowerCase() + benef.slice(1) + ", sem compromisso." : ""))),
+          h("div", { style: { fontSize: 12.5, color: "#8F4426", background: "#F8ECE4", borderRadius: 10, padding: "9px 11px", margin: "2px 0 12px", lineHeight: 1.45 } }, "Treino pensado para quem tem 50 anos ou mais." + (benef ? " E tudo começa com " + benef.charAt(0).toLowerCase() + benef.slice(1) + ", sem compromisso." : ""))),
         sec("Como funciona"),
         h("div", { style: { ...card, padding: "6px 14px" } },
           passo(1, "Você indica", "Coloque o nome e o WhatsApp abaixo. O convite sai do seu WhatsApp, com a sua cara."),
@@ -483,12 +483,12 @@
           h("button", { type: "button", onClick: () => setVerMsg(!verMsg), style: { display: "block", margin: "10px auto 0", border: "none", background: "none", color: COR.laranja, fontWeight: 700, fontSize: 13.5, cursor: "pointer", fontFamily: "inherit" } }, verMsg ? "Esconder a mensagem" : "Ver a mensagem que vai ser enviada"),
           verMsg ? h("div", { style: { marginTop: 8, background: "#E7F8EE", borderRadius: "12px 12px 12px 4px", padding: "10px 12px", fontSize: 13, lineHeight: 1.5, color: "#14532D", whiteSpace: "pre-line" } }, previa.replace(/\*/g, "")) : null),
         lista && lista.length ? h("div", null, sec("Suas indicações"),
-          h("div", { style: { ...card, padding: "2px 14px" } }, lista.map((x, i) => { const st = ST_INDIC[x.status] || ST_INDIC.enviado; return h("div", { key: x.id, style: { display: "flex", alignItems: "center", gap: 10, padding: "11px 0", borderTop: i ? "1px solid #F1F5F9" : "none", fontSize: 14 } }, h("b", null, x.nome), h("span", { style: { marginLeft: "auto", fontSize: 11.5, fontWeight: 800, borderRadius: 10, padding: "4px 9px", whiteSpace: "nowrap", background: st[1], color: st[2] } }, st[0])); }))) : null,
+          h("div", { style: { ...card, padding: "2px 14px" } }, lista.map((x, i) => { const st = ST_INDIC[x.status] || ST_INDIC.enviado; return h("div", { key: x.id, style: { display: "flex", alignItems: "center", gap: 10, padding: "11px 0", borderTop: i ? "1px solid #EFEAE3" : "none", fontSize: 14 } }, h("b", null, x.nome), h("span", { style: { marginLeft: "auto", fontSize: 11.5, fontWeight: 800, borderRadius: 10, padding: "4px 9px", whiteSpace: "nowrap", background: st[1], color: st[2] } }, st[0])); }))) : null,
         sec("Dúvidas"),
         h("div", { style: { ...card, padding: "4px 14px" } },
           [["Quando recebo o meu prêmio?", "Assim que seu amigo fechar um plano de personal ou consultoria, o prêmio aparece liberado aqui."],
            ["Meu amigo é obrigado a fechar?", "Não. " + (benef ? "O presente dele é sem compromisso." : "Ele só conhece o trabalho e decide.")],
-           ["Posso indicar mais de uma pessoa?", "Pode. Indique quantas quiser e acompanhe cada uma aqui."]].map(([q, r], i) => h("div", { key: q, style: { padding: "11px 0", borderTop: i ? "1px solid #F1F5F9" : "none" } }, h("b", { style: { display: "block", fontSize: 13.5 } }, q), h("span", { style: { display: "block", fontSize: 12.5, color: COR.cinza, lineHeight: 1.45, marginTop: 2 } }, r))))));
+           ["Posso indicar mais de uma pessoa?", "Pode. Indique quantas quiser e acompanhe cada uma aqui."]].map(([q, r], i) => h("div", { key: q, style: { padding: "11px 0", borderTop: i ? "1px solid #EFEAE3" : "none" } }, h("b", { style: { display: "block", fontSize: 13.5 } }, q), h("span", { style: { display: "block", fontSize: 12.5, color: COR.cinza, lineHeight: 1.45, marginTop: 2 } }, r))))));
   };
   const linkElo = (entrar) => window.location.origin + window.location.pathname.replace(/[^/]*$/, "") + "elo60.html" + (entrar ? "?entrar=1" : "");
   const EloTela = ({ item, ctx, onFechar, onClique, ownerId, studentId }) => {
@@ -521,22 +521,22 @@
     const botao = { display: "block", width: "100%", boxSizing: "border-box", height: 50, lineHeight: "50px", textAlign: "center", borderRadius: 25, fontWeight: 800, fontSize: 15, textDecoration: "none", cursor: "pointer", fontFamily: "inherit" };
     const dia = jornada ? Math.min(30, Number(jornada.dias_concluidos || 0) + 1) : null;
     return h("div", { style: { position: "fixed", inset: 0, bottom: navAluno(), zIndex: 310, background: COR.fundo, overflowY: "auto", WebkitOverflowScrolling: "touch", color: COR.escuro } },
-      h("div", { style: { background: COR.escuro, color: "#F8FAFC", padding: "calc(14px + env(safe-area-inset-top)) 18px 20px", borderRadius: "0 0 26px 26px" } },
+      h("div", { style: { background: COR.escuro, color: "#FBF8F4", padding: "calc(14px + env(safe-area-inset-top)) 18px 20px", borderRadius: "0 0 26px 26px" } },
         h(BotaoVoltar, { onClick: onFechar }),
         h("div", { style: { display: "flex", alignItems: "center", gap: 14, marginTop: 10 } },
           h(Icone, { item: d, tam: 64 }),
           h("div", { style: { minWidth: 0 } },
             h(Selo, { tipo: "proprio" }),
             h("div", { style: { fontSize: 22, fontWeight: 800, lineHeight: 1.2, marginTop: 6 } }, d.titulo || "Elo 60+"),
-            h("div", { style: { fontSize: 13, color: "#CBD5E1", marginTop: 2 } }, d.texto || "Corpo e mente em casa, 15 minutos por dia."))),
+            h("div", { style: { fontSize: 13, color: "#D8CEC2", marginTop: 2 } }, d.texto || "Corpo e mente em casa, 15 minutos por dia."))),
         h("div", { style: { marginTop: 14, background: COR.escuro2, border: "1.5px solid " + COR.laranja, borderRadius: 14, padding: "10px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 } },
-          h("div", null, h("div", { style: { fontSize: 11, color: "#94A3B8" } }, "Jornada completa"), h("div", { style: { fontSize: 18, fontWeight: 800, color: "#FDBA74" } }, "30 dias")),
+          h("div", null, h("div", { style: { fontSize: 11, color: "#A0928A" } }, "Jornada completa"), h("div", { style: { fontSize: 18, fontWeight: 800, color: "#FDBA74" } }, "30 dias")),
           h("div", { style: { fontSize: 20, fontWeight: 800 } }, preco))),
       h("div", { style: { padding: "2px 18px calc(30px + env(safe-area-inset-bottom))" } },
-        d.sobre ? h("div", null, secao("Sobre"), h("div", { style: { fontSize: 14.5, lineHeight: 1.6, color: "#334155", whiteSpace: "pre-wrap" } }, d.sobre)) : null,
+        d.sobre ? h("div", null, secao("Sobre"), h("div", { style: { fontSize: 14.5, lineHeight: 1.6, color: "#3D352C", whiteSpace: "pre-wrap" } }, d.sobre)) : null,
         lista.length ? h("div", null, secao("O que está incluso"), lista.map((x, i) => h("div", { key: i, style: { display: "flex", gap: 9, alignItems: "flex-start", fontSize: 14.5, lineHeight: 1.45, marginBottom: 7 } }, h("span", { "aria-hidden": "true", style: { color: COR.laranja, fontWeight: 800 } }, "✓"), h("span", null, x)))) : null,
         h("div", { style: { marginTop: 18, display: "flex", flexDirection: "column", gap: 10 } },
-          jornada === undefined ? h("div", { style: { textAlign: "center", color: "#94A3B8", fontSize: 13.5, padding: 10 } }, "Carregando...") :
+          jornada === undefined ? h("div", { style: { textAlign: "center", color: "#A0928A", fontSize: 13.5, padding: 10 } }, "Carregando...") :
           jornada ? h("div", { style: { display: "flex", flexDirection: "column", gap: 10 } },
             h("div", { style: { background: "#F0FDF4", color: "#15803D", borderRadius: 14, padding: "12px 14px", fontSize: 14.5, fontWeight: 700, lineHeight: 1.45 } }, Number(jornada.dias_concluidos || 0) >= 30 ? "Você já concluiu os 30 dias do " + (d.titulo || "Elo 60+") + "." : "Você já está no " + (d.titulo || "Elo 60+") + ". Seu próximo é o dia " + dia + "."),
             h("a", { href: linkElo(false) + "?ctx=aluno", onClick: onClique, style: { ...botao, background: COR.laranja, color: "#fff" } }, "Continuar no " + (d.titulo || "Elo 60+"))) :
@@ -561,7 +561,7 @@
   };
   const AbrirVenda = ({ url }) => {
     useEffect(() => { window.location.href = url; }, []);
-    return h("div", { style: { position: "fixed", inset: 0, zIndex: 320, background: COR.escuro, color: "#CBD5E1", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontFamily: "inherit" } }, "Abrindo...");
+    return h("div", { style: { position: "fixed", inset: 0, zIndex: 320, background: COR.escuro, color: "#D8CEC2", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontFamily: "inherit" } }, "Abrindo...");
   };
   const Detalhe = ({ item, ctx, onFechar, onClique, ownerId, studentId }) => {
     if (item && item.produto === "indique") return h(IndiqueTela, { item, ctx, ownerId, studentId, onFechar });
@@ -588,31 +588,31 @@
     const secao = (t) => h("div", { style: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", color: COR.cinza, textTransform: "uppercase", margin: "18px 0 8px" } }, t);
     const copiar = () => { try { navigator.clipboard.writeText(d.cupom).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 2000); }); } catch (e) {} };
     return h("div", { style: { position: "fixed", inset: 0, bottom: navAluno(), zIndex: 310, background: COR.fundo, overflowY: "auto", WebkitOverflowScrolling: "touch", color: COR.escuro } },
-      h("div", { style: { background: COR.escuro, color: "#F8FAFC", padding: "calc(14px + env(safe-area-inset-top)) 18px 20px", borderRadius: "0 0 26px 26px" } },
+      h("div", { style: { background: COR.escuro, color: "#FBF8F4", padding: "calc(14px + env(safe-area-inset-top)) 18px 20px", borderRadius: "0 0 26px 26px" } },
         h(BotaoVoltar, { onClick: onFechar }),
         h("div", { style: { display: "flex", alignItems: "center", gap: 14, marginTop: 10 } },
           h(Icone, { item: d, tam: 64 }),
           h("div", { style: { minWidth: 0 } },
             h(Selo, { tipo: d.tipo }),
             h("div", { style: { fontSize: 20, fontWeight: 800, lineHeight: 1.2, marginTop: 6 } }, parceiro ? (d.profissional || d.titulo) : d.titulo),
-            h("div", { style: { fontSize: 12.5, color: "#CBD5E1", marginTop: 2 } }, (parceiro ? [d.especialidade || categoria(d.categoria)[1], d.registro] : [d.profissional ? "com " + d.profissional : null, d.registro]).filter(Boolean).join(" · ")),
-            !parceiro && d.especialidade ? h("div", { style: { fontSize: 12, color: "#94A3B8", marginTop: 1 } }, d.especialidade) : null)),
+            h("div", { style: { fontSize: 12.5, color: "#D8CEC2", marginTop: 2 } }, (parceiro ? [d.especialidade || categoria(d.categoria)[1], d.registro] : [d.profissional ? "com " + d.profissional : null, d.registro]).filter(Boolean).join(" · ")),
+            !parceiro && d.especialidade ? h("div", { style: { fontSize: 12, color: "#A0928A", marginTop: 1 } }, d.especialidade) : null)),
         d.beneficio ? h("div", { style: { marginTop: 14, background: COR.escuro2, border: "1.5px solid " + COR.laranja, borderRadius: 14, padding: "10px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 } },
-          h("div", null, h("div", { style: { fontSize: 11, color: "#94A3B8" } }, parceiro ? "Benefício para aluno Longevus" : "Destaque"), h("div", { style: { fontSize: 18, fontWeight: 800, color: "#FDBA74" } }, d.beneficio)),
+          h("div", null, h("div", { style: { fontSize: 11, color: "#A0928A" } }, parceiro ? "Benefício para aluno Longevus" : "Destaque"), h("div", { style: { fontSize: 18, fontWeight: 800, color: "#FDBA74" } }, d.beneficio)),
           d.cupom ? h("button", { type: "button", onClick: copiar, style: { border: "1.5px dashed #FDBA74", background: "transparent", color: "#FDBA74", borderRadius: 10, padding: "7px 10px", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, copiado ? "Copiado" : d.cupom) : null) : null),
       h("div", { style: { padding: "2px 18px " + (pix ? "calc(40px + env(safe-area-inset-bottom))" : "calc(110px + env(safe-area-inset-bottom))") } },
-        d.sobre ? h("div", null, secao(parceiro ? "Quem é" : "Sobre"), h("div", { style: { fontSize: 14, lineHeight: 1.6, color: "#334155", whiteSpace: "pre-wrap" } }, d.sobre)) : (d.texto ? h("div", { style: { fontSize: 14, lineHeight: 1.6, color: "#334155", marginTop: 16 } }, d.texto) : null),
+        d.sobre ? h("div", null, secao(parceiro ? "Quem é" : "Sobre"), h("div", { style: { fontSize: 14, lineHeight: 1.6, color: "#3D352C", whiteSpace: "pre-wrap" } }, d.sobre)) : (d.texto ? h("div", { style: { fontSize: 14, lineHeight: 1.6, color: "#3D352C", marginTop: 16 } }, d.texto) : null),
         lista.length ? h("div", null, secao(parceiro ? "O que oferece" : "O que está incluso"), lista.map((x, i) => h("div", { key: i, style: { display: "flex", gap: 9, alignItems: "flex-start", fontSize: 14, lineHeight: 1.45, marginBottom: 7 } }, h("span", { "aria-hidden": "true", style: { color: COR.laranja, fontWeight: 800 } }, "✓"), h("span", null, x)))) : null,
         (at || d.local || (d.preco && !pix && !lib && !ehPix(d)) || insta) ? h("div", null, secao("Informações"), h("div", { style: { background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 14, padding: "4px 14px" } },
-          [["Atendimento", at], ["Onde", d.local], ["Valor", pix || lib || ehPix(d) ? null : d.preco]].filter((x) => x[1]).map((x, i) => h("div", { key: x[0], style: { display: "flex", justifyContent: "space-between", gap: 12, padding: "10px 0", borderTop: i ? "1px solid #F1F5F9" : "none", fontSize: 13.5 } }, h("span", { style: { color: COR.cinza } }, x[0]), h("span", { style: { fontWeight: 700, textAlign: "right" } }, x[1]))),
-          insta ? h("a", { href: insta, target: "_blank", rel: "noopener noreferrer", style: { display: "flex", justifyContent: "space-between", padding: "10px 0", borderTop: (at || d.local || (d.preco && !pix && !lib && !ehPix(d))) ? "1px solid #F1F5F9" : "none", fontSize: 13.5, textDecoration: "none", color: COR.escuro } }, h("span", { style: { color: COR.cinza } }, "Instagram"), h("span", { style: { fontWeight: 700, color: COR.laranjaTxt } }, (String(d.instagram).indexOf("http") === 0 ? "Ver perfil" : "@" + String(d.instagram).replace(/^@/, "")) + " ›")) : null)) : null,
+          [["Atendimento", at], ["Onde", d.local], ["Valor", pix || lib || ehPix(d) ? null : d.preco]].filter((x) => x[1]).map((x, i) => h("div", { key: x[0], style: { display: "flex", justifyContent: "space-between", gap: 12, padding: "10px 0", borderTop: i ? "1px solid #EFEAE3" : "none", fontSize: 13.5 } }, h("span", { style: { color: COR.cinza } }, x[0]), h("span", { style: { fontWeight: 700, textAlign: "right" } }, x[1]))),
+          insta ? h("a", { href: insta, target: "_blank", rel: "noopener noreferrer", style: { display: "flex", justifyContent: "space-between", padding: "10px 0", borderTop: (at || d.local || (d.preco && !pix && !lib && !ehPix(d))) ? "1px solid #EFEAE3" : "none", fontSize: 13.5, textDecoration: "none", color: COR.escuro } }, h("span", { style: { color: COR.cinza } }, "Instagram"), h("span", { style: { fontWeight: 700, color: COR.laranjaTxt } }, (String(d.instagram).indexOf("http") === 0 ? "Ver perfil" : "@" + String(d.instagram).replace(/^@/, "")) + " ›")) : null)) : null,
         lib ? h(Liberado, { item: d, ctx, status: lib, onClique }) : pix ? h(PixPagamento, { item: d, ctx, ownerId, studentId }) : plano ? h("div", { style: { marginTop: 18, background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 16, padding: "14px 16px" } },
           h("div", { style: { fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", color: COR.laranjaTxt, textTransform: "uppercase" } }, "Plano mensal"),
           h("div", { style: { fontSize: 22, fontWeight: 800, marginTop: 2 } }, d.planoValor ? "R$ " + Number(d.planoValor).toFixed(2).replace(".", ",") + (/consult/i.test(d.planoNome || "") ? "" : "/mês") : (d.planoNome || "")),
           h("a", { href: waLink(d.whatsapp || ctx.personalWhats, "Oi, " + primeiroNome(ctx.personal) + "! Vi " + (d.titulo || "o plano") + " no app e quero saber como contratar."), target: "_blank", rel: "noopener noreferrer", onClick: onClique, style: { display: "block", marginTop: 12, height: 48, lineHeight: "48px", textAlign: "center", borderRadius: 24, background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 15, textDecoration: "none" } }, "Quero para mim"),
           h("button", { type: "button", onClick: enviarAmigo, style: { width: "100%", marginTop: 8, height: 46, borderRadius: 23, border: "1.5px solid " + COR.borda, background: "#fff", color: COR.escuro, fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" } }, linkOk ? "Link copiado" : "Enviar para um amigo"),
           h("div", { style: { fontSize: 12, color: COR.cinza, marginTop: 8, lineHeight: 1.5 } }, "O amigo recebe o link para criar a conta e pagar o plano pelo Pix.")) : null,
-        parceiro ? h("div", { style: { fontSize: 11.5, color: "#94A3B8", lineHeight: 1.5, marginTop: 16 } }, "Parceiro indicado pelo seu personal. O atendimento é feito diretamente com o parceiro.") : null),
+        parceiro ? h("div", { style: { fontSize: 11.5, color: "#A0928A", lineHeight: 1.5, marginTop: 16 } }, "Parceiro indicado pelo seu personal. O atendimento é feito diretamente com o parceiro.") : null),
       href ? h("div", { style: { position: "fixed", left: 0, right: 0, bottom: navAluno(), padding: "12px 18px calc(12px + env(safe-area-inset-bottom))", background: "linear-gradient(rgba(244,245,247,0), " + COR.fundo + " 30%)" } },
         h("a", { href, target: "_blank", rel: "noopener noreferrer", onClick: onClique, style: { display: "block", height: 50, lineHeight: "50px", textAlign: "center", borderRadius: 25, background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 15, textDecoration: "none" } }, d.botao || (parceiro ? "Chamar no WhatsApp" : "Quero saber mais"))) : null);
   };
@@ -632,7 +632,7 @@
     const rotulo = especial ? (item.botao || "Conhecer") : "Conhecer";
     const lib = especial ? null : liberado(ctx, item);
     const tag = especial ? "Plano mensal" : lib === "bonus" ? "Bônus do seu personal" : lib === "pago" ? "Já é seu" : proprio ? "Do seu personal" : "Parceiro";
-    return h("div", { onClick: especial ? () => onClique && onClique() : onAbrir, style: { cursor: "pointer", flex: "0 0 76%", minWidth: 0, scrollSnapAlign: "start", boxSizing: "border-box", borderRadius: 16, padding: "13px 14px 12px", background: "#fff", color: COR.escuro, boxShadow: "0 1px 2px rgba(15,23,42,0.05), 0 6px 18px rgba(15,23,42,0.05)", display: "flex", gap: 12, alignItems: "center" } },
+    return h("div", { onClick: especial ? () => onClique && onClique() : onAbrir, style: { cursor: "pointer", flex: "0 0 76%", minWidth: 0, scrollSnapAlign: "start", boxSizing: "border-box", borderRadius: 16, padding: "13px 14px 12px", background: "#fff", color: COR.escuro, boxShadow: "0 1px 2px rgba(28,24,18,0.05), 0 6px 18px rgba(28,24,18,0.05)", display: "flex", gap: 12, alignItems: "center" } },
       h("div", { style: { flex: 1, minWidth: 0 } },
       h("div", { style: { fontSize: 10, fontWeight: 800, letterSpacing: "0.06em", color: proprio || especial ? COR.laranjaTxt : COR.verde, textTransform: "uppercase" } }, tag),
       h("div", { style: { fontSize: 15, fontWeight: 800, lineHeight: 1.2, marginTop: 3, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" } }, item.titulo),
@@ -682,29 +682,29 @@
           h(Icone, { item: d }),
           h("div", { style: { flex: 1, minWidth: 0 } },
             h("div", { style: { fontSize: 14, fontWeight: 800 } }, d.titulo),
-            d.profissional ? h("div", { style: { fontSize: 12, fontWeight: 700, color: "#334155" } }, d.profissional + (d.especialidade ? " · " + d.especialidade : "")) : null,
+            d.profissional ? h("div", { style: { fontSize: 12, fontWeight: 700, color: "#3D352C" } }, d.profissional + (d.especialidade ? " · " + d.especialidade : "")) : null,
             h("div", { style: { fontSize: 12, color: COR.cinza, lineHeight: 1.4 } }, d.texto || (d.tipo === "parceiro" ? categoria(d.categoria)[1] : "")),
             h("div", { style: { fontSize: 12, fontWeight: 800, color: COR.laranjaTxt, marginTop: 2 } }, "Saiba mais ›")),
           d.beneficio ? h("span", { style: { fontSize: 12, fontWeight: 800, color: d.tipo === "parceiro" ? COR.verde : COR.laranjaTxt, whiteSpace: "nowrap" } }, txtBenef(d.beneficio)) : null),
         h("div", { style: { display: "flex", gap: 8, marginTop: 10 } },
-          d.cupom ? h("button", { type: "button", onClick: () => copiar(d), style: { flex: 1, height: 38, borderRadius: 10, border: "1.5px dashed #FDBA74", background: "#FFF7ED", color: COR.laranjaTxt, fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, copiado === d.id ? "Cupom copiado" : "Cupom " + d.cupom) : null,
+          d.cupom ? h("button", { type: "button", onClick: () => copiar(d), style: { flex: 1, height: 38, borderRadius: 10, border: "1.5px dashed #FDBA74", background: "#F8ECE4", color: COR.laranjaTxt, fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, copiado === d.id ? "Cupom copiado" : "Cupom " + d.cupom) : null,
           d.produto === "elo" ? h("button", { type: "button", onClick: () => { setDetalhe(d); api.registrar(p.ownerId, d.id, p.studentId, "abriu"); }, style: { flex: 1, height: 38, borderRadius: 10, border: "none", background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, "Conhecer o " + (d.titulo || "Elo 60+"))
           : ehPix(d) ? h("button", { type: "button", onClick: () => { setDetalhe(d); api.registrar(p.ownerId, d.id, p.studentId, "abriu"); }, style: { flex: 1, height: 38, borderRadius: 10, border: "none", background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, "Ver e pagar · " + fmtReal(valorPix(d)))
           : href ? h("a", { href, target: d.produto === "achadinhos" ? null : "_blank", rel: "noopener noreferrer", onClick: () => api.registrar(p.ownerId, d.id, p.studentId, "clique"), style: { flex: 1, height: 38, lineHeight: "38px", textAlign: "center", borderRadius: 10, background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 12.5, textDecoration: "none" } }, d.botao || (d.tipo === "parceiro" ? "Chamar no WhatsApp" : "Quero saber mais")) : null));
     };
     const secao = (t) => h("div", { style: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", color: COR.cinza, textTransform: "uppercase", margin: "16px 2px 8px" } }, t);
     return h("div", { style: { position: "fixed", inset: 0, bottom: navAluno(), zIndex: 300, background: COR.fundo, overflowY: "auto", WebkitOverflowScrolling: "touch" } },
-      h("div", { style: { background: COR.escuro, color: "#F8FAFC", padding: "calc(14px + env(safe-area-inset-top)) 18px 18px", borderRadius: "0 0 24px 24px" } },
+      h("div", { style: { background: COR.escuro, color: "#FBF8F4", padding: "calc(14px + env(safe-area-inset-top)) 18px 18px", borderRadius: "0 0 24px 24px" } },
         h(BotaoVoltar, { onClick: p.onFechar }),
         h("div", { style: { fontSize: 21, fontWeight: 800, marginTop: 6 } }, "Clube Longevus"),
-        h("div", { style: { fontSize: 12.5, color: "#CBD5E1", marginTop: 2 } }, "Vantagens para quem treina com o " + primeiroNome(ctx.personal))),
+        h("div", { style: { fontSize: 12.5, color: "#D8CEC2", marginTop: 2 } }, "Vantagens para quem treina com o " + primeiroNome(ctx.personal))),
       h("div", { style: { padding: "4px 16px calc(24px + env(safe-area-inset-bottom))" } },
-        ctx.anuncia360 ? h("div", null, secao("Do seu personal"), h("div", { style: { background: COR.escuro, color: "#F8FAFC", border: "1.5px solid " + COR.laranja, borderRadius: 16, padding: "12px 13px", marginBottom: 8, display: "flex", alignItems: "center", gap: 11 } }, h(Icone, { item: { titulo: "L", foto: (p.l360.cfg && p.l360.cfg.foto) || "" } }), h("div", { style: { flex: 1 } }, h("div", { style: { fontSize: 14, fontWeight: 800 } }, (p.l360.cfg && p.l360.cfg.nome) || "Longevus 360"), h("div", { style: { fontSize: 12, color: "#CBD5E1" } }, "Treino e alimentação juntos")), h("button", { type: "button", onClick: () => { p.onFechar(); p.onIr && p.onIr("alimentacao"); }, style: { border: "none", background: COR.laranja, color: "#fff", borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, "Conhecer"))) : (proprios.length ? secao("Do seu personal") : null),
+        ctx.anuncia360 ? h("div", null, secao("Do seu personal"), h("div", { style: { background: COR.escuro, color: "#FBF8F4", border: "1.5px solid " + COR.laranja, borderRadius: 16, padding: "12px 13px", marginBottom: 8, display: "flex", alignItems: "center", gap: 11 } }, h(Icone, { item: { titulo: "L", foto: (p.l360.cfg && p.l360.cfg.foto) || "" } }), h("div", { style: { flex: 1 } }, h("div", { style: { fontSize: 14, fontWeight: 800 } }, (p.l360.cfg && p.l360.cfg.nome) || "Longevus 360"), h("div", { style: { fontSize: 12, color: "#D8CEC2" } }, "Treino e alimentação juntos")), h("button", { type: "button", onClick: () => { p.onFechar(); p.onIr && p.onIr("alimentacao"); }, style: { border: "none", background: COR.laranja, color: "#fff", borderRadius: 10, padding: "8px 12px", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, "Conhecer"))) : (proprios.length ? secao("Do seu personal") : null),
         proprios.map(linha),
         parceiros.length ? secao("Parceiros") : null,
         parceiros.map(linha),
-        !lista.length && !ctx.anuncia360 ? h("div", { style: { textAlign: "center", color: "#94A3B8", fontSize: 13, padding: 30 } }, "Em breve, novidades por aqui.") : null,
-        parceiros.length ? h("div", { style: { fontSize: 11, color: "#94A3B8", lineHeight: 1.5, marginTop: 10 } }, "Os parceiros atendem de forma independente. O desconto vale com o cupom informado.") : null),
+        !lista.length && !ctx.anuncia360 ? h("div", { style: { textAlign: "center", color: "#A0928A", fontSize: 13, padding: 30 } }, "Em breve, novidades por aqui.") : null,
+        parceiros.length ? h("div", { style: { fontSize: 11, color: "#A0928A", lineHeight: 1.5, marginTop: 10 } }, "Os parceiros atendem de forma independente. O desconto vale com o cupom informado.") : null),
       detalhe ? h(Detalhe, { item: detalhe, ctx, ownerId: p.ownerId, studentId: p.studentId, onFechar: () => setDetalhe(null), onClique: () => api.registrar(p.ownerId, detalhe.id, p.studentId, "clique") }) : null);
   };
 
@@ -784,7 +784,7 @@
       detalhe ? h(Detalhe, { item: detalhe, ctx, ownerId: p.ownerId, studentId: p.studentId, onFechar: () => setDetalhe(null), onClique: () => api.registrar(p.ownerId, detalhe.id, p.studentId, "clique") }) : null);
   };
 
-  const Campo = ({ rotulo, children, dica }) => h("label", { style: { display: "flex", flexDirection: "column", gap: 4, fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 12 } }, h("span", null, rotulo), children, dica ? h("span", { style: { fontSize: 11, fontWeight: 400, color: "#94A3B8" } }, dica) : null);
+  const Campo = ({ rotulo, children, dica }) => h("label", { style: { display: "flex", flexDirection: "column", gap: 4, fontSize: 12, fontWeight: 600, color: "#5C5046", marginBottom: 12 } }, h("span", null, rotulo), children, dica ? h("span", { style: { fontSize: 11, fontWeight: 400, color: "#A0928A" } }, dica) : null);
   const estiloInput = { width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 9, border: "1.5px solid " + COR.borda, fontSize: 14, fontFamily: "inherit", color: COR.escuro, background: "#fff" };
   const Pilulas = ({ opcoes, valor, onChange }) => h("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 } }, opcoes.map((o) => h("button", { key: o[0], type: "button", onClick: () => onChange(o[0]), style: { padding: "7px 11px", borderRadius: 18, border: "1.5px solid " + (valor === o[0] ? COR.escuro : COR.borda), background: valor === o[0] ? COR.escuro : "#fff", color: valor === o[0] ? "#fff" : COR.escuro, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, o[1])));
 
@@ -817,7 +817,7 @@
     };
     return h("div", { style: { paddingBottom: 90 } },
       h("div", { style: { fontWeight: 800, fontSize: 17, marginBottom: 12 } }, d.id ? "Editar oferta" : "Nova oferta"),
-      d.produto === "mente" ? h("div", { style: { background: "#FFF7ED", border: "1.5px solid #FDE7D3", borderRadius: 14, padding: "12px 14px", marginBottom: 12 } },
+      d.produto === "mente" ? h("div", { style: { background: "#F8ECE4", border: "1.5px solid #FDE7D3", borderRadius: 14, padding: "12px 14px", marginBottom: 12 } },
         h("div", { style: { fontWeight: 800, fontSize: 14 } }, "Mente Ativa · assinatura mensal"),
         h("div", { style: { fontSize: 12, color: "#7C2D12", lineHeight: 1.5, margin: "3px 0 10px" } }, "Ao confirmar o Pix no seu Início, o aluno ganha 30 dias de acesso. Também dá para liberar na ficha do aluno (bônus ou pago)."),
         h(Campo, { rotulo: "Cadeado nos jogos", dica: "Sim: quem não tem a Mente Ativa vê o cadeado e 1 jogo grátis. Não: os jogos ficam livres para todos e a oferta some do app." }, h(Pilulas, { opcoes: [["sim", "Sim, cobrar"], ["nao", "Não, livre para todos"]], valor: d.cadeado === false ? "nao" : "sim", onChange: (v) => set("cadeado")(v === "sim") }))) : null,
@@ -834,7 +834,7 @@
           h(Campo, { rotulo: "WhatsApp do parceiro" }, h("input", { inputMode: "tel", value: d.whatsapp || "", onChange: (e) => set("whatsapp")(e.target.value), placeholder: "(11) 90000-0000", style: estiloInput })),
           h(Campo, { rotulo: "Serviço que o aluno vai pedir", dica: "Ex.: o acompanhamento nutricional" }, h("input", { value: d.servico || "", onChange: (e) => set("servico")(e.target.value), style: estiloInput })),
           window.LongevusCompartilhar && window.LongevusCompartilhar.AcordoEditor ? h(window.LongevusCompartilhar.AcordoEditor, { key: d.id || "novo", parceiroId: d.id || null }) : null)
-          : d.produto === "elo" ? h("div", { style: { background: "#FFF7ED", border: "1.5px solid #FDE7D3", borderRadius: 14, padding: "12px 14px", marginBottom: 12, fontSize: 12.5, color: "#7C2D12", lineHeight: 1.5 } },
+          : d.produto === "elo" ? h("div", { style: { background: "#F8ECE4", border: "1.5px solid #FDE7D3", borderRadius: 14, padding: "12px 14px", marginBottom: 12, fontSize: 12.5, color: "#7C2D12", lineHeight: 1.5 } },
             h("div", { style: { fontWeight: 800, fontSize: 14, color: COR.escuro, marginBottom: 3 } }, "Elo 60+ · jornada de 30 dias"),
             "O aluno toca em \"Quero para mim\" e entra no Elo 60+ com o mesmo login do app. O Pix e a confirmação ficam no painel do Elo 60+. Quem já está na jornada vê em que dia está. O campo Valor abaixo é só o preço exibido no card.")
           : h("div", null,
@@ -850,7 +850,7 @@
             d.cobranca === "pix" || d.cobranca === "plano" ? null : h(Campo, { rotulo: "Quando o aluno tocar" }, h(Pilulas, { opcoes: [["whatsapp", "Abrir meu WhatsApp"], ["link", "Abrir um link"]], valor: d.destino, onChange: set("destino") })),
             d.cobranca === "plano" ? null : d.cobranca !== "pix" && d.destino === "link" ? h(Campo, { rotulo: "Link" }, h("input", { value: d.link || "", onChange: (e) => set("link")(e.target.value), placeholder: "https://", style: estiloInput }))
               : h(Campo, { rotulo: "Seu WhatsApp", dica: "Em branco, usa o WhatsApp do seu perfil." }, h("input", { inputMode: "tel", value: d.whatsapp || "", onChange: (e) => set("whatsapp")(e.target.value), style: estiloInput }))),
-        h("div", { style: { fontSize: 13, fontWeight: 800, color: COR.escuro, margin: "6px 0 10px", paddingTop: 12, borderTop: "1px solid #F1F5F9" } }, "Página de detalhe (Saiba mais)"),
+        h("div", { style: { fontSize: 13, fontWeight: 800, color: COR.escuro, margin: "6px 0 10px", paddingTop: 12, borderTop: "1px solid #EFEAE3" } }, "Página de detalhe (Saiba mais)"),
         h(Campo, { rotulo: "Foto (link da imagem)", dica: "Opcional. Cole o link de uma foto. Sem foto, aparece a inicial." }, h("input", { value: d.foto || "", onChange: (e) => set("foto")(e.target.value.trim()), placeholder: "https://", style: estiloInput })),
         h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 } },
           h(Campo, { rotulo: parceiro ? "Nome do profissional" : "Nome no destaque", dica: parceiro ? "Ex.: Dra. Paula Lima" : "Opcional" }, h("input", { value: d.profissional || "", onChange: (e) => set("profissional")(e.target.value), style: estiloInput })),
@@ -942,13 +942,13 @@
     });
     return { bonus, pago, total: bonus + pago };
   };
-  const Toggle = ({ on, onClick, rotulo }) => h("button", { type: "button", onClick, "aria-label": rotulo, "aria-pressed": !!on, style: { width: 44, height: 24, borderRadius: 12, border: "none", background: on ? COR.laranja : "#CBD5E1", position: "relative", cursor: "pointer", flexShrink: 0 } }, h("span", { style: { position: "absolute", top: 3, left: on ? 23 : 3, width: 18, height: 18, borderRadius: 9, background: "#fff", transition: "left 0.2s" } }));
+  const Toggle = ({ on, onClick, rotulo }) => h("button", { type: "button", onClick, "aria-label": rotulo, "aria-pressed": !!on, style: { width: 44, height: 24, borderRadius: 12, border: "none", background: on ? COR.laranja : "#D8CEC2", position: "relative", cursor: "pointer", flexShrink: 0 } }, h("span", { style: { position: "absolute", top: 3, left: on ? 23 : 3, width: 18, height: 18, borderRadius: 9, background: "#fff", transition: "left 0.2s" } }));
   const fmtValor360 = (v) => { const n = valorNum(v); return n ? fmtReal(n) : ""; };
   const Cartao360 = ({ prod, cfg, cont, m, pagaram, onAbrir, onAnunciar, students }) => {
     const ligado = !!cfg.ativo;
     const anuncia = ligado && cfg.anunciar !== false;
-    const caixa = (n, t) => h("div", { style: { flex: 1, background: "#F8FAFC", borderRadius: 10, padding: "7px 10px", fontSize: 11.5, color: COR.cinza } }, h("b", { style: { display: "block", fontSize: 16, color: COR.escuro } }, n), t);
-    return h("div", { style: { background: ligado ? "linear-gradient(180deg,#FFF7ED,#fff 60%)" : "#fff", border: "1.5px solid " + (ligado ? "#FDBA74" : COR.borda), borderRadius: 14, padding: "12px 14px", marginBottom: 8 } },
+    const caixa = (n, t) => h("div", { style: { flex: 1, background: "#FBF8F4", borderRadius: 10, padding: "7px 10px", fontSize: 11.5, color: COR.cinza } }, h("b", { style: { display: "block", fontSize: 16, color: COR.escuro } }, n), t);
+    return h("div", { style: { background: ligado ? "linear-gradient(180deg,#F8ECE4,#fff 60%)" : "#fff", border: "1.5px solid " + (ligado ? "#FDBA74" : COR.borda), borderRadius: 14, padding: "12px 14px", marginBottom: 8 } },
       h("div", { style: { display: "flex", alignItems: "center", gap: 11 } },
         h("span", { "aria-hidden": "true", style: { width: 36, height: 36, borderRadius: 12, background: COR.escuro, color: "#FDBA74", fontWeight: 800, fontSize: 11.5, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, prod.sigla),
         h("div", { style: { flex: 1, minWidth: 0, cursor: "pointer" }, onClick: () => onAbrir("painel") },
@@ -957,8 +957,8 @@
           h("div", { style: { fontSize: 12, color: COR.cinza } }, ligado ? [fmtValor360(cfg.valor) ? fmtValor360(cfg.valor) + "/mês" : "Defina o valor", prod.quem].join(" · ") : "Desligado. Toque para configurar")),
         ligado ? h(Toggle, { on: anuncia, onClick: onAnunciar, rotulo: anuncia ? "Parar de anunciar" : "Anunciar no app" }) : null),
       ligado ? h("div", { style: { display: "flex", gap: 8, marginTop: 10 } }, caixa(cont.total, "com acesso"), caixa(cont.bonus, "bônus"), caixa(cont.pago, "pago")) : null,
-      ligado ? (() => { const sx = (students || []).map((st) => situacaoMente(st, prod.col)).filter(Boolean); const ag = sx.filter((x) => x.k === "aguardando").length, vc = sx.filter((x) => x.k === "vencendo" || x.k === "vencido").length; return h("button", { type: "button", onClick: () => onAbrir(ag ? "alunos" : "painel"), style: { width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, padding: "9px 11px", borderRadius: 10, border: "none", background: ag ? "#FFFBEB" : "#F8FAFC", color: ag ? "#B45309" : COR.escuro, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, h("span", null, ag ? ag + " aguardando Pix" : vc ? vc + (vc === 1 ? " vencendo" : " vencendo ou vencidos") : "Alunos e números"), h("span", { style: { color: COR.laranjaTxt } }, "Ver alunos e painel ›")); })() : null,
-      ligado ? h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 12, color: COR.cinza, marginTop: 8, paddingTop: 8, borderTop: "1px solid #F1F5F9" } },
+      ligado ? (() => { const sx = (students || []).map((st) => situacaoMente(st, prod.col)).filter(Boolean); const ag = sx.filter((x) => x.k === "aguardando").length, vc = sx.filter((x) => x.k === "vencendo" || x.k === "vencido").length; return h("button", { type: "button", onClick: () => onAbrir(ag ? "alunos" : "painel"), style: { width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10, padding: "9px 11px", borderRadius: 10, border: "none", background: ag ? "#FFFBEB" : "#FBF8F4", color: ag ? "#B45309" : COR.escuro, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, h("span", null, ag ? ag + " aguardando Pix" : vc ? vc + (vc === 1 ? " vencendo" : " vencendo ou vencidos") : "Alunos e números"), h("span", { style: { color: COR.laranjaTxt } }, "Ver alunos e painel ›")); })() : null,
+      ligado ? h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 12, color: COR.cinza, marginTop: 8, paddingTop: 8, borderTop: "1px solid #EFEAE3" } },
         h("span", null, anuncia ? "No app" : "Anúncio pausado"),
         h("span", null, h("b", { style: { color: COR.escuro } }, m.viram), " viram · ", h("b", { style: { color: COR.escuro } }, m.abriram || 0), " abriram · ", h("b", { style: { color: COR.escuro } }, pagaram), pagaram === 1 ? " pagou" : " pagaram")) : null);
   };
@@ -985,14 +985,14 @@
       ligado ? h("div", { style: { ...card, display: "flex", alignItems: "center", gap: 12 } },
         h("div", { style: { flex: 1 } }, h("div", { style: { fontWeight: 800, fontSize: 14 } }, "Anunciar no app"), h("div", { style: { fontSize: 12, color: COR.cinza, lineHeight: 1.45, marginTop: 2 } }, "Aparece no carrossel e no Clube Longevus para quem ainda não tem. Desligado, quem já tem continua usando.")),
         h(Toggle, { on: f.anunciar, onClick: () => setF({ ...f, anunciar: !f.anunciar }), rotulo: "Anunciar no app" }))
-        : h("div", { style: { ...card, background: "#F8FAFC" } },
+        : h("div", { style: { ...card, background: "#FBF8F4" } },
           h("div", { style: { fontWeight: 800, fontSize: 14 } }, nome + " está desligado"),
           h("div", { style: { fontSize: 12, color: COR.cinza, lineHeight: 1.45, margin: "3px 0 10px" } }, prod.desligadoTxt),
           h("button", { type: "button", onClick: ligar, disabled: salvando, style: { width: "100%", height: 42, borderRadius: 11, border: "none", background: COR.laranja, color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: "inherit" } }, "Ligar " + nome)),
       h("div", { style: card },
         h(Campo, { rotulo: "Nome do plano" }, h("input", { value: f.nome, onChange: (e) => setF({ ...f, nome: e.target.value }), style: estiloInput })),
         h(Campo, { rotulo: "Foto (link da imagem)", dica: "Opcional. Aparece no card do app e na tela de oferta. Ex.: https://britowellington.github.io/app.longevus/longevus-360.jpg" }, h("div", { style: { display: "flex", gap: 10, alignItems: "center" } },
-          f.foto ? h("img", { src: f.foto, alt: "", style: { width: 44, height: 44, borderRadius: 12, objectFit: "cover", flexShrink: 0, background: "#F1F5F9" } }) : null,
+          f.foto ? h("img", { src: f.foto, alt: "", style: { width: 44, height: 44, borderRadius: 12, objectFit: "cover", flexShrink: 0, background: "#EFEAE3" } }) : null,
           h("input", { value: f.foto, onChange: (e) => setF({ ...f, foto: e.target.value.trim() }), placeholder: "https://", style: estiloInput }))),
         h(Campo, { rotulo: "Valor mensal (R$)", dica: prod.dicaValor }, h("input", { inputMode: "decimal", placeholder: "Ex: 29,90", value: f.valor, onChange: (e) => setF({ ...f, valor: e.target.value.replace(/[^0-9.,]/g, "") }), style: estiloInput })),
         h(Campo, { rotulo: "Benefícios (um por linha)", dica: "Em branco, o app usa os " + prod.nBenef + " benefícios padrão." }, h("textarea", { rows: 5, value: f.beneficios, placeholder: prod.ph, onChange: (e) => setF({ ...f, beneficios: e.target.value }), style: { ...estiloInput, resize: "vertical", lineHeight: 1.5 } }))),
@@ -1009,7 +1009,7 @@
   const LinkVenda = ({ url, rotulo }) => {
     const [ok, setOk] = useState(false);
     const copiar = async () => { let feito = false; try { await navigator.clipboard.writeText(url); feito = true; } catch (e) {} if (!feito) { window.prompt("Copie o link:", url); return; } setOk(true); setTimeout(() => setOk(false), 2500); };
-    return h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 8, paddingTop: 8, borderTop: "1px solid #F1F5F9" } },
+    return h("div", { style: { display: "flex", alignItems: "center", gap: 8, marginTop: 8, paddingTop: 8, borderTop: "1px solid #EFEAE3" } },
       h("span", { style: { flex: 1, minWidth: 0, fontSize: 12, color: ok ? "#15803D" : COR.cinza, fontWeight: ok ? 700 : 400 } }, ok ? "Link copiado. Cole no WhatsApp ou na campanha." : (rotulo || "Página de venda")),
       h("a", { href: url, target: "_blank", rel: "noopener noreferrer", style: { height: 32, padding: "0 12px", borderRadius: 9, background: "#EEF2FF", color: "#4F46E5", fontWeight: 700, fontSize: 12.5, display: "inline-flex", alignItems: "center", textDecoration: "none" } }, "Abrir"),
       h("button", { type: "button", onClick: copiar, style: { height: 32, padding: "0 12px", borderRadius: 9, border: "none", background: COR.laranja, color: "#fff", fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, "Copiar link"));
@@ -1020,7 +1020,7 @@
     const [mensagem, setMensagem] = useState(() => (inicial && inicial.mensagem) || MSG_INDIQUE);
     const [salvando, setSalvando] = useState(false);
     const [erro, setErro] = useState("");
-    const chip = (o, sel, onClick) => h("button", { key: o.tipo + o.id, type: "button", onClick, style: { padding: "9px 12px", borderRadius: 11, border: "1.5px solid " + (sel ? COR.laranja : COR.borda), background: sel ? "#FFF4EE" : "#fff", color: sel ? COR.laranjaTxt : "#334155", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit", textAlign: "left" } }, (sel ? "● " : "○ ") + o.nome);
+    const chip = (o, sel, onClick) => h("button", { key: o.tipo + o.id, type: "button", onClick, style: { padding: "9px 12px", borderRadius: 11, border: "1.5px solid " + (sel ? COR.laranja : COR.borda), background: sel ? "#F8ECE4" : "#fff", color: sel ? COR.laranjaTxt : "#3D352C", fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit", textAlign: "left" } }, (sel ? "● " : "○ ") + o.nome);
     const igual = (a, b) => a && b && a.tipo === b.tipo && a.id === b.id;
     const salvar = async () => {
       setErro("");
@@ -1052,12 +1052,12 @@
         h("div", { style: { fontWeight: 800, fontSize: 14, marginBottom: 3 } }, "Mensagem do convite"),
         h("div", { style: { fontSize: 12, color: COR.cinza, marginBottom: 8, lineHeight: 1.5 } }, "É o texto que o aluno manda para o amigo. Use {amigo}, {aluno}, {personal} e {beneficio}: o app troca pelos nomes certos. O benefício aparece em negrito no WhatsApp."),
         h("textarea", { rows: 9, value: mensagem, onChange: (e) => setMensagem(e.target.value), style: { width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 9, border: "1.5px solid " + COR.borda, fontSize: 13.5, fontFamily: "inherit", lineHeight: 1.5, resize: "vertical" } }),
-        h("button", { type: "button", onClick: () => setMensagem(MSG_INDIQUE), style: { marginTop: 6, background: "transparent", border: "none", padding: 0, color: COR.laranjaTxt || "#C2410C", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Voltar ao texto padrão"),
+        h("button", { type: "button", onClick: () => setMensagem(MSG_INDIQUE), style: { marginTop: 6, background: "transparent", border: "none", padding: 0, color: COR.laranjaTxt || "#B85C38", fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, "Voltar ao texto padrão"),
         h("div", { style: { marginTop: 10, background: "#E9F5F2", borderRadius: 12, padding: 12, fontSize: 13, lineHeight: 1.5, color: "#0F6E56", whiteSpace: "pre-wrap" } },
           h("div", { style: { fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", marginBottom: 4 } }, "EXEMPLO: COMO O AMIGO RECEBE"),
           msgIndique(mensagem, { amigo: "Maria", aluno: "Karina", personal: "Wellington Brito", beneficio: d.beneficio ? (d.beneficio.tipo === "texto" ? outro : d.beneficio.nome) : "" }))),
-      h("div", { style: { ...card, background: "#FFF7ED", borderColor: "#FDE7D3" } },
-        h("div", { style: { fontSize: 11, fontWeight: 700, color: "#9A3412", letterSpacing: "0.06em", marginBottom: 6 } }, "COMO O ALUNO VÊ"),
+      h("div", { style: { ...card, background: "#F8ECE4", borderColor: "#FDE7D3" } },
+        h("div", { style: { fontSize: 11, fontWeight: 700, color: "#8F4426", letterSpacing: "0.06em", marginBottom: 6 } }, "COMO O ALUNO VÊ"),
         h("div", { style: { fontSize: 13.5, color: "#7C2D12", lineHeight: 1.5 } }, "Você ganha: ", h("b", null, (d.premio && d.premio.nome) || "—"), h("br"), "Seu amigo ganha: ", h("b", null, d.beneficio ? (d.beneficio.tipo === "texto" ? (outro || "—") : d.beneficio.nome) : "—"))),
       erro ? h("div", { role: "alert", style: { fontSize: 13, color: "#DC2626", marginBottom: 10 } }, erro) : null,
       h("button", { type: "button", onClick: salvar, disabled: salvando, style: { width: "100%", height: 46, borderRadius: 12, border: "none", background: COR.laranja, color: "#fff", fontWeight: 700, fontSize: 14.5, cursor: "pointer", fontFamily: "inherit", opacity: salvando ? 0.7 : 1 } }, salvando ? "Salvando..." : "Salvar"),
@@ -1070,7 +1070,7 @@
     const l = st[col || "mente"] || {}, hoje = hojeISO();
     if (l.status === "pago" && l.vencimento) {
       if (l.vencimento < hoje) return { k: "vencido", txt: "Venceu " + ddmm(l.vencimento), cor: ["#FEF2F2", "#B91C1C"] };
-      if (l.vencimento <= maisDias(hoje, 7)) return { k: "vencendo", txt: "Vence " + ddmm(l.vencimento), cor: ["#FFF7ED", "#C2410C"] };
+      if (l.vencimento <= maisDias(hoje, 7)) return { k: "vencendo", txt: "Vence " + ddmm(l.vencimento), cor: ["#F8ECE4", "#B85C38"] };
       return { k: "pago", txt: "Pago até " + ddmm(l.vencimento), cor: ["#F0FDF4", "#15803D"] };
     }
     if (l.status === "bonus" && l.origem === "venda") return { k: "aguardando", txt: "Aguardando Pix", cor: ["#FFFBEB", "#B45309"] };
@@ -1147,8 +1147,8 @@
     const card = { background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 14, padding: "12px 14px", marginBottom: 10 };
     const caixa = (n, t, cor, onClick) => h("div", { onClick, style: { background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 12, padding: "10px 12px", cursor: onClick ? "pointer" : "default" } }, h("div", { style: { fontSize: 11.5, color: COR.cinza } }, t), h("div", { style: { fontSize: 20, fontWeight: 800, color: cor || COR.escuro, marginTop: 2 } }, n));
     const barra = (t, n, max) => h("div", { style: { marginBottom: 8 } },
-      h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 12.5, color: "#334155" } }, h("span", null, t), h("b", null, n)),
-      h("div", { style: { height: 6, borderRadius: 3, background: "#F1F5F9", marginTop: 4 } }, h("div", { style: { height: 6, borderRadius: 3, background: COR.laranja, width: (max ? Math.max(n ? 4 : 0, Math.round((n / max) * 100)) : 0) + "%" } })));
+      h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 12.5, color: "#3D352C" } }, h("span", null, t), h("b", null, n)),
+      h("div", { style: { height: 6, borderRadius: 3, background: "#EFEAE3", marginTop: 4 } }, h("div", { style: { height: 6, borderRadius: 3, background: COR.laranja, width: (max ? Math.max(n ? 4 : 0, Math.round((n / max) * 100)) : 0) + "%" } })));
     const irAlunos = (f) => { setFiltro(f); setAba("alunos"); };
 
     const porId = {};
@@ -1170,11 +1170,11 @@
       const on = aberto === id;
       return h("div", { style: { marginBottom: 8 } },
         h("button", { type: "button", onClick: () => setAberto(on ? null : id), "aria-expanded": on, style: { display: "block", width: "100%", background: "none", border: "none", padding: "2px 0", textAlign: "left", cursor: "pointer", fontFamily: "inherit" } },
-          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 12.5, color: "#334155" } },
+          h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontSize: 12.5, color: "#3D352C" } },
             h("span", null, rotulo),
             h("span", { style: { whiteSpace: "nowrap" } }, h("b", null, n), h("span", { style: { marginLeft: 8, fontSize: 11.5, fontWeight: 700, color: COR.laranjaTxt } }, on ? "ocultar" : "ver"))),
-          max !== null ? h("div", { style: { height: 6, borderRadius: 3, background: "#F1F5F9", marginTop: 4 } }, h("div", { style: { height: 6, borderRadius: 3, background: COR.laranja, width: (max ? Math.max(n ? 4 : 0, Math.round((n / max) * 100)) : 0) + "%" } })) : null),
-        on ? (() => { const lista = itensFn(); return h("div", { style: { marginTop: 6, background: "#F8FAFC", borderRadius: 10, padding: "0 10px" } }, lista.length ? lista : h("div", { style: { padding: "9px 0", fontSize: 12, color: "#94A3B8" } }, vazio || "Ninguém por aqui.")); })() : null);
+          max !== null ? h("div", { style: { height: 6, borderRadius: 3, background: "#EFEAE3", marginTop: 4 } }, h("div", { style: { height: 6, borderRadius: 3, background: COR.laranja, width: (max ? Math.max(n ? 4 : 0, Math.round((n / max) * 100)) : 0) + "%" } })) : null),
+        on ? (() => { const lista = itensFn(); return h("div", { style: { marginTop: 6, background: "#FBF8F4", borderRadius: 10, padding: "0 10px" } }, lista.length ? lista : h("div", { style: { padding: "9px 0", fontSize: 12, color: "#A0928A" } }, vazio || "Ninguém por aqui.")); })() : null);
     };
     const pagamentosLista = (filtroData) => {
       const out = [];
@@ -1197,15 +1197,15 @@
           caixa(conta("vencendo") + conta("vencido"), "Vencendo ou vencidos", conta("vencendo") + conta("vencido") ? "#B91C1C" : null, () => irAlunos("vencendo"))),
         h("div", { style: card },
           h("div", { style: { fontSize: 13, fontWeight: 800, marginBottom: 4 } }, "Caminho da venda · 30 dias"),
-          h("div", { style: { fontSize: 11.5, color: "#94A3B8", marginBottom: 10 } }, "Toque para ver quem é. Quem ainda não tem aparece com o botão Oferecer."),
+          h("div", { style: { fontSize: 11.5, color: "#A0928A", marginBottom: 10 } }, "Toque para ver quem é. Quem ainda não tem aparece com o botão Oferecer."),
           linha("viram", "Viram no app", funil[0], mx, () => deIds(met.viramIds)),
           linha("abriram", "Abriram a oferta no app", funil[1], mx, () => deIds(met.abriramIds)),
           ehMente ? linha("compraram", "Compraram pela página de venda", funil[2], mx, () => alunos.filter((x) => compraDe(x.st) && compraDe(x.st).em >= desde30).sort((a, b) => String(compraDe(b.st).em).localeCompare(String(compraDe(a.st).em))).map((x) => pessoa(x.st, "Comprou " + ddmm(String(compraDe(x.st).em).slice(0, 10)))))
             : linha("pix30", "Pix confirmados", funil[2], mx, () => pagamentosLista((d) => d >= d30)),
-          ehMente ? h("div", { style: { fontSize: 11.5, color: "#94A3B8", lineHeight: 1.45, marginTop: 4 } }, "Visitas da página de venda (anúncios) aparecem no Gerenciador de Anúncios, pelo Pixel.") : null),
+          ehMente ? h("div", { style: { fontSize: 11.5, color: "#A0928A", lineHeight: 1.45, marginTop: 4 } }, "Visitas da página de venda (anúncios) aparecem no Gerenciador de Anúncios, pelo Pixel.") : null),
         h("div", { style: card },
           h("div", { style: { fontSize: 13, fontWeight: 800, marginBottom: 8 } }, ehMente ? "Uso dos jogos" : "Pagamentos"),
-          ehMente && res === null ? h("div", { style: { fontSize: 12.5, color: "#94A3B8" } }, "Carregando...") : h("div", null,
+          ehMente && res === null ? h("div", { style: { fontSize: 12.5, color: "#A0928A" } }, "Carregando...") : h("div", null,
             ehMente ? linha("jogaram30", "Jogaram nos últimos 30 dias (" + res.length + (res.length === 1 ? " partida)" : " partidas)"), Object.keys(porAluno).filter((k) => porId[k]).length, null, () => jogadores(false)) : null,
             ehMente ? linha("jogaram7", "Jogaram nesta semana", jogaram7, null, () => jogadores(true)) : null,
             linha("pagosmes", vendasMes === 1 ? "Pagamento confirmado no mês" : "Pagamentos confirmados no mês", vendasMes, null, () => pagamentosLista((d) => d.slice(0, 7) === mes)),
@@ -1227,7 +1227,7 @@
           return h("button", { key: k, type: "button", onClick: () => setFiltro(k), style: { padding: "6px 10px", borderRadius: 16, border: "1.5px solid " + (on ? COR.escuro : COR.borda), background: on ? COR.escuro : "#fff", color: on ? "#fff" : COR.escuro, fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, t + " " + n);
         })),
         feito ? h("div", { style: { fontSize: 12.5, color: "#15803D", background: "#F0FDF4", borderRadius: 10, padding: "8px 11px", marginBottom: 10 } }, feito) : null,
-        !lista.length ? h("div", { style: { ...card, textAlign: "center", color: "#94A3B8", fontSize: 13, padding: 22 } }, filtro === "todos" ? "Ninguém com " + cfg.art + " " + titulo + " ainda." : "Ninguém nesse grupo agora.") : null,
+        !lista.length ? h("div", { style: { ...card, textAlign: "center", color: "#A0928A", fontSize: 13, padding: 22 } }, filtro === "todos" ? "Ninguém com " + cfg.art + " " + titulo + " ainda." : "Ninguém nesse grupo agora.") : null,
         lista.map(({ st, s }) => {
           const c = compraDe(st);
           const dt = c && c.em ? new Date(c.em) : null;
@@ -1260,7 +1260,7 @@
         h("div", { style: { minWidth: 0 } },
           h("div", { style: { fontWeight: 800, fontSize: 20 } }, titulo),
           h("div", { style: { fontSize: 12.5, color: COR.cinza } }, [valor ? fmtReal(valor) + "/mês" : null, cfg.status].filter(Boolean).join(" · ")))),
-      h("div", { style: { display: "flex", background: COR.borda, borderRadius: 12, padding: 4, marginBottom: 14 } }, abas.map(([k, t]) => h("button", { key: k, type: "button", onClick: () => setAba(k), style: { flex: 1, padding: "9px 0", borderRadius: 9, border: "none", background: aba === k ? "#fff" : "transparent", color: aba === k ? COR.laranjaTxt : "#475569", boxShadow: aba === k ? "0 1px 3px rgba(0,0,0,0.1)" : "none", fontWeight: 800, fontSize: 13.5, cursor: "pointer", fontFamily: "inherit" } }, t + (k === "alunos" && conta("aguardando") ? " · " + conta("aguardando") : "")))),
+      h("div", { style: { display: "flex", background: COR.borda, borderRadius: 12, padding: 4, marginBottom: 14 } }, abas.map(([k, t]) => h("button", { key: k, type: "button", onClick: () => setAba(k), style: { flex: 1, padding: "9px 0", borderRadius: 9, border: "none", background: aba === k ? "#fff" : "transparent", color: aba === k ? COR.laranjaTxt : "#5C5046", boxShadow: aba === k ? "0 1px 3px rgba(0,0,0,0.1)" : "none", fontWeight: 800, fontSize: 13.5, cursor: "pointer", fontFamily: "inherit" } }, t + (k === "alunos" && conta("aguardando") ? " · " + conta("aguardando") : "")))),
       aba === "painel" ? abaPainel() : aba === "alunos" ? abaAlunos() : cfg.oferta());
   };
   const Painel = ({ profNome, students, setStudents, nav }) => {
@@ -1341,7 +1341,7 @@
       onVoltar: () => setProdItem(null),
       oferta: () => h(FormItem, { key: prodItem.id + (prodItem.atualizadoEm || ""), inicial: prodItem, profNome, onSalvar: salvar, onCancelar: () => setProdItem(null), onApagar: apagar }) } });
     if (editando) return h(FormItem, { inicial: editando === "novo" ? null : editando, profNome, onSalvar: salvar, onCancelar: () => setEditando(null), onApagar: apagar });
-    if (itens === null) return h("div", { style: { textAlign: "center", padding: 30, color: "#94A3B8" } }, "Carregando a vitrine...");
+    if (itens === null) return h("div", { style: { textAlign: "center", padding: 30, color: "#A0928A" } }, "Carregando a vitrine...");
     const totalCliques = Object.keys(met).reduce((s, k) => s + met[k].cliques, 0);
     return h("div", null,
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 4 } },
@@ -1351,25 +1351,25 @@
       itens && !itens.some((x) => x.produto === "indique") ? h("button", { type: "button", onClick: () => setEditando("indique"), style: { width: "100%", textAlign: "left", fontFamily: "inherit", cursor: "pointer", background: "#fff", border: "1.5px dashed #FDBA74", borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 11 } },
         h("span", { style: { width: 36, height: 36, borderRadius: 12, background: "linear-gradient(145deg,#FFB37A,#FF5603)", fontSize: 19, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, "🎁"),
         h("span", { style: { flex: 1 } }, h("span", { style: { display: "block", fontSize: 14, fontWeight: 800, color: COR.escuro } }, "Adicionar Indique e ganhe"), h("span", { style: { display: "block", fontSize: 12, color: COR.cinza } }, "Você escolhe o prêmio de quem indica e o do amigo.")),
-        h("span", { style: { color: "#C2410C", fontWeight: 800, fontSize: 13 } }, "+")) : null,
+        h("span", { style: { color: "#B85C38", fontWeight: 800, fontSize: 13 } }, "+")) : null,
       cfgs.mente && !(itens || []).some((x) => x.produto === "mente") ? h("button", { type: "button", onClick: () => setEditando({ ...MENTE_MODELO, valor: cfgs.mente.valor ? String(cfgs.mente.valor).replace(".", ",") : "" }), style: { width: "100%", textAlign: "left", fontFamily: "inherit", cursor: "pointer", background: "#fff", border: "1.5px dashed #FDBA74", borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 11 } },
         h("span", { style: { width: 36, height: 36, borderRadius: 12, background: COR.escuro, color: "#FDBA74", fontWeight: 800, fontSize: 11.5, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, "MA"),
         h("span", { style: { flex: 1 } }, h("span", { style: { display: "block", fontSize: 14, fontWeight: 800, color: COR.escuro } }, "Adicionar a Mente Ativa à vitrine"), h("span", { style: { display: "block", fontSize: 12, color: COR.cinza } }, "Já vem preenchida. Você só confere e salva.")),
-        h("span", { style: { color: "#C2410C", fontWeight: 800, fontSize: 13 } }, "+")) : null,
+        h("span", { style: { color: "#B85C38", fontWeight: 800, fontSize: 13 } }, "+")) : null,
       itens && !itens.some((x) => x.produto === "elo") ? h("button", { type: "button", onClick: () => setEditando({ ...ELO_MODELO }), style: { width: "100%", textAlign: "left", fontFamily: "inherit", cursor: "pointer", background: "#fff", border: "1.5px dashed #FDBA74", borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 11 } },
         h("span", { style: { width: 36, height: 36, borderRadius: 12, background: COR.escuro, color: "#FDBA74", fontWeight: 800, fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, "60+"),
         h("span", { style: { flex: 1 } }, h("span", { style: { display: "block", fontSize: 14, fontWeight: 800, color: COR.escuro } }, "Adicionar o Elo 60+ à vitrine"), h("span", { style: { display: "block", fontSize: 12, color: COR.cinza } }, "Já vem preenchido. Você só confere e salva.")),
-        h("span", { style: { color: "#C2410C", fontWeight: 800, fontSize: 13 } }, "+")) : null,
+        h("span", { style: { color: "#B85C38", fontWeight: 800, fontSize: 13 } }, "+")) : null,
       itens && !itens.some((x) => x.produto === "achadinhos") ? h("button", { type: "button", onClick: () => setEditando({ ...ACHADINHOS_MODELO }), style: { width: "100%", textAlign: "left", fontFamily: "inherit", cursor: "pointer", background: "#fff", border: "1.5px dashed #FDBA74", borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 11 } },
         h("img", { src: "achadinhos/card-achadinhos.jpg", alt: "", style: { width: 36, height: 36, borderRadius: 12, objectFit: "cover", flexShrink: 0 } }),
         h("span", { style: { flex: 1 } }, h("span", { style: { display: "block", fontSize: 14, fontWeight: 800, color: COR.escuro } }, "Adicionar os Achadinhos à vitrine"), h("span", { style: { display: "block", fontSize: 12, color: COR.cinza } }, "Entra por último no Para você e leva ao grupo.")),
-        h("span", { style: { color: "#C2410C", fontWeight: 800, fontSize: 13 } }, "+")) : null,
+        h("span", { style: { color: "#B85C38", fontWeight: 800, fontSize: 13 } }, "+")) : null,
       PRODUTOS.filter((pr) => pr.col === "l360").map((pr) => cfgs[pr.col] ? h(Cartao360, { key: pr.col, prod: pr, cfg: cfgs[pr.col], cont: contarAcesso(students, pr.col), m: met[pr.met] || { viram: 0, abriram: 0 }, pagaram: contarPagaram(avisos, pr), onAbrir: (aba) => { setProdAba(aba || "painel"); setVerProd(pr.col); }, onAnunciar: () => anunciarProd(pr.col), students }) : null),
       h("div", { style: { background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 14, padding: "12px 14px", marginBottom: 8 } },
         h("div", { style: { fontSize: 14, fontWeight: 800 } }, "Personal presencial"),
         h("div", { style: { fontSize: 12, color: COR.cinza } }, "Página de venda com os seus planos 2x e 3x por semana"),
         h(LinkVenda, { url: baseLink() + "venda.html?p=presencial" })),
-      itens.length === 0 ? h("div", { style: { background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 14, padding: 24, textAlign: "center", color: "#94A3B8", fontSize: 13, lineHeight: 1.5 } }, "Nenhuma oferta ainda. Cadastre um parceiro ou um serviço seu para aparecer no app.") : null,
+      itens.length === 0 ? h("div", { style: { background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 14, padding: 24, textAlign: "center", color: "#A0928A", fontSize: 13, lineHeight: 1.5 } }, "Nenhuma oferta ainda. Cadastre um parceiro ou um serviço seu para aparecer no app.") : null,
       itens.map((d) => {
         const m = met[d.id] || { viram: 0, abriram: 0, cliques: 0 };
         const on = d.ativo !== false;
@@ -1380,11 +1380,11 @@
             h("div", { style: { flex: 1, minWidth: 0, cursor: "pointer" }, onClick: () => { if (d.produto === "mente") { setProdItem(d); setProdAba("painel"); } else setEditando(d); } },
               h("div", { style: { fontSize: 14, fontWeight: 800 } }, d.titulo),
               h("div", { style: { fontSize: 12, color: COR.cinza } }, (d.tipo === "parceiro" ? "Parceiro" : "Seu serviço") + (d.beneficio ? " · " + txtBenef(d.beneficio) : "") + (d.cupom ? " · " + d.cupom : "") + " · " + (PUBLICOS.find((x) => x[0] === (d.publico || "todos")) || PUBLICOS[0])[1])),
-            h("button", { type: "button", onClick: () => alternar(d), "aria-label": on ? "Tirar do app" : "Mostrar no app", style: { width: 44, height: 24, borderRadius: 12, border: "none", background: on ? COR.laranja : "#CBD5E1", position: "relative", cursor: "pointer", flexShrink: 0 } }, h("span", { style: { position: "absolute", top: 3, left: on ? 23 : 3, width: 18, height: 18, borderRadius: 9, background: "#fff", transition: "left 0.2s" } }))),
-          h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 12, color: COR.cinza, marginTop: 8, paddingTop: 8, borderTop: "1px solid #F1F5F9" } },
+            h("button", { type: "button", onClick: () => alternar(d), "aria-label": on ? "Tirar do app" : "Mostrar no app", style: { width: 44, height: 24, borderRadius: 12, border: "none", background: on ? COR.laranja : "#D8CEC2", position: "relative", cursor: "pointer", flexShrink: 0 } }, h("span", { style: { position: "absolute", top: 3, left: on ? 23 : 3, width: 18, height: 18, borderRadius: 9, background: "#fff", transition: "left 0.2s" } }))),
+          h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 12, color: COR.cinza, marginTop: 8, paddingTop: 8, borderTop: "1px solid #EFEAE3" } },
             h("span", null, vencida ? "Vencida em " + d.validade.split("-").reverse().join("/") : on ? "No app" : "Pausada"),
             h("span", null, h("b", { style: { color: COR.escuro } }, m.viram), " viram · ", h("b", { style: { color: COR.escuro } }, m.abriram || 0), " abriram · ", h("b", { style: { color: COR.escuro } }, m.cliques), m.cliques === 1 ? " chamou" : " chamaram")),
-          d.produto === "mente" ? (() => { const sx = (students || []).map((st) => situacaoMente(st, "mente")).filter(Boolean); const ag = sx.filter((x) => x.k === "aguardando").length, pg = sx.filter((x) => x.k === "pago" || x.k === "vencendo").length; return h("button", { type: "button", onClick: () => { setProdItem(d); setProdAba(ag ? "alunos" : "painel"); }, style: { width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, padding: "9px 11px", borderRadius: 10, border: "none", background: ag ? "#FFFBEB" : "#F8FAFC", color: ag ? "#B45309" : COR.escuro, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, h("span", null, pg + (pg === 1 ? " pago" : " pagos") + (ag ? " · " + ag + " aguardando Pix" : "")), h("span", { style: { color: COR.laranjaTxt } }, "Ver alunos e painel ›")); })() : null,
+          d.produto === "mente" ? (() => { const sx = (students || []).map((st) => situacaoMente(st, "mente")).filter(Boolean); const ag = sx.filter((x) => x.k === "aguardando").length, pg = sx.filter((x) => x.k === "pago" || x.k === "vencendo").length; return h("button", { type: "button", onClick: () => { setProdItem(d); setProdAba(ag ? "alunos" : "painel"); }, style: { width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, padding: "9px 11px", borderRadius: 10, border: "none", background: ag ? "#FFFBEB" : "#FBF8F4", color: ag ? "#B45309" : COR.escuro, fontSize: 12.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } }, h("span", null, pg + (pg === 1 ? " pago" : " pagos") + (ag ? " · " + ag + " aguardando Pix" : "")), h("span", { style: { color: COR.laranjaTxt } }, "Ver alunos e painel ›")); })() : null,
           d.tipo !== "parceiro" && d.produto !== "indique" ? h(LinkVenda, { url: d.produto === "achadinhos" ? urlAchadinhos() : d.produto === "elo" ? baseLink() + "elo60-venda.html?i=" + encodeURIComponent(d.id) : d.id === "vi_leve50" || d.id === "vi_forte50" ? baseLink() + "leve50-venda.html?i=" + encodeURIComponent(d.id) : baseLink() + "comprar.html?i=" + encodeURIComponent(d.id) }) : null);
       }));
   };
