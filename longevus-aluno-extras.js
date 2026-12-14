@@ -2405,7 +2405,7 @@
     });
     return out;
   };
-  const PlanosTela = ({ studentData, l360, mente, ownerId, onIr, profNome, profWhats }) => {
+  const PlanosTela = ({ studentId, studentData, l360, mente, ownerId, onIr, profNome, profWhats }) => {
     const useItensV = (window.LongevusVitrine && window.LongevusVitrine.useItens) || (() => null);
     const itensV = useItensV(ownerId);
     const cards = [];
@@ -2419,15 +2419,13 @@
         React.createElement("span", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 16, fontWeight: 700 } }, x.titulo, x.selo ? React.createElement("span", { style: { fontSize: 11, fontWeight: 700, borderRadius: 99, padding: "2px 8px", background: x.seloVerde ? "#DCFCE7" : "#FFF4EE", color: x.seloVerde ? "#166534" : PR.laranjaTxt } }, x.selo) : null),
         React.createElement("span", { style: { display: "block", fontSize: 13, color: PR.cinza, marginTop: 2 } }, x.sub)),
       React.createElement("span", { style: { fontSize: 14, fontWeight: 700, color: PR.laranjaTxt } }, x.acao));
-    return React.createElement("div", { style: { padding: "16px 16px 24px" } },
-      React.createElement("div", { style: { fontSize: 24, fontWeight: 800, color: PR.escuro } }, "Seus planos"),
-      React.createElement("div", { style: { fontSize: 13.5, color: PR.cinza, marginTop: 2, marginBottom: 16 } }, "Tudo o que você contratou, num lugar só"),
-      cards.length ? cards.map(item) : React.createElement("div", { style: { fontSize: 13.5, color: PR.cinza, background: "#fff", border: "1.5px solid #E2E8F0", borderRadius: 16, padding: 16, marginBottom: 10 } }, "Por enquanto, seu plano é o treino com o seu personal."),
-      React.createElement("button", { type: "button", onClick: () => onIr && onIr("clube"), style: { width: "100%", marginTop: 8, display: "flex", alignItems: "center", gap: 14, padding: 16, borderRadius: 18, border: "none", background: PR.escuro, color: "#fff", textAlign: "left", fontFamily: "inherit", cursor: "pointer" } },
-        React.createElement("span", { style: { flex: 1 } },
-          React.createElement("span", { style: { display: "block", fontSize: 16, fontWeight: 700 } }, "Conheça também"),
-          React.createElement("span", { style: { display: "block", fontSize: 13, color: "#CBD5E1", marginTop: 2 } }, "Serviços do seu personal, parceiros e indicações")),
-        React.createElement("span", { style: { color: "#FDBA8C", fontWeight: 800, fontSize: 18 } }, "›")));
+    const V = window.LongevusVitrine;
+    return React.createElement("div", { style: { paddingBottom: 24 } },
+      React.createElement("div", { style: { padding: "16px 16px 8px" } },
+        React.createElement("div", { style: { fontSize: 24, fontWeight: 800, color: PR.escuro } }, "Seus planos"),
+        React.createElement("div", { style: { fontSize: 13.5, color: PR.cinza, marginTop: 2, marginBottom: 16 } }, "Tudo o que você contratou, num lugar só"),
+        cards.length ? cards.map(item) : React.createElement("div", { style: { fontSize: 13.5, color: PR.cinza, background: "#fff", border: "1.5px solid #E2E8F0", borderRadius: 16, padding: 16, marginBottom: 10 } }, "Por enquanto, seu plano é o treino com o seu personal.")),
+      V && V.Carrossel ? React.createElement("div", { style: { marginTop: 12 } }, React.createElement(V.Carrossel, { ownerId, studentId, studentData, l360, mente, onIr, profNome, profWhats, semIndique: true })) : null);
   };
   const InicioTopo = ({ firstName, treinoHojeLabel, semTreino, onIrTreino, onLogout, onIr, studentId, studentData, l360, mente, ownerId, profNome, profWhats, onAtividadeExtra, enxuto, onExtras }) => {
     const [info, setInfo] = useState(null);

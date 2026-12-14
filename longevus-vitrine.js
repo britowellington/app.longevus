@@ -773,7 +773,7 @@
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: "0 18px", marginBottom: 9 } },
         h("span", { style: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", color: COR.cinza, textTransform: "uppercase" } }, "Para você"),
         h("button", { type: "button", onClick: () => setClube(true), style: { background: "transparent", border: "none", padding: 0, fontSize: 12.5, fontWeight: 800, color: COR.laranjaTxt, cursor: "pointer", fontFamily: "inherit" } }, "Ver tudo ›")),
-      indique ? h(FaixaIndique, { onAbrir: () => abrir(indique) }) : null,
+      indique && !p.semIndique ? h(FaixaIndique, { onAbrir: () => abrir(indique) }) : null,
       h(Faixa, { cards: meus, render, atraso: 0 }),
       h(Faixa, { cards: parc, rotulo: meus.length ? "Parceiros" : null, render, atraso: 2000 }),
       clube ? h(ClubeTela, { ...p, itens: itens, onFechar: () => setClube(false) }) : null,
