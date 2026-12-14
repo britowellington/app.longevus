@@ -1,0 +1,102 @@
+// Treinos prontos: biblioteca de treinos extras liberados aluno por aluno (fonte: src/treinos-prontos.jsx compilado com esbuild).
+(function() {
+  const { useState, useEffect } = React;
+  const LARANJA = "#FF5603";
+  const TABELA = "treinos_prontos";
+  let cache = null;
+  const carregar = async (forcar) => {
+    if (cache && !forcar) return cache;
+    const rows = await DB.loadRaw(TABELA, "select=id,data&order=created_at.asc");
+    if (!rows) return cache || [];
+    cache = rows.map((r) => ({ id: r.id, ...r.data || {} })).sort((a, b) => (Number(a.ordem) || 99) - (Number(b.ordem) || 99));
+    return cache;
+  };
+  const salvar = async (t) => {
+    const { id, ...data } = t;
+    const ok = await DB.save(TABELA, id, data);
+    if (ok && cache) cache = cache.some((x) => x.id === id) ? cache.map((x) => x.id === id ? t : x) : [...cache, t];
+    return ok;
+  };
+  const novoId = () => "tp_" + Math.random().toString(36).slice(2, 9);
+  const useTreinos = () => {
+    const [lista, setLista] = useState(cache);
+    const [erro, setErro] = useState(false);
+    const recarregar = async (forcar) => {
+      const r = await carregar(forcar);
+      if (!r || r.length === 0 && !cache) setErro(true);
+      setLista(r || []);
+    };
+    useEffect(() => {
+      recarregar(false);
+    }, []);
+    return { lista, setLista, erro, recarregar };
+  };
+  const Etiqueta = ({ children, cor }) => /* @__PURE__ */ React.createElement("span", { style: { fontSize: 11, fontWeight: 700, color: cor || "#475569", background: "#f1f5f9", borderRadius: 6, padding: "3px 8px" } }, children);
+  const Chave = ({ ligado, onClick }) => /* @__PURE__ */ React.createElement("button", { onClick, "aria-pressed": ligado, style: { width: 46, height: 26, borderRadius: 13, border: "none", cursor: "pointer", background: ligado ? LARANJA : "#cbd5e1", position: "relative", flexShrink: 0, transition: "background .15s" } }, /* @__PURE__ */ React.createElement("span", { style: { position: "absolute", top: 3, left: ligado ? 23 : 3, width: 20, height: 20, borderRadius: 10, background: "#fff", transition: "left .15s", boxShadow: "0 1px 3px #0003" } }));
+  const campo = { width: "100%", padding: "9px 11px", borderRadius: 9, border: "1.5px solid #e2e8f0", background: "#f8fafc", fontSize: 14, color: "#0f172a", boxSizing: "border-box" };
+  const campoMini = { ...campo, padding: "7px 8px", fontSize: 13 };
+  const Linha = ({ rotulo, children }) => /* @__PURE__ */ React.createElement("div", { style: { marginBottom: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, fontWeight: 600, color: "#475569", marginBottom: 5 } }, rotulo), children);
+  const Editor = ({ treino, exerciciosBiblioteca, onFechar, onSalvo }) => {
+    const [f, setF] = useState(() => ({ formato: "sequencia", nivel: "Leve", ativo: true, exercicios: [], ...treino }));
+    const [busca, setBusca] = useState("");
+    const [salvando, setSalvando] = useState(false);
+    const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
+    const setEx = (i, k, v) => setF((p) => ({ ...p, exercicios: p.exercicios.map((e, j) => j === i ? { ...e, [k]: v } : e) }));
+    const mover = (i, d) => setF((p) => {
+      const arr = [...p.exercicios];
+      const j = i + d;
+      if (j < 0 || j >= arr.length) return p;
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+      return { ...p, exercicios: arr };
+    });
+    const remover = (i) => setF((p) => ({ ...p, exercicios: p.exercicios.filter((_, j) => j !== i) }));
+    const adicionar = (ex) => {
+      setF((p) => ({ ...p, exercicios: [...p.exercicios, { exId: ex.id, series: Number(ex.default_series) || 3, reps: ex.default_reps || "10", descanso: ex.default_descanso || "45s" }] }));
+      setBusca("");
+    };
+    const bib = exerciciosBiblioteca || [];
+    const termo = busca.trim().toLowerCase();
+    const resultados = termo.length > 1 ? bib.filter((e) => (e.nome || "").toLowerCase().includes(termo)).slice(0, 8) : [];
+    const nomeEx = (id) => (bib.find((e) => e.id === id) || {}).nome || id;
+    const pode = (f.nome || "").trim() && f.exercicios.length > 0;
+    const confirmar = async () => {
+      if (!pode) return;
+      setSalvando(true);
+      const t = { ...f, nome: f.nome.trim() };
+      const ok = await salvar(t);
+      setSalvando(false);
+      if (!ok) {
+        alert("Não foi possível salvar agora. Verifique a conexão e tente de novo.");
+        return;
+      }
+      onSalvo(t);
+    };
+    return /* @__PURE__ */ React.createElement(Modal, { title: treino.id ? "Editar treino pronto" : "Novo treino pronto", onClose: onFechar }, /* @__PURE__ */ React.createElement("div", { style: { padding: "16px 20px" } }, /* @__PURE__ */ React.createElement(Linha, { rotulo: "Nome" }, /* @__PURE__ */ React.createElement("input", { style: campo, value: f.nome || "", onChange: (e) => set("nome", e.target.value), placeholder: "Ex.: Core e abdômen" })), /* @__PURE__ */ React.createElement(Linha, { rotulo: "Objetivo (uma linha, o aluno vê)" }, /* @__PURE__ */ React.createElement("input", { style: campo, value: f.objetivo || "", onChange: (e) => set("objetivo", e.target.value) })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 10 } }, /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement(Linha, { rotulo: "Duração" }, /* @__PURE__ */ React.createElement("input", { style: campo, value: f.duracao || "", onChange: (e) => set("duracao", e.target.value), placeholder: "15 min" }))), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement(Linha, { rotulo: "Nível" }, /* @__PURE__ */ React.createElement("select", { style: campo, value: f.nivel || "Leve", onChange: (e) => set("nivel", e.target.value) }, /* @__PURE__ */ React.createElement("option", null, "Leve"), /* @__PURE__ */ React.createElement("option", null, "Moderado"), /* @__PURE__ */ React.createElement("option", null, "Intenso"))))), /* @__PURE__ */ React.createElement(Linha, { rotulo: "Equipamento" }, /* @__PURE__ */ React.createElement("input", { style: campo, value: f.equipamento || "", onChange: (e) => set("equipamento", e.target.value), placeholder: "Tapete e cadeira" })), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 10 } }, /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement(Linha, { rotulo: "Formato" }, /* @__PURE__ */ React.createElement("select", { style: campo, value: f.formato || "sequencia", onChange: (e) => set("formato", e.target.value) }, /* @__PURE__ */ React.createElement("option", { value: "sequencia" }, "Sequência"), /* @__PURE__ */ React.createElement("option", { value: "circuito" }, "Circuito")))), f.formato === "circuito" && /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement(Linha, { rotulo: "Voltas" }, /* @__PURE__ */ React.createElement("input", { style: campo, type: "number", min: "1", value: f.voltas || 3, onChange: (e) => set("voltas", Number(e.target.value) || 1) }))), f.formato === "circuito" && /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement(Linha, { rotulo: "Pausa entre voltas" }, /* @__PURE__ */ React.createElement("input", { style: campo, value: f.descansoVolta || "60s", onChange: (e) => set("descansoVolta", e.target.value) })))), /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 800, fontSize: 14, margin: "8px 0 8px" } }, "Exercícios (", f.exercicios.length, ")"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, f.exercicios.map((e, i) => /* @__PURE__ */ React.createElement("div", { key: i + "-" + e.exId, style: { border: "1.5px solid #e2e8f0", borderRadius: 10, padding: "9px 11px", background: "#f8fafc" } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, marginBottom: 7 } }, /* @__PURE__ */ React.createElement("span", { style: { fontSize: 12, fontWeight: 800, color: LARANJA, width: 18 } }, i + 1), /* @__PURE__ */ React.createElement("span", { style: { flex: 1, fontSize: 13, fontWeight: 700 } }, nomeEx(e.exId)), /* @__PURE__ */ React.createElement("button", { onClick: () => mover(i, -1), disabled: i === 0, style: { border: "none", background: "none", cursor: "pointer", fontSize: 15, color: i === 0 ? "#cbd5e1" : "#475569" } }, "▲"), /* @__PURE__ */ React.createElement("button", { onClick: () => mover(i, 1), disabled: i === f.exercicios.length - 1, style: { border: "none", background: "none", cursor: "pointer", fontSize: 15, color: i === f.exercicios.length - 1 ? "#cbd5e1" : "#475569" } }, "▼"), /* @__PURE__ */ React.createElement("button", { onClick: () => remover(i), style: { border: "none", background: "none", cursor: "pointer", fontSize: 13, color: "#dc2626", fontWeight: 700 } }, "Remover")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 6 } }, /* @__PURE__ */ React.createElement("div", { style: { width: 62 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, color: "#64748b" } }, "Séries"), /* @__PURE__ */ React.createElement("input", { style: campoMini, type: "number", min: "1", value: e.series, onChange: (ev) => setEx(i, "series", Number(ev.target.value) || 1) })), /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, color: "#64748b" } }, "Reps ou tempo"), /* @__PURE__ */ React.createElement("input", { style: campoMini, value: e.reps || "", onChange: (ev) => setEx(i, "reps", ev.target.value) })), /* @__PURE__ */ React.createElement("div", { style: { width: 78 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10, color: "#64748b" } }, "Descanso"), /* @__PURE__ */ React.createElement("input", { style: campoMini, value: e.descanso || "", onChange: (ev) => setEx(i, "descanso", ev.target.value) }))), /* @__PURE__ */ React.createElement("input", { style: { ...campoMini, marginTop: 6 }, value: e.obs || "", onChange: (ev) => setEx(i, "obs", ev.target.value), placeholder: "Observação para o aluno (opcional)" })))), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 10, position: "relative" } }, /* @__PURE__ */ React.createElement("input", { style: campo, value: busca, onChange: (e) => setBusca(e.target.value), placeholder: "Buscar exercício na biblioteca para adicionar" }), resultados.length > 0 && /* @__PURE__ */ React.createElement("div", { style: { border: "1.5px solid #e2e8f0", borderRadius: 10, marginTop: 4, background: "#fff", overflow: "hidden" } }, resultados.map((ex) => /* @__PURE__ */ React.createElement("button", { key: ex.id, onClick: () => adicionar(ex), style: { display: "block", width: "100%", textAlign: "left", padding: "9px 12px", border: "none", borderBottom: "1px solid #f1f5f9", background: "#fff", cursor: "pointer", fontSize: 13 } }, /* @__PURE__ */ React.createElement("b", null, ex.nome), " ", /* @__PURE__ */ React.createElement("span", { style: { color: "#94a3b8" } }, "· ", ex.grupo || ""))))), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", margin: "16px 0", padding: "10px 12px", background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 10 } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, fontWeight: 700 } }, "Treino ativo"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11, color: "#64748b" } }, "Desligado, some do app de todos os alunos")), /* @__PURE__ */ React.createElement(Chave, { ligado: f.ativo !== false, onClick: () => set("ativo", f.ativo === false) })), /* @__PURE__ */ React.createElement(Btn, { full: true, onClick: confirmar, disabled: !pode || salvando }, salvando ? "Salvando..." : "Salvar treino")));
+  };
+  const Tela = ({ exerciciosBiblioteca, students }) => {
+    const { lista, setLista, erro, recarregar } = useTreinos();
+    const [editando, setEditando] = useState(null);
+    const contaAlunos = (id) => (students || []).filter((s) => (s.status || "ativo") === "ativo" && (s.treinosProntosLiberados || []).includes(id)).length;
+    const aoSalvar = (t) => {
+      setLista((p) => (p || []).some((x) => x.id === t.id) ? p.map((x) => x.id === t.id ? t : x) : [...p || [], t]);
+      setEditando(null);
+    };
+    return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 800, fontSize: 20 } }, "Treinos Prontos"), /* @__PURE__ */ React.createElement(Btn, { sm: true, icon: "plus", onClick: () => setEditando({ id: novoId(), ordem: (lista || []).length + 1, exercicios: [] }) }, "Novo")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#64748b", marginBottom: 14 } }, "Treinos extras para o aluno fazer quando quiser, inclusive no mesmo dia do treino do programa. Você libera cada um na ficha do aluno, em Treino › Treinos extras. Não avançam a sequência do programa."), lista === null && /* @__PURE__ */ React.createElement("div", { style: { color: "#94a3b8", fontSize: 13 } }, "Carregando..."), erro && (lista || []).length === 0 && /* @__PURE__ */ React.createElement(Card, { style: { textAlign: "center" } }, /* @__PURE__ */ React.createElement("div", { style: { color: "#64748b", fontSize: 13, marginBottom: 10 } }, "Não consegui carregar os treinos."), /* @__PURE__ */ React.createElement(Btn, { sm: true, variant: "secondary", onClick: () => recarregar(true) }, "Tentar de novo")), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10 } }, (lista || []).map((t) => {
+      const n = contaAlunos(t.id);
+      return /* @__PURE__ */ React.createElement(Card, { key: t.id, onClick: () => setEditando(t), style: { padding: "14px 16px", opacity: t.ativo === false ? 0.55 : 1 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 } }, /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 800, fontSize: 15 } }, t.nome), t.objetivo && /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12.5, color: "#64748b", marginTop: 2 } }, t.objetivo), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 } }, t.duracao && /* @__PURE__ */ React.createElement(Etiqueta, null, t.duracao), t.nivel && /* @__PURE__ */ React.createElement(Etiqueta, null, t.nivel), /* @__PURE__ */ React.createElement(Etiqueta, null, (t.exercicios || []).length, " exercícios"), t.formato === "circuito" && /* @__PURE__ */ React.createElement(Etiqueta, null, "Circuito ", t.voltas || 3, "x"), t.ativo === false && /* @__PURE__ */ React.createElement(Etiqueta, { cor: "#dc2626" }, "Desativado"))), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "right", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, fontWeight: 800, color: n > 0 ? LARANJA : "#cbd5e1" } }, n), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 10.5, color: "#94a3b8" } }, n === 1 ? "aluno" : "alunos"))));
+    })), editando && /* @__PURE__ */ React.createElement(Editor, { treino: editando, exerciciosBiblioteca, onFechar: () => setEditando(null), onSalvo: aoSalvar }));
+  };
+  const BlocoAluno = ({ st, setStudents, nav }) => {
+    const { lista, erro, recarregar } = useTreinos();
+    const liberados = st.treinosProntosLiberados || [];
+    const ativos = (lista || []).filter((t) => t.ativo !== false);
+    const gravar = (novos) => setStudents((p) => p.map((x) => x.id === st.id ? { ...x, treinosProntosLiberados: novos } : x));
+    const alternar = (id) => gravar(liberados.includes(id) ? liberados.filter((x) => x !== id) : [...liberados, id]);
+    const todosLigados = ativos.length > 0 && ativos.every((t) => liberados.includes(t.id));
+    return /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(Card, { style: { padding: "14px 16px", marginBottom: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 } }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 800, fontSize: 15 } }, "Treinos extras liberados"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#64748b", marginTop: 2 } }, liberados.filter((id) => ativos.some((t) => t.id === id)).length, " de ", ativos.length, " liberados para ", (st.name || "o aluno").split(" ")[0])), ativos.length > 0 && /* @__PURE__ */ React.createElement(Btn, { sm: true, variant: "secondary", onClick: () => gravar(todosLigados ? [] : ativos.map((t) => t.id)) }, todosLigados ? "Desligar todos" : "Liberar todos")), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 11.5, color: "#94a3b8", marginTop: 8 } }, 'O aluno vê os treinos liberados em "Quando você quiser" e pode fazer em qualquer dia. Não avançam a sequência do programa.')), lista === null && /* @__PURE__ */ React.createElement("div", { style: { color: "#94a3b8", fontSize: 13 } }, "Carregando..."), erro && ativos.length === 0 && /* @__PURE__ */ React.createElement(Btn, { sm: true, variant: "secondary", onClick: () => recarregar(true) }, "Tentar carregar de novo"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, ativos.map((t) => {
+      const on = liberados.includes(t.id);
+      return /* @__PURE__ */ React.createElement(Card, { key: t.id, style: { padding: "12px 14px", borderColor: on ? LARANJA + "66" : "#e2e8f0" } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontWeight: 700, fontSize: 14 } }, t.nome), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 12, color: "#64748b" } }, [t.duracao, t.nivel, t.equipamento].filter(Boolean).join(" · "))), /* @__PURE__ */ React.createElement(Chave, { ligado: on, onClick: () => alternar(t.id) })));
+    })), nav && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 12 } }, /* @__PURE__ */ React.createElement(Btn, { sm: true, variant: "ghost", onClick: () => nav("treinosprontos") }, "Editar os treinos prontos")));
+  };
+  window.LongevusTreinosProntos = { Tela, BlocoAluno, carregar };
+})();
