@@ -7,8 +7,8 @@
   const SUPA_URL = "https://jpduxfbigcdxmtcozqpp.supabase.co";
   const SUPA_KEY = "sb_publishable_VZSgcxu5ps3eR9UAjuRr4Q_B65WTx_h";
   const supa = () => window.__LV_SUPA;
-  const LAR = "#FF5603", LAR_TXT = "#C2410C", ESC = "#0f172a", CINZA = "#64748b", CINZA2 = "#94a3b8", BORDA = "#e2e8f0";
-  const VERDE = "#15803d", VERM = "#B91C1C", AMBAR = "#B45309", AZUL = "#0E7490";
+  const LAR = "#FF5603", LAR_TXT = "#B85C38", ESC = "#1C1812", CINZA = "#7A6B5F", CINZA2 = "#A0928A", BORDA = "#E6DED2";
+  const VERDE = "#15803d", VERM = "#B91C1C", AMBAR = "#B45309", AZUL = "#B85C38";
 
   const FREQ_PESO = [[7, "Semanal"], [15, "Quinzenal"], [30, "Mensal"]];
   const FREQ_MEDIDAS = [[60, "2 meses"], [90, "3 meses"], [0, "Desligado"]];
@@ -205,14 +205,14 @@
     const rotuloIni = meta ? "início " + kg(ini.v) + " kg" : "";
     const lIni = rotuloIni.length * 6.2 + 14;
     return h("svg", { width: "100%", height: H, viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Evolução do peso de " + kg(pts[0].v) + " kg para " + kg(pts[pts.length - 1].v) + " kg" },
-      [top, (top + base) / 2, base].map((yy, k) => h("line", { key: "g" + k, x1: padX, y1: yy, x2: W - padX, y2: yy, stroke: "#eef2f7", strokeWidth: 1 })),
+      [top, (top + base) / 2, base].map((yy, k) => h("line", { key: "g" + k, x1: padX, y1: yy, x2: W - padX, y2: yy, stroke: "#EFEAE3", strokeWidth: 1 })),
       hist.map((e, k) => {
         const i0 = idx(e.desde, 0), i1 = idx(e.ate, ultI);
         return i1 > i0 ? h("line", { key: "h" + k, x1: x(i0), y1: y(e.v), x2: x(i1), y2: y(e.v), stroke: VERDE_M, strokeWidth: 1.5, strokeDasharray: "6 5", opacity: 0.45 }) : null;
       }),
       ultH ? h("text", { x: x(idx(ultH.desde, 0)) + 6, y: Math.min(base + 2, y(ultH.v) + 15), fill: VERDE_TXT, fontSize: 10.5, fontWeight: 700 }, hist.length + "ª meta " + kg(ultH.v) + " kg" + (ultH.alcancada ? " ✓" : "")) : null,
       meta ? h("line", { x1: xIniM, y1: yM, x2: W - padX, y2: yM, stroke: VERDE_M, strokeWidth: 1.5, strokeDasharray: "6 5" }) : null,
-      corte > 0 ? h("line", { x1: x(corte), y1: top - 4, x2: x(corte), y2: base + 6, stroke: "#94a3b8", strokeWidth: 1, strokeDasharray: "3 3" }) : null,
+      corte > 0 ? h("line", { x1: x(corte), y1: top - 4, x2: x(corte), y2: base + 6, stroke: "#A0928A", strokeWidth: 1, strokeDasharray: "3 3" }) : null,
       corte > 0 ? h("g", null, h("rect", { x: Math.min(W - 68, x(corte) + 5), y: 2, width: 62, height: 16, rx: 8, fill: "#E1F5EE" }), h("text", { x: Math.min(W - 68, x(corte) + 5) + 31, y: 13.5, fill: "#085041", fontSize: 10, fontWeight: 700, textAnchor: "middle" }, "nova meta")) : null,
       meta ? (hist.length
         ? h("text", { x: W - padX, y: yM + 14 > base + 4 ? yM - 6 : yM + 14, fill: VERDE_TXT, fontSize: 10.5, fontWeight: 700, textAnchor: "end" }, "nova meta " + kg(meta.v) + " kg")
@@ -229,7 +229,7 @@
         : p.tipo === "previa"
           ? h("circle", { key: "p" + i, cx: x(i), cy: y(p.v), r: 5.5, fill: "#fff", stroke: LAR, strokeWidth: 2.5 })
           : h("circle", { key: "p" + i, cx: x(i), cy: y(p.v), r: 4.5, fill: LAR })),
-      meta ? h("g", null, h("rect", { x: xI - 6, y: Math.max(1, yI - 27), width: lIni, height: 18, rx: 9, fill: "#EEF6F8" }), h("text", { x: xI - 6 + lIni / 2, y: Math.max(1, yI - 27) + 12.5, fill: AZUL, fontSize: 10.5, fontWeight: 700, textAnchor: "middle" }, rotuloIni)) : null,
+      meta ? h("g", null, h("rect", { x: xI - 6, y: Math.max(1, yI - 27), width: lIni, height: 18, rx: 9, fill: "#F6E6DC" }), h("text", { x: xI - 6 + lIni / 2, y: Math.max(1, yI - 27) + 12.5, fill: AZUL, fontSize: 10.5, fontWeight: 700, textAnchor: "middle" }, rotuloIni)) : null,
       rot.map((i) => h("text", { key: "t" + i, x: Math.min(W - 16, Math.max(16, x(i))), y: H - 6, fill: i === prev ? LAR_TXT : i === corte ? ESC : CINZA2, fontSize: 11, fontWeight: i === prev || i === corte ? 700 : 400, textAnchor: "middle" }, pts[i].d === hojeISO() ? "hoje" : dm(pts[i].d))));
   };
 
@@ -246,11 +246,11 @@
     if (!hist.length && !nota) return null;
     return h("div", null,
       h("div", { style: { fontSize: 13, fontWeight: 800, color: ESC, marginBottom: 6 } }, "Minhas metas"),
-      hist.map((e, k) => ({ e, n: k + 1 })).reverse().map(({ e, n }) => h("div", { key: n, style: { display: "flex", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 12, background: e.alcancada ? "#E1F5EE" : "#F8FAFC", marginBottom: 6 } },
+      hist.map((e, k) => ({ e, n: k + 1 })).reverse().map(({ e, n }) => h("div", { key: n, style: { display: "flex", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 12, background: e.alcancada ? "#E1F5EE" : "#FBF8F4", marginBottom: 6 } },
         e.alcancada ? h("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: VERDE_TXT, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, h("path", { d: "M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zM7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3" })) : null,
         h("div", { style: { fontSize: 13, color: e.alcancada ? "#085041" : ESC, lineHeight: 1.4 } }, h("b", null, n + "ª meta: " + kg(num(e.peso)) + " kg"), h("br", null),
           e.alcancada ? "Alcançada em " + dm(e.atingidaEm) + (antesDoPrevisto(e) ? ", antes do previsto" : "") : "Reajustada em " + dm(e.fimData)))),
-      nota ? h("div", { style: { padding: "9px 11px", borderRadius: 12, background: "#F1F5F9", fontSize: 13, color: ESC, lineHeight: 1.45 } },
+      nota ? h("div", { style: { padding: "9px 11px", borderRadius: 12, background: "#EFEAE3", fontSize: 13, color: ESC, lineHeight: 1.45 } },
         h("div", { style: { fontSize: 11.5, color: CINZA } }, "Combinado com o professor" + (meta.inicioData && hist.length ? " em " + dm(meta.inicioData) : "")), nota) : null);
   };
 
@@ -314,7 +314,7 @@
     const ehHora = !carregando && prox <= hojeISO();
     const ult = pts.ultConf, ini = pts.primeiro, dif = ult && ini && ult !== ini ? ult.v - ini.v : null;
     return h("div", { style: { marginBottom: 18 } },
-      h("div", { style: { fontWeight: 800, fontSize: 20, color: ESC, marginBottom: 10 } }, "Meu peso"),
+      h("div", { style: { fontWeight: 700, fontSize: 18, color: ESC, marginBottom: 10 } }, "Meu peso"),
       h("div", { style: card({ display: "flex", flexDirection: "column", gap: 10 }) },
         carregando ? h("div", { style: { fontSize: 13, color: CINZA2 } }, "Carregando...") : h(React.Fragment, null,
           h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 } },
@@ -322,9 +322,9 @@
               h("div", { style: { fontSize: 32, fontWeight: 800, color: ESC, lineHeight: 1.1 } }, ult ? kg(ult.v) : "--", h("span", { style: { fontSize: 15, color: CINZA, fontWeight: 600 } }, " kg")),
               h("div", { style: { fontSize: 12, color: CINZA, marginTop: 2 } }, ult ? "conferido em " + dm(ult.d) : "ainda sem peso conferido")),
             dif !== null ? h("div", { style: { textAlign: "right" } },
-              h("div", { style: { display: "inline-block", background: "#F1F5F9", color: ESC, fontWeight: 800, fontSize: 14, padding: "5px 9px", borderRadius: 10 } }, sinal(dif) + " kg"),
+              h("div", { style: { display: "inline-block", background: "#EFEAE3", color: ESC, fontWeight: 800, fontSize: 14, padding: "5px 9px", borderRadius: 10 } }, sinal(dif) + " kg"),
               h("div", { style: { fontSize: 11.5, color: CINZA, marginTop: 4 } }, "desde " + dm(ini.d) + " (" + kg(ini.v) + " kg)")) : null),
-          pts.previa ? h("div", { style: { display: "flex", gap: 10, alignItems: "center", background: "#FFF7ED", border: "1.5px dashed #FDBA74", borderRadius: 12, padding: "9px 11px" } },
+          pts.previa ? h("div", { style: { display: "flex", gap: 10, alignItems: "center", background: "#F8ECE4", border: "1.5px dashed #FDBA74", borderRadius: 12, padding: "9px 11px" } },
             h("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: LAR_TXT, strokeWidth: 2.2, strokeLinecap: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, h("circle", { cx: 12, cy: 12, r: 9 }), h("path", { d: "M12 7v5l3 2" })),
             h("div", { style: { fontSize: 12.5, color: "#7C2D12", lineHeight: 1.35 } }, h("b", null, "Prévia: " + kg(pts.previa.v) + " kg"), " (" + dm(pts.previa.d) + ")", h("br", null), "Aguardando conferência do professor")) : null,
           pr ? h(Jornada, { meta, pr }) : null,
@@ -347,7 +347,7 @@
         h(LinhaAcomp, { tit: "Peso", sub: rotulo(FREQ_PESO, cfg.peso), rot: "próximo", val: ehHora ? "hoje" : dm(prox) }),
         cfg.medidas ? h(LinhaAcomp, { tit: "Medidas e bioimpedância", sub: "A cada " + rotulo(FREQ_MEDIDAS, cfg.medidas), rot: "próxima", val: proxM ? (proxM <= hojeISO() ? "agora" : dm(proxM)) : "a combinar", borda: true }) : null));
   };
-  const LinhaAcomp = ({ tit, sub, rot, val, borda }) => h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderTop: borda ? "1px solid #F1F5F9" : "none" } },
+  const LinhaAcomp = ({ tit, sub, rot, val, borda }) => h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderTop: borda ? "1px solid #EFEAE3" : "none" } },
     h("div", null, h("div", { style: { fontSize: 14.5, fontWeight: 700, color: ESC } }, tit), h("div", { style: { fontSize: 12, color: CINZA } }, sub)),
     h("div", { style: { textAlign: "right", fontSize: 11.5, color: CINZA } }, rot, h("br", null), h("b", { style: { fontSize: 14, color: ESC } }, val)));
 
@@ -382,7 +382,7 @@
     const envios = regs.slice().reverse().slice(0, 4);
     return h("div", { style: { marginBottom: 18 } },
       h("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: 12 } },
-        h("button", { type: "button", onClick: () => onFechar(null), style: { height: 38, padding: "0 14px", borderRadius: 10, border: "none", background: "#f1f5f9", color: ESC, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" } }, "← Voltar"),
+        h("button", { type: "button", onClick: () => onFechar(null), style: { height: 38, padding: "0 14px", borderRadius: 10, border: "none", background: "#EFEAE3", color: ESC, fontWeight: 700, fontSize: 13, cursor: "pointer", fontFamily: "inherit" } }, "← Voltar"),
         h("div", { style: { fontWeight: 800, fontSize: 20, color: ESC } }, "Registrar peso")),
       h("div", { style: card({ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "18px 14px" }) },
         h("label", { htmlFor: "lv-peso-valor", style: { fontSize: 14, color: CINZA, fontWeight: 600 } }, "Quanto você pesou?"),
@@ -398,15 +398,15 @@
         pts.ultConf ? h("div", { style: { fontSize: 12.5, color: CINZA } }, "Último conferido: " + kg(pts.ultConf.v) + " kg em " + dm(pts.ultConf.d)) : null,
         h("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: ESC, fontWeight: 600 } }, "Data",
           h("input", { type: "date", value: data, max: hojeISO(), onChange: (e) => setData(e.target.value || hojeISO()), style: { height: 38, borderRadius: 10, border: "1.5px solid " + BORDA, padding: "0 10px", fontSize: 14, fontFamily: "inherit", color: ESC } }))),
-      h("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", background: "#ECFEFF", border: "1.5px solid #A5F3FC", borderRadius: 14, padding: "10px 12px", marginTop: 10 } },
+      h("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", background: "#F8ECE4", border: "1.5px solid #EBCFBE", borderRadius: 14, padding: "10px 12px", marginTop: 10 } },
         h("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: AZUL, strokeWidth: 2.2, strokeLinecap: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, h("circle", { cx: 12, cy: 12, r: 9 }), h("path", { d: "M12 11v6M12 7.5v.5" })),
-        h("div", { style: { fontSize: 12.5, color: "#164E63", lineHeight: 1.4 } }, h("b", null, "Para comparar sempre igual: "), "pese-se pela manhã, em jejum, depois de ir ao banheiro e com roupa leve.")),
+        h("div", { style: { fontSize: 12.5, color: "#8F4426", lineHeight: 1.4 } }, h("b", null, "Para comparar sempre igual: "), "pese-se pela manhã, em jejum, depois de ir ao banheiro e com roupa leve.")),
       erro ? h("div", { style: { fontSize: 13, color: VERM, textAlign: "center", marginTop: 10 } }, erro) : null,
       h("button", { type: "button", onClick: enviar, disabled: salvando, style: btnPri({ marginTop: 12, opacity: salvando ? 0.6 : 1 }) }, salvando ? "Enviando..." : "Enviar para o professor"),
       h("div", { style: { fontSize: 12, color: CINZA, textAlign: "center", marginTop: 6 } }, "Aparece como prévia no seu gráfico até o professor conferir."),
       envios.length ? h("div", { style: { marginTop: 16 } },
         h("div", { style: { fontSize: 13, fontWeight: 800, color: ESC, margin: "0 2px 6px" } }, "Meus envios"),
-        h("div", { style: card({ padding: "2px 14px" }) }, envios.map((r, i) => h("div", { key: r.id, style: { padding: "9px 0", borderTop: i ? "1px solid #F1F5F9" : "none" } },
+        h("div", { style: card({ padding: "2px 14px" }) }, envios.map((r, i) => h("div", { key: r.id, style: { padding: "9px 0", borderTop: i ? "1px solid #EFEAE3" : "none" } },
           h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 14, color: ESC } },
             h("span", null, dm(r.date) + " · ", h("b", null, kg(num(r.peso)) + " kg")),
             h("span", { style: { fontSize: 12, fontWeight: 800, color: (STATUS[r.status] || STATUS.pendente)[1] } }, (STATUS[r.status] || STATUS.pendente)[0])),
@@ -415,7 +415,7 @@
   };
 
   // Lembrete curto para a tela inicial do aluno
-  const LembreteAluno = ({ onIr }) => h("button", { type: "button", onClick: onIr, style: { width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, border: "1px solid rgba(255,255,255,0.16)", background: "rgba(255,255,255,0.06)", color: "#F8FAFC", borderRadius: 12, padding: "8px 12px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } },
+  const LembreteAluno = ({ onIr }) => h("button", { type: "button", onClick: onIr, style: { width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, border: "1px solid rgba(255,255,255,0.16)", background: "rgba(255,255,255,0.06)", color: "#FBF8F4", borderRadius: 12, padding: "8px 12px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } },
     h("span", null, "Hora de registrar seu peso"), h("span", { style: { color: "#FDBA74" } }, "Registrar ›"));
 
   // ---------------- PAINEL DO PROFESSOR ----------------
@@ -506,11 +506,11 @@
     if (!pend.length) return null;
     const mostra = mais ? pend : pend.slice(0, 3);
     const feito = (novo) => setRegs((p) => p.map((r) => r.id === novo.id ? { ...novo, studentId: r.studentId } : r));
-    return h("div", { style: { background: "#fff", border: "1.5px solid #FED7AA", borderRadius: 14, padding: "12px 14px", marginBottom: 14 } },
+    return h("div", { style: { background: "#fff", border: "1.5px solid #EBCFBE", borderRadius: 14, padding: "12px 14px", marginBottom: 14 } },
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 } },
         h("div", { style: { fontWeight: 800, fontSize: 14, color: ESC } }, "Pesos para conferir"),
         h("span", { style: { background: LAR, color: "#fff", fontWeight: 800, fontSize: 12, minWidth: 24, height: 24, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 6px", boxSizing: "border-box" } }, pend.length)),
-      mostra.map((r, i) => h("div", { key: r.id, style: { borderTop: i ? "1px solid #F1F5F9" : "none", padding: "10px 0" } },
+      mostra.map((r, i) => h("div", { key: r.id, style: { borderTop: i ? "1px solid #EFEAE3" : "none", padding: "10px 0" } },
         h("button", { type: "button", onClick: () => nav && nav("studentDetail", { studentId: r.studentId, initialTab: "antro" }), style: { background: "transparent", border: "none", padding: 0, fontSize: 15, fontWeight: 800, color: ESC, cursor: "pointer", fontFamily: "inherit", marginBottom: 2 } }, nomes[r.studentId] + " ›"),
         h(Conferir, { rec: r, ant: ultimoAprovado(regs, r.studentId, r.date, r.id), onFeito: feito, compacto: true }))),
       pend.length > 3 && !mais ? h("button", { type: "button", onClick: () => setMais(true), style: { background: "transparent", border: "none", padding: "4px 0 0", fontSize: 12.5, fontWeight: 800, color: LAR_TXT, cursor: "pointer", fontFamily: "inherit" } }, "Ver mais " + (pend.length - 3)) : null);
@@ -605,13 +605,13 @@
       { ...m0, inicioPeso: atA.v, inicioData: atA.d });
     const semanas = meta.data && !pr.alcancada ? Math.max(1, difDias(hojeISO(), meta.data) / 7) : null;
     const rapido = pr.ritmo !== null && pr.tipo === "perder" && pr.ritmo < -1;
-    const stat = (r, val) => h("div", { style: { background: "#F8FAFC", borderRadius: 12, padding: "8px 10px" } }, h("div", { style: { fontSize: 11, color: CINZA } }, r), h("div", { style: { fontSize: 15.5, fontWeight: 800, color: ESC } }, val));
+    const stat = (r, val) => h("div", { style: { background: "#FBF8F4", borderRadius: 12, padding: "8px 10px" } }, h("div", { style: { fontSize: 11, color: CINZA } }, r), h("div", { style: { fontSize: 15.5, fontWeight: 800, color: ESC } }, val));
     return h("div", { style: card({ display: "flex", flexDirection: "column", gap: 10, marginBottom: 10 }) }, tit,
       atA ? h("div", { style: { display: "flex", flexDirection: "column", gap: 8, background: "#E1F5EE", borderRadius: 12, padding: "10px 12px", fontSize: 12.5, color: "#085041", lineHeight: 1.4 } },
         h("span", null, h("b", null, "A meta da avaliação (" + kg(auto.peso) + " kg) foi alcançada em " + dm(atA.d) + ". "), "Registre como 1ª etapa para aparecer no histórico e no gráfico do aluno, com a nova meta começando dali."),
         h("button", { type: "button", onClick: registrarEtapa, style: btnPri({ height: 40, fontSize: 13.5, background: VERDE_M }) }, "Registrar como 1ª etapa")) : null,
-      h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 12, background: "#EEF6F8" } },
-        h("div", null, h("div", { style: { fontSize: 11.5, color: AZUL, fontWeight: 800 } }, "Ponto de partida"), h("div", { style: { fontSize: 12.5, color: "#334155" } }, pr.iniD ? "Desde " + dm(pr.iniD) + "/" + String(pr.iniD).slice(2, 4) : "Primeiro peso")),
+      h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 11px", borderRadius: 12, background: "#F6E6DC" } },
+        h("div", null, h("div", { style: { fontSize: 11.5, color: AZUL, fontWeight: 800 } }, "Ponto de partida"), h("div", { style: { fontSize: 12.5, color: "#3D352C" } }, pr.iniD ? "Desde " + dm(pr.iniD) + "/" + String(pr.iniD).slice(2, 4) : "Primeiro peso")),
         h("div", { style: { fontSize: 18, fontWeight: 800, color: ESC } }, kg(pr.ini) + " kg")),
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 } },
         h("div", null,
@@ -640,13 +640,13 @@
           h("div", { style: { fontSize: 13, color: ESC } }, h("b", null, n + "ª meta · " + kg(num(e.peso)) + " kg"), h("span", { style: { color: e.alcancada ? VERDE_TXT : CINZA, fontWeight: 700 } }, e.alcancada ? "  alcançada em " + dm(e.atingidaEm) : "  reajustada em " + dm(e.fimData))),
           h("div", { style: { fontSize: 12.5, color: CINZA, marginTop: 3, lineHeight: 1.4 } }, "De " + kg(num(e.inicioPeso)) + " kg (" + dm(e.inicioData) + ")" + (e.inicioData && e.fimData ? " · " + Math.max(1, Math.round(difDias(e.inicioData, e.fimData) / 7)) + " semanas" : "") + (e.data ? " · previsto para " + dm(e.data) : "")),
           e.nota ? h("div", { style: { fontSize: 12.5, color: CINZA, marginTop: 2, lineHeight: 1.4 } }, e.nota) : null))) : null,
-      meta.nota ? h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, borderTop: "1px solid #F1F5F9", paddingTop: 10 } },
+      meta.nota ? h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, borderTop: "1px solid #EFEAE3", paddingTop: 10 } },
         h("div", null, h("div", { style: { fontSize: 13.5, fontWeight: 700, color: ESC } }, "Mostrar anotação para a aluna"), h("div", { style: { fontSize: 11.5, color: CINZA } }, "Aparece em Minhas metas no app")),
-        h("button", { type: "button", role: "switch", "aria-checked": meta.notaVisivel ? "true" : "false", "aria-label": "Mostrar anotação para a aluna", onClick: () => gravar({ notaVisivel: !meta.notaVisivel }), style: { width: 50, height: 30, borderRadius: 15, border: "none", background: meta.notaVisivel ? LAR : "#CBD5E1", position: "relative", flexShrink: 0, cursor: "pointer" } },
+        h("button", { type: "button", role: "switch", "aria-checked": meta.notaVisivel ? "true" : "false", "aria-label": "Mostrar anotação para a aluna", onClick: () => gravar({ notaVisivel: !meta.notaVisivel }), style: { width: 50, height: 30, borderRadius: 15, border: "none", background: meta.notaVisivel ? LAR : "#D8CEC2", position: "relative", flexShrink: 0, cursor: "pointer" } },
           h("span", { style: { position: "absolute", top: 3, left: meta.notaVisivel ? 23 : 3, width: 24, height: 24, borderRadius: 12, background: "#fff", transition: "left .15s" } }))) : null,
       h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 } },
         h("div", null, h("div", { style: { fontSize: 13.5, fontWeight: 700, color: ESC } }, "Mostrar previsão ao aluno"), h("div", { style: { fontSize: 11.5, color: CINZA } }, "Aparece após 3 pesos conferidos")),
-        h("button", { type: "button", role: "switch", "aria-checked": meta.previsao ? "true" : "false", "aria-label": "Mostrar previsão ao aluno", onClick: () => gravar({ previsao: !meta.previsao }), style: { width: 50, height: 30, borderRadius: 15, border: "none", background: meta.previsao ? LAR : "#CBD5E1", position: "relative", flexShrink: 0, cursor: "pointer" } },
+        h("button", { type: "button", role: "switch", "aria-checked": meta.previsao ? "true" : "false", "aria-label": "Mostrar previsão ao aluno", onClick: () => gravar({ previsao: !meta.previsao }), style: { width: 50, height: 30, borderRadius: 15, border: "none", background: meta.previsao ? LAR : "#D8CEC2", position: "relative", flexShrink: 0, cursor: "pointer" } },
           h("span", { style: { position: "absolute", top: 3, left: meta.previsao ? 23 : 3, width: 24, height: 24, borderRadius: 12, background: "#fff", transition: "left .15s" } }))));
   };
 
@@ -717,10 +717,10 @@
         h("div", { style: { fontSize: 13, color: CINZA, fontWeight: 700 } }, "Frequência de acompanhamento"),
         h("div", { style: { fontSize: 14, fontWeight: 700, color: ESC } }, "Peso"), seg(FREQ_PESO, cfg.peso, "peso"),
         h("div", { style: { fontSize: 14, fontWeight: 700, color: ESC } }, "Medidas, dobras e bioimpedância"), seg(FREQ_MEDIDAS, cfg.medidas, "medidas")),
-      h("div", { style: { background: "#ECFEFF", border: "1.5px solid #A5F3FC", borderRadius: 14, padding: "10px 12px", fontSize: 13, color: "#164E63", lineHeight: 1.4, marginBottom: 10 } },
+      h("div", { style: { background: "#F8ECE4", border: "1.5px solid #EBCFBE", borderRadius: 14, padding: "10px 12px", fontSize: 13, color: "#8F4426", lineHeight: 1.4, marginBottom: 10 } },
         h("b", null, emUso ? "Peso em uso: " + kg(emUso.v) + " kg" : "Sem peso registrado ainda"), emUso ? " (" + dm(emUso.date) + ")" : "", h("br", null),
         "Vale para Calorias, TMB, meta de água e metas da avaliação." + (pend.length ? " A prévia entra quando você aprovar." : "")),
-      pend.map((r) => h("div", { key: r.id, style: card({ border: "1.5px solid #FED7AA", marginBottom: 10 }) },
+      pend.map((r) => h("div", { key: r.id, style: card({ border: "1.5px solid #EBCFBE", marginBottom: 10 }) },
         h("div", { style: { fontSize: 13, fontWeight: 800, color: LAR_TXT, marginBottom: 6 } }, "Aguardando sua conferência"),
         h(Conferir, { rec: { ...r, studentId: st.id }, ant: ultimoAprovado(regs, r.studentId, r.date, r.id), onFeito: () => recarregar() }))),
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", margin: "4px 2px 8px" } },
@@ -737,7 +737,7 @@
       h("div", { style: card({ padding: "2px 14px" }) },
         regs === null ? h("div", { style: { padding: "12px 0", fontSize: 13, color: CINZA2 } }, "Carregando...")
           : !hist.length ? h("div", { style: { padding: "12px 0", fontSize: 13, color: CINZA } }, "O aluno ainda não registrou o peso. Os pesos das avaliações continuam valendo.")
-          : hist.map((r, i) => h("div", { key: r.id, style: { borderTop: i ? "1px solid #F1F5F9" : "none", padding: "9px 0" } },
+          : hist.map((r, i) => h("div", { key: r.id, style: { borderTop: i ? "1px solid #EFEAE3" : "none", padding: "9px 0" } },
             h("button", { type: "button", onClick: () => setEditando(editando && editando.id === r.id ? null : { id: r.id, valor: kg(num(r.peso)) }), style: { width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", background: "transparent", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: 14, color: ESC, textAlign: "left" } },
               h("span", null, dm(r.date) + "/" + String(r.date || "").slice(2, 4) + " · ", h("b", null, kg(num(r.peso)) + " kg"), h("span", { style: { fontSize: 11, color: CINZA2 } }, r.origem === "professor" ? "  professor" : "  aluno")),
               h("span", { style: { fontSize: 12, fontWeight: 800, color: (STATUS[r.status] || STATUS.pendente)[1] } }, r.status === "aprovado" ? "Aprovado" : r.status === "recusado" ? "Recusado" : "Pendente")),

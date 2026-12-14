@@ -9,7 +9,7 @@
   const SUPA_URL = "https://jpduxfbigcdxmtcozqpp.supabase.co";
   const SUPA_KEY = "sb_publishable_VZSgcxu5ps3eR9UAjuRr4Q_B65WTx_h";
   const supa = () => window.__LV_SUPA;
-  const LAR = "#FF5603", LAR_TXT = "#C2410C", ESC = "#0f172a", CINZA = "#64748b", CINZA2 = "#94a3b8", BORDA = "#e2e8f0";
+  const LAR = "#FF5603", LAR_TXT = "#B85C38", ESC = "#1C1812", CINZA = "#7A6B5F", CINZA2 = "#A0928A", BORDA = "#E6DED2";
   const VERDE = "#15803d", VERM = "#B91C1C", AMBAR = "#B45309";
 
   const TIPOS = [["exame", "Exame"], ["atestado", "Atestado"], ["liberacao", "Liberação médica"], ["laudo", "Laudo"], ["receita", "Receita"], ["encaminhamento", "Encaminhamento"], ["outro", "Outro"]];
@@ -189,28 +189,28 @@
     const [i, setI] = useState(0);
     if (!arquivos || !arquivos.length) return null;
     const a = arquivos[Math.min(i, arquivos.length - 1)];
-    return h("div", { style: { background: "#0f172a", borderRadius: 14, padding: 8, marginBottom: 12 } },
+    return h("div", { style: { background: "#1C1812", borderRadius: 14, padding: 8, marginBottom: 12 } },
       a.mime === "application/pdf"
-        ? h("button", { type: "button", onClick: () => abrirPdf(a), style: btnSec({ width: "100%", background: "#1e293b", color: "#fff", border: "none" }) }, "Abrir o PDF para comparar")
-        : h("img", { src: urlDe(a), alt: "Documento enviado", style: { width: "100%", maxHeight: 420, objectFit: "contain", borderRadius: 10, display: "block", background: "#1e293b" } }),
-      arquivos.length > 1 ? h("div", { style: { display: "flex", gap: 6, justifyContent: "center", marginTop: 8 } }, arquivos.map((_, k) => h("button", { key: k, type: "button", onClick: () => setI(k), style: { height: 30, minWidth: 30, borderRadius: 8, border: "none", background: k === i ? LAR : "#334155", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" } }, k + 1))) : null);
+        ? h("button", { type: "button", onClick: () => abrirPdf(a), style: btnSec({ width: "100%", background: "#2E2820", color: "#fff", border: "none" }) }, "Abrir o PDF para comparar")
+        : h("img", { src: urlDe(a), alt: "Documento enviado", style: { width: "100%", maxHeight: 420, objectFit: "contain", borderRadius: 10, display: "block", background: "#2E2820" } }),
+      arquivos.length > 1 ? h("div", { style: { display: "flex", gap: 6, justifyContent: "center", marginTop: 8 } }, arquivos.map((_, k) => h("button", { key: k, type: "button", onClick: () => setI(k), style: { height: 30, minWidth: 30, borderRadius: 8, border: "none", background: k === i ? LAR : "#3D352C", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" } }, k + 1))) : null);
   };
 
   // Detalhe de um documento conferido
   const Detalhe = ({ d }) => {
     const x = normal(d.dados);
     return h("div", null,
-      x.resumo ? h("div", { style: { fontSize: 13, color: "#334155", lineHeight: 1.45, marginTop: 8 } }, x.resumo) : null,
+      x.resumo ? h("div", { style: { fontSize: 13, color: "#3D352C", lineHeight: 1.45, marginTop: 8 } }, x.resumo) : null,
       x.liberacao ? h(Secao, { t: "Liberação" }, h("div", { style: { fontSize: 13.5, fontWeight: 700, color: x.liberacao === "nao_liberado" ? VERM : x.liberacao === "liberado" ? VERDE : AMBAR } }, rotulo(LIBS, x.liberacao)), x.atividades ? h("div", { style: { fontSize: 12.5, color: CINZA, marginTop: 2 } }, x.atividades) : null) : null,
-      x.restricoes.length ? h(Secao, { t: "Restrições e cuidados" }, x.restricoes.map((r, i) => h("div", { key: i, style: { fontSize: 13, color: "#7C2D12", background: "#FFF7ED", borderRadius: 8, padding: "6px 10px", marginBottom: 4 } }, r))) : null,
-      x.exames.length ? h(Secao, { t: "Resultados" }, h("div", { style: { border: "1px solid #F1F5F9", borderRadius: 10, overflow: "hidden" } }, x.exames.map((e, i) => h("div", { key: i, style: { display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 10px", borderTop: i ? "1px solid #F1F5F9" : "none", background: e.fora ? "#FEF2F2" : "#fff" } },
+      x.restricoes.length ? h(Secao, { t: "Restrições e cuidados" }, x.restricoes.map((r, i) => h("div", { key: i, style: { fontSize: 13, color: "#7C2D12", background: "#F8ECE4", borderRadius: 8, padding: "6px 10px", marginBottom: 4 } }, r))) : null,
+      x.exames.length ? h(Secao, { t: "Resultados" }, h("div", { style: { border: "1px solid #EFEAE3", borderRadius: 10, overflow: "hidden" } }, x.exames.map((e, i) => h("div", { key: i, style: { display: "flex", justifyContent: "space-between", gap: 8, padding: "7px 10px", borderTop: i ? "1px solid #EFEAE3" : "none", background: e.fora ? "#FEF2F2" : "#fff" } },
         h("div", { style: { minWidth: 0 } }, h("div", { style: { fontSize: 13, fontWeight: 700, color: ESC } }, e.nome), e.referencia ? h("div", { style: { fontSize: 11, color: CINZA2 } }, "Ref.: " + e.referencia) : null),
         h("div", { style: { fontSize: 13.5, fontWeight: 800, color: e.fora ? VERM : ESC, whiteSpace: "nowrap" } }, e.valor + (e.unidade ? " " + e.unidade : "")))))) : null,
       x.medicamentos.length ? h(Secao, { t: "Medicamentos" }, x.medicamentos.map((m, i) => h("div", { key: i, style: { fontSize: 13, color: ESC, marginBottom: 3 } }, h("b", null, m.nome), [m.dose, m.posologia].filter(Boolean).length ? " · " + [m.dose, m.posologia].filter(Boolean).join(" · ") : ""))) : null,
-      x.conclusao ? h(Secao, { t: "Conclusão do laudo" }, h("div", { style: { fontSize: 13, color: "#334155", lineHeight: 1.45 } }, x.conclusao)) : null,
-      x.observacoes ? h(Secao, { t: "Observações" }, h("div", { style: { fontSize: 13, color: "#334155", lineHeight: 1.45 } }, x.observacoes)) : null);
+      x.conclusao ? h(Secao, { t: "Conclusão do laudo" }, h("div", { style: { fontSize: 13, color: "#3D352C", lineHeight: 1.45 } }, x.conclusao)) : null,
+      x.observacoes ? h(Secao, { t: "Observações" }, h("div", { style: { fontSize: 13, color: "#3D352C", lineHeight: 1.45 } }, x.observacoes)) : null);
   };
-  const Registro = ({ d }) => h("div", { style: { fontSize: 11.5, color: CINZA2, marginTop: 10, lineHeight: 1.5, borderTop: "1px solid #F1F5F9", paddingTop: 8 } },
+  const Registro = ({ d }) => h("div", { style: { fontSize: 11.5, color: CINZA2, marginTop: 10, lineHeight: 1.5, borderTop: "1px solid #EFEAE3", paddingTop: 8 } },
     "Enviado " + (d.origem === "aluno" ? "pelo aluno" : "pelo professor") + (d.enviadoEm ? " em " + dhBR(d.enviadoEm) : ""),
     d.conferidoEm ? h("br", null) : null,
     d.conferidoEm ? "Conferido em " + dhBR(d.conferidoEm) + (d.corrigido ? " · com correções" : " · sem correções") : null);
@@ -239,7 +239,7 @@
       h("div", { style: card({ marginTop: 10 }) },
         h("div", { style: { fontSize: 14, fontWeight: 800, color: ESC } }, "Resultados"),
         !x.exames.length ? h("div", { style: { fontSize: 12.5, color: CINZA2, marginTop: 4 } }, "Nenhum resultado lido.") : null,
-        x.exames.map((e, i) => h("div", { key: i, style: { borderTop: "1px solid #F1F5F9", padding: "8px 0", marginTop: i ? 0 : 6 } },
+        x.exames.map((e, i) => h("div", { key: i, style: { borderTop: "1px solid #EFEAE3", padding: "8px 0", marginTop: i ? 0 : 6 } },
           h("div", { style: { display: "flex", gap: 6 } }, h("input", { value: e.nome, placeholder: "Exame", "aria-label": "Nome do exame", onChange: (ev) => setLista("exames", i, { nome: ev.target.value }), style: inp({ ...mini, flex: 2 }) }), xis(() => tirar("exames", i))),
           h("div", { style: { display: "flex", gap: 6, marginTop: 6 } },
             h("input", { value: e.valor, placeholder: "Valor", "aria-label": "Valor", onChange: (ev) => setLista("exames", i, { valor: ev.target.value }), style: inp({ ...mini, flex: 1 }) }),
@@ -262,7 +262,7 @@
         mais(() => porNa("medicamentos", { nome: "", dose: "", posologia: "" }), "+ Medicamento"),
         h("label", { style: { display: "block" } }, h("span", { style: rot }, "Conclusão do laudo"), h("textarea", { value: x.conclusao, rows: 2, onChange: (e) => set("conclusao", e.target.value), style: inp({ height: "auto", padding: "8px 10px", resize: "vertical" }) })),
         h("label", { style: { display: "block" } }, h("span", { style: rot }, "Observações"), h("textarea", { value: x.observacoes, rows: 2, onChange: (e) => set("observacoes", e.target.value), style: inp({ height: "auto", padding: "8px 10px", resize: "vertical" }) }))),
-      h("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", background: "#FFF7ED", border: "1.5px solid #FED7AA", borderRadius: 14, padding: "10px 12px", marginTop: 12, fontSize: 12.5, color: "#7C2D12", lineHeight: 1.4 } },
+      h("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", background: "#F8ECE4", border: "1.5px solid #EBCFBE", borderRadius: 14, padding: "10px 12px", marginTop: 12, fontSize: 12.5, color: "#7C2D12", lineHeight: 1.4 } },
         "Ao confirmar, só os dados ficam salvos. O arquivo é apagado e não dá para voltar a ele."),
       erro ? h("div", { style: { fontSize: 13, color: VERM, marginTop: 10, textAlign: "center" } }, erro) : null,
       h("button", { type: "button", disabled: salvando, onClick: () => onConfirmar(limparEdicao(x)), style: btnPri({ marginTop: 12, opacity: salvando ? 0.6 : 1 }) }, salvando ? "Salvando..." : "Confirmar e salvar"),
@@ -419,7 +419,7 @@
       h("div", { style: { fontSize: 12, color: CINZA, textAlign: "center", margin: "6px 0 12px" } }, "Foto (até 6 páginas) ou PDF. O app lê, você confere e o arquivo não fica salvo."),
       erro ? h("div", { style: { fontSize: 13, color: VERM, marginBottom: 10, textAlign: "center" } }, erro) : null,
       alertas.map(({ d, s }) => h("div", { key: "a" + d.id, style: { background: s.fundo, borderRadius: 12, padding: "9px 12px", marginBottom: 8, fontSize: 12.5, color: s.cor, fontWeight: 700 } }, (normal(d.dados).titulo || "Documento") + ": " + s.txt.toLowerCase())),
-      pend.map((d) => h("div", { key: d.id, style: card({ border: "1.5px solid #FED7AA", marginBottom: 10 }) },
+      pend.map((d) => h("div", { key: d.id, style: card({ border: "1.5px solid #EBCFBE", marginBottom: 10 }) },
         h("div", { style: { fontSize: 13, fontWeight: 800, color: LAR_TXT } }, "Enviado pelo aluno · aguardando sua conferência"),
         h("div", { style: { fontSize: 14, fontWeight: 700, color: ESC, marginTop: 4 } }, normal(d.lidoIA).titulo || "Documento"),
         h("div", { style: { fontSize: 12, color: CINZA, marginTop: 2 } }, "Enviado em " + dhBR(d.enviadoEm)),
@@ -441,10 +441,10 @@
         recusando === d.id ? h(Recusa, { salvando, onEnviar: (m) => recusar(d, m), onCancelar: () => setRecusando(null) }) : h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginTop: 8 } },
           h("button", { type: "button", onClick: () => setRecusando(d.id), style: btnSec() }, "Recusar"),
           h("button", { type: "button", onClick: () => excluir(d), style: btnSec({ color: VERM }) }, "Excluir")))),
-      antigos.length ? h("div", { style: card({ marginBottom: 10, background: "#F8FAFC" }) },
+      antigos.length ? h("div", { style: card({ marginBottom: 10, background: "#FBF8F4" }) },
         h("div", { style: { fontSize: 13.5, fontWeight: 800, color: ESC } }, "Anexos antigos (" + antigos.length + ")"),
         h("div", { style: { fontSize: 12, color: CINZA, margin: "2px 0 8px" } }, "Escaneie cada um. Depois do seu OK, o anexo some e ficam só os dados."),
-        antigos.map((d, i) => h("div", { key: d.id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "8px 0", borderTop: i ? "1px solid #E2E8F0" : "none" } },
+        antigos.map((d, i) => h("div", { key: d.id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "8px 0", borderTop: i ? "1px solid #E6DED2" : "none" } },
           h("div", { style: { minWidth: 0 } }, h("div", { style: { fontSize: 13.5, fontWeight: 700, color: ESC, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, d.label || d.fileName || "Documento"), h("div", { style: { fontSize: 11.5, color: CINZA2 } }, dBR(d.date))),
           h("button", { type: "button", disabled: !!lendo, onClick: () => ler(doLegado(d), { legadoId: d.id, enviadoEm: d.date ? d.date + "T12:00:00" : new Date().toISOString() }), style: { flexShrink: 0, height: 36, padding: "0 14px", borderRadius: 18, border: "1.5px solid " + LAR, background: "#fff", color: LAR_TXT, fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, lendo === d.id ? "Lendo..." : "Escanear")))) : null,
       docs === null ? h("div", { style: { fontSize: 13, color: CINZA2, padding: 8 } }, "Carregando...") : null,
@@ -472,16 +472,16 @@
       }),
       recusados.length ? h("div", { style: { marginTop: 6, marginBottom: 10 } },
         h("div", { style: { fontSize: 13, fontWeight: 800, color: ESC, margin: "6px 2px 8px" } }, "Recusados"),
-        h("div", { style: card({ padding: "2px 14px" }) }, recusados.map((d, i) => h("div", { key: d.id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 0", borderTop: i ? "1px solid #F1F5F9" : "none" } },
+        h("div", { style: card({ padding: "2px 14px" }) }, recusados.map((d, i) => h("div", { key: d.id, style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 0", borderTop: i ? "1px solid #EFEAE3" : "none" } },
           h("div", { style: { minWidth: 0 } },
             h("div", { style: { fontSize: 13.5, fontWeight: 700, color: ESC } }, d.titulo || "Documento"),
             h("div", { style: { fontSize: 11.5, color: CINZA } }, "Enviado em " + dhBR(d.enviadoEm) + " · " + (d.motivo || "recusado"))),
           h("button", { type: "button", onClick: () => excluir(d), style: btnSec({ height: 34, padding: "0 12px", fontSize: 12.5, color: VERM, flexShrink: 0 }) }, "Excluir"))))) : null,
       evol.length ? h("div", { style: { marginTop: 6 } },
         h("div", { style: { fontSize: 13, fontWeight: 800, color: ESC, margin: "6px 2px 8px" } }, "Evolução dos exames"),
-        h("div", { style: card({ padding: "4px 14px" }) }, evol.map((g, i) => h("div", { key: g.nome, style: { padding: "9px 0", borderTop: i ? "1px solid #F1F5F9" : "none" } },
+        h("div", { style: card({ padding: "4px 14px" }) }, evol.map((g, i) => h("div", { key: g.nome, style: { padding: "9px 0", borderTop: i ? "1px solid #EFEAE3" : "none" } },
           h("div", { style: { fontSize: 13.5, fontWeight: 800, color: ESC, marginBottom: 4 } }, g.nome),
-          h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, g.pts.map((p, k) => h("span", { key: k, style: { fontSize: 12, borderRadius: 8, padding: "4px 8px", background: p.fora ? "#FEE2E2" : "#F1F5F9", color: p.fora ? VERM : ESC } }, (p.dt ? p.dt.slice(5, 7) + "/" + p.dt.slice(2, 4) + ": " : "") , h("b", null, p.valor), p.unidade ? " " + p.unidade : ""))))))) : null);
+          h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, g.pts.map((p, k) => h("span", { key: k, style: { fontSize: 12, borderRadius: 8, padding: "4px 8px", background: p.fora ? "#FEE2E2" : "#EFEAE3", color: p.fora ? VERM : ESC } }, (p.dt ? p.dt.slice(5, 7) + "/" + p.dt.slice(2, 4) + ": " : "") , h("b", null, p.valor), p.unidade ? " " + p.unidade : ""))))))) : null);
   };
 
   // ---------------- APP DO ALUNO ----------------
@@ -525,23 +525,23 @@
     };
     const lista = (docs || []).slice().sort((a, b) => String(b.enviadoEm || "").localeCompare(String(a.enviadoEm || "")));
     return h("div", { style: { marginBottom: 18 } },
-      h("div", { style: { fontWeight: 800, fontSize: 20, color: ESC, marginBottom: 4 } }, "Meus exames e documentos"),
+      h("div", { style: { fontWeight: 700, fontSize: 18, color: ESC, marginBottom: 4 } }, "Meus exames e documentos"),
       h("div", { style: { fontSize: 13, color: CINZA, marginBottom: 10, lineHeight: 1.4 } }, "Envie exames, atestados e liberações do seu médico. O professor confere e guarda as informações."),
       h("div", { style: card({ display: "flex", flexDirection: "column", gap: 10 }) },
-        h("label", { style: { display: "flex", gap: 10, alignItems: "flex-start", fontSize: 12.5, color: "#334155", lineHeight: 1.4, cursor: "pointer" } },
+        h("label", { style: { display: "flex", gap: 10, alignItems: "flex-start", fontSize: 12.5, color: "#3D352C", lineHeight: 1.4, cursor: "pointer" } },
           h("input", { type: "checkbox", checked: aceite, onChange: (e) => {
             setAceite(e.target.checked);
             setErro("");
           }, style: { marginTop: 2, width: 18, height: 18, flexShrink: 0 } }),
           "Autorizo o envio deste documento de saúde ao meu professor, para uso no meu acompanhamento."),
-        h(Escolher, { id: "lv-doc-aluno-" + studentId, rotuloBtn: etapa || "Enviar foto ou PDF", ocupado: !!etapa || !aceite, onArquivos: enviar, estilo: !aceite ? { background: "#CBD5E1" } : null }),
-        h("div", { style: { fontSize: 12, color: "#7C2D12", background: "#FFF7ED", borderRadius: 10, padding: "8px 10px", lineHeight: 1.4 } }, "Guarde o documento original com você. O app salva só as informações, não o arquivo."),
+        h(Escolher, { id: "lv-doc-aluno-" + studentId, rotuloBtn: etapa || "Enviar foto ou PDF", ocupado: !!etapa || !aceite, onArquivos: enviar, estilo: !aceite ? { background: "#D8CEC2" } : null }),
+        h("div", { style: { fontSize: 12, color: "#7C2D12", background: "#F8ECE4", borderRadius: 10, padding: "8px 10px", lineHeight: 1.4 } }, "Guarde o documento original com você. O app salva só as informações, não o arquivo."),
         erro ? h("div", { style: { fontSize: 13, color: VERM, textAlign: "center" } }, erro) : null,
         ok ? h("div", { style: { fontSize: 13, color: VERDE, textAlign: "center", fontWeight: 700 } }, "Enviado. O professor vai conferir.") : null),
       lista.length ? h("div", { style: card({ padding: "2px 14px", marginTop: 10 }) }, lista.map((d, i) => {
         const x = normal(d.status === "conferido" ? d.dados : d.lidoIA);
         const recus = d.status === "recusado";
-        return h("div", { key: d.id, style: { padding: "10px 0", borderTop: i ? "1px solid #F1F5F9" : "none" } },
+        return h("div", { key: d.id, style: { padding: "10px 0", borderTop: i ? "1px solid #EFEAE3" : "none" } },
           h("div", { style: { display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" } },
             h("div", { style: { minWidth: 0 } },
               h("div", { style: { fontSize: 14, fontWeight: 700, color: ESC } }, (recus ? d.titulo : x.titulo) || "Documento"),

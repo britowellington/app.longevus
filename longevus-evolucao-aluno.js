@@ -5,7 +5,7 @@
   const h = React.createElement;
   const SUPA_URL = "https://jpduxfbigcdxmtcozqpp.supabase.co";
   const SUPA_KEY = "sb_publishable_VZSgcxu5ps3eR9UAjuRr4Q_B65WTx_h";
-  const LAR = "#FF5603", LAR_TXT = "#C2410C", ESC = "#0f172a", CINZA = "#64748b", BORDA = "#e2e8f0";
+  const LAR = "#FF5603", LAR_TXT = "#B85C38", ESC = "#1C1812", CINZA = "#7A6B5F", BORDA = "#E6DED2";
   const VERDE = "#15803d", VERM = "#B91C1C";
 
   const card = (extra) => ({ background: "#fff", border: "1.5px solid " + BORDA, borderRadius: 16, padding: "14px", marginBottom: 10, ...extra || {} });
@@ -75,12 +75,12 @@
       segs.map((g) => {
         const cx = Math.max(24, Math.min(W - 24, (x(g.i) + x(g.i + 1)) / 2)), cy = Math.min(y(pts[g.i].v), y(pts[g.i + 1].v)) - 16;
         const txt = (g.pct > 0 ? "+" : g.pct < 0 ? "−" : "") + Math.abs(g.pct) + "%";
-        const cor = g.pct > 0 ? [VERDE, "#DCFCE7"] : g.pct < 0 ? [VERM, "#FEE2E2"] : ["#475569", "#F1F5F9"];
+        const cor = g.pct > 0 ? [VERDE, "#DCFCE7"] : g.pct < 0 ? [VERM, "#FEE2E2"] : ["#5C5046", "#EFEAE3"];
         const lw = txt.length * 7 + 12;
         return h("g", { key: "s" + g.i }, h("rect", { x: cx - lw / 2, y: Math.max(1, cy - 10), width: lw, height: 18, rx: 9, fill: cor[1] }), h("text", { x: cx, y: Math.max(1, cy - 10) + 13, textAnchor: "middle", fontSize: 11, fontWeight: 700, fill: cor[0] }, txt));
       }));
   };
-  const Selo = ({ txt, bom }) => h("span", { style: { fontSize: 12, fontWeight: 800, borderRadius: 99, padding: "3px 9px", background: bom === null ? "#F1F5F9" : bom ? "#DCFCE7" : "#FEE2E2", color: bom === null ? "#475569" : bom ? VERDE : VERM, flexShrink: 0 } }, txt);
+  const Selo = ({ txt, bom }) => h("span", { style: { fontSize: 12, fontWeight: 800, borderRadius: 99, padding: "3px 9px", background: bom === null ? "#EFEAE3" : bom ? "#DCFCE7" : "#FEE2E2", color: bom === null ? "#5C5046" : bom ? VERDE : VERM, flexShrink: 0 } }, txt);
 
   // Cartão de evolução: início x atual
   const CartaoEvol = ({ titulo, unidade, pts, menorMelhor, casas, detalhe }) => {
@@ -110,11 +110,11 @@
             const d = p.v - ant.v, pc = pctDe(ant.v, p.v);
             lado = d === 0 ? h("span", { style: { fontSize: 12, color: CINZA } }, "manteve") : h("span", { style: { fontSize: 12, fontWeight: 700, color: d > 0 ? VERDE : VERM } }, (d > 0 ? "+" : "−") + fmt(Math.abs(d)) + " " + unidade + " · " + (pc > 0 ? "+" : "−") + Math.abs(pc) + "%");
           }
-          return h("div", { key: p.d + k, style: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, color: ESC, padding: "6px 0", borderTop: "1px solid #F1F5F9" } }, h("span", null, dm(p.d) + " · ", h("b", null, fmt(p.v) + " " + unidade)), lado);
+          return h("div", { key: p.d + k, style: { display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 13, color: ESC, padding: "6px 0", borderTop: "1px solid #EFEAE3" } }, h("span", null, dm(p.d) + " · ", h("b", null, fmt(p.v) + " " + unidade)), lado);
         }),
         pts.length > 4 ? h("button", { type: "button", onClick: () => setTodos(!todos), style: { background: "transparent", border: "none", padding: "6px 0 0", fontSize: 12.5, fontWeight: 800, color: LAR_TXT, cursor: "pointer", fontFamily: "inherit" } }, todos ? "Ver menos" : "Ver todos (" + pts.length + ")") : null) : null);
   };
-  const Aviso = ({ txt }) => h("div", { style: card({ background: "#FFF7ED", border: "1.5px solid #FED7AA", fontSize: 12.5, color: "#7C2D12", lineHeight: 1.45 }) }, txt);
+  const Aviso = ({ txt }) => h("div", { style: card({ background: "#F8ECE4", border: "1.5px solid #EBCFBE", fontSize: 12.5, color: "#7C2D12", lineHeight: 1.45 }) }, txt);
 
   // Exercícios de referência (⭐) do programa atual; se o atual não tiver, de todos os programas
   const carregarBench = async (studentId) => {
@@ -171,7 +171,7 @@
         vivo = false;
       };
     }, [studentId]);
-    if (itens === null) return h("div", { style: { fontSize: 13, color: "#94a3b8", padding: "8px 2px" } }, "Carregando...");
+    if (itens === null) return h("div", { style: { fontSize: 13, color: "#A0928A", padding: "8px 2px" } }, "Carregando...");
     if (!itens.length) return h(Aviso, { txt: "Seu professor ainda vai escolher os exercícios de referência da sua força. Quando escolher, a evolução da carga aparece aqui." });
     const com = itens.filter((i) => i.pts.length), sem = itens.filter((i) => !i.pts.length);
     return h("div", null,
@@ -180,7 +180,7 @@
       sem.length ? h("div", { style: card({ padding: "10px 14px" }) },
         h("div", { style: { fontSize: 12.5, fontWeight: 800, color: ESC, marginBottom: 4 } }, "Ainda sem carga registrada"),
         sem.map((i) => h("div", { key: i.id, style: { fontSize: 13, color: CINZA, padding: "3px 0" } }, i.nome)),
-        h("div", { style: { fontSize: 11.5, color: "#94a3b8", marginTop: 4 } }, "Registre a carga no treino para começar a acompanhar.")) : null);
+        h("div", { style: { fontSize: 11.5, color: "#A0928A", marginTop: 4 } }, "Registre a carga no treino para começar a acompanhar.")) : null);
   };
 
   // ---------------- TESTES DA AVALIAÇÃO FUNCIONAL ----------------
@@ -244,10 +244,10 @@
     return h("div", { style: { marginBottom: 18 } },
       h("div", { style: { fontWeight: 800, fontSize: 17, color: ESC, marginBottom: 4 } }, "O que o aluno vê na Evolução"),
       h("div", { style: { fontSize: 12.5, color: CINZA, marginBottom: 10 } }, "No automático, cada aba segue a regra ao lado. Use Mostrar ou Ocultar só para as exceções."),
-      h("div", { style: card({ padding: "4px 14px" }) }, ABAS.map((a, i) => h("div", { key: a[0], style: { padding: "10px 0", borderTop: i ? "1px solid #F1F5F9" : "none" } },
+      h("div", { style: card({ padding: "4px 14px" }) }, ABAS.map((a, i) => h("div", { key: a[0], style: { padding: "10px 0", borderTop: i ? "1px solid #EFEAE3" : "none" } },
         h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 } },
           h("div", null, h("div", { style: { fontSize: 14, fontWeight: 800, color: ESC } }, a[1]), h("div", { style: { fontSize: 11.5, color: CINZA } }, "Automático: " + a[2])),
-          h("span", { style: { fontSize: 11.5, fontWeight: 800, color: vis.indexOf(a[0]) >= 0 ? VERDE : "#94a3b8", flexShrink: 0 } }, disp === null && (a[0] === "forca" || a[0] === "aval") && (cfg[a[0]] || "auto") === "auto" ? "..." : vis.indexOf(a[0]) >= 0 ? "Visível" : "Oculta")),
+          h("span", { style: { fontSize: 11.5, fontWeight: 800, color: vis.indexOf(a[0]) >= 0 ? VERDE : "#A0928A", flexShrink: 0 } }, disp === null && (a[0] === "forca" || a[0] === "aval") && (cfg[a[0]] || "auto") === "auto" ? "..." : vis.indexOf(a[0]) >= 0 ? "Visível" : "Oculta")),
         h("div", { style: { display: "flex", gap: 6, marginTop: 8 } }, op(a[0], "auto", "Automático"), op(a[0], "mostrar", "Mostrar"), op(a[0], "ocultar", "Ocultar"))))));
   };
 
