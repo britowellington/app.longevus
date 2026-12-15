@@ -11,96 +11,94 @@
 <meta property="og:url" content="https://britowellington.github.io/app.longevus/wellington-brito-planos-v5.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Public+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root{
-    --ink:#161513;
-    --paper:#FFFFFF;
-    --orange:#F0661C;
-    --orange-deep:#D4550F;
-    --orange-txt:#B8440A;
-    --line: rgba(22,21,19,0.14);
-    --muted:#5C5952;
-  }
-  *{box-sizing:border-box; margin:0; padding:0;}
-  body{
-    background:var(--paper);
-    color:var(--ink);
-    font-family:'Public Sans', sans-serif;
-    line-height:1.55;
-    -webkit-font-smoothing:antialiased;
-  }
-  .serif{ font-family:'Fraunces', serif; }
-  .wrap{ max-width:1100px; margin:0 auto; padding:0 24px; }
+  :root{ --fundo:#FBF8F4; --card:#FFFFFF; --tinta:#1C1812; --texto:#5C5046; --terra:#B85C38; --terra-esc:#9C4A2B; --laranja:#FF5603; --linha:#E6DED2; --areia:#F8ECE4; }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{ background:var(--fundo); color:var(--tinta); font-family:'Manrope',system-ui,sans-serif; font-size:17px; line-height:1.55; -webkit-font-smoothing:antialiased; }
+  .serif{ font-family:'Cormorant Garamond',Georgia,serif; font-weight:600; letter-spacing:-.01em; }
+  .wrap{ max-width:948px; margin:0 auto; padding:0 24px; }
 
-  /* HEADER */
-  header{ padding:44px 0 6px; text-align:center; }
-  header img{ width:150px; height:auto; margin:0 auto 4px; display:block; }
-  .cred{ font-size:14px; color:var(--muted); letter-spacing:0.03em; }
+  header{ padding:28px 0 22px; text-align:center; }
+  header img{ width:112px; height:auto; margin:0 auto 2px; display:block; }
+  .cred{ font-size:13px; color:var(--texto); }
 
-  /* TITLE */
-  .title-block{ text-align:center; padding:40px 0 52px; }
-  .title-block h1{ font-size:clamp(28px,3.6vw,40px); font-weight:500; color:var(--ink); margin-bottom:10px; }
-  .title-block p{ color:var(--muted); font-size:18px; }
+  .capa{ display:grid; grid-template-columns:1fr 1fr; background:var(--card); border:1px solid var(--linha); border-radius:22px; overflow:hidden; }
+  .capa img{ width:100%; height:100%; min-height:320px; object-fit:cover; object-position:30% center; display:block; }
+  .capa div{ padding:48px 44px; align-self:center; }
+  .capa h1{ font-size:46px; line-height:1.05; text-wrap:balance; }
+  .capa p{ color:var(--texto); font-size:18px; margin-top:16px; }
 
-  /* PLANS */
-  main.wrap{ padding-bottom:64px; }
-  .planos{ display:grid; grid-template-columns:repeat(2,1fr); gap:24px; max-width:860px; margin:0 auto; }
-  .plano{ border:1px solid var(--line); border-radius:6px; padding:32px 28px; display:flex; flex-direction:column; }
-  .plano h2{ font-size:32px; font-weight:500; line-height:1.15; }
-  .plano .freq{ font-size:19px; font-weight:700; color:var(--orange-txt); margin-top:4px; }
-  .plano .para{ font-size:16px; color:var(--muted); margin-top:6px; }
-  .duracoes{ border:0; margin:24px 0; display:grid; gap:12px; }
-  .duracoes legend{ font-size:16px; font-weight:600; margin-bottom:12px; }
-  .opcao{ display:flex; align-items:center; gap:12px; padding:16px; border:1.5px solid var(--line); border-radius:6px; cursor:pointer; }
-  .opcao:has(input:checked){ border-color:var(--orange); background:#FEF4EE; }
-  .opcao:has(input:focus-visible){ outline:3px solid var(--ink); outline-offset:2px; }
-  .opcao input{ width:22px; height:22px; accent-color:var(--orange-deep); flex-shrink:0; }
-  .opcao .nome{ flex:1; font-size:18px; font-weight:700; line-height:1.3; }
-  .opcao small{ display:block; font-size:15px; font-weight:400; color:var(--muted); }
-  .opcao small.bonus{ color:var(--orange-txt); font-weight:600; }
-  .opcao .valor{ text-align:right; white-space:nowrap; font-family:'Fraunces',serif; font-size:26px; font-weight:500; line-height:1.15; }
-  .opcao .valor small{ font-family:'Public Sans',sans-serif; }
-  .btn{ margin-top:auto; text-align:center; padding:17px 14px; font-size:17px; font-weight:700; border-radius:6px; background:var(--orange); color:var(--ink); text-decoration:none; transition:background .2s ease; }
-  .btn:hover{ background:#FF7A33; }
-  .btn:focus-visible{ outline:3px solid var(--ink); outline-offset:2px; }
-  .economia{ max-width:860px; margin:24px auto 0; text-align:center; font-size:17px; }
+  main.wrap{ padding-bottom:72px; }
+  .secao{ text-align:center; margin:60px 0 28px; }
+  .secao h2{ font-size:38px; line-height:1.1; }
+  .secao p{ color:var(--texto); margin-top:6px; }
 
-  .bloco{ max-width:860px; margin:56px auto 0; }
-  .bloco h2{ font-size:26px; font-weight:500; margin-bottom:16px; }
-  .bloco ul{ list-style:none; display:grid; grid-template-columns:repeat(2,1fr); gap:12px 28px; }
-  .bloco li{ font-size:17px; padding-left:28px; position:relative; }
-  .bloco li.forte{ color:var(--muted); margin-bottom:8px; }
-  .bloco li.forte b{ display:block; color:var(--ink); font-size:18px; }
-  .bloco .sub{ font-size:17px; color:var(--muted); margin:-8px 0 24px; }
+  .planos{ display:grid; grid-template-columns:1fr 1fr; gap:22px; }
+  .plano{ background:var(--card); border:1px solid var(--linha); border-radius:22px; padding:32px 28px 28px; display:flex; flex-direction:column; box-shadow:0 14px 34px -22px rgba(92,60,36,.35); }
+  .plano h2{ font-size:40px; line-height:1; }
+  .plano .freq{ font-size:19px; font-weight:700; color:var(--terra-esc); margin-top:8px; }
+  .plano .para{ font-size:16px; color:var(--texto); margin-top:4px; }
+  .duracoes{ border:0; margin:22px 0 24px; display:grid; gap:12px; }
+  .duracoes legend{ font-size:16px; font-weight:700; margin-bottom:12px; }
+  .opcao{ display:flex; align-items:center; gap:12px; padding:16px; border:1.5px solid var(--linha); border-radius:14px; cursor:pointer; transition:border-color .2s, background .2s; }
+  .opcao:has(input:checked){ border-color:var(--terra); background:var(--areia); }
+  .opcao:has(input:focus-visible){ outline:3px solid var(--tinta); outline-offset:2px; }
+  .opcao input{ width:22px; height:22px; accent-color:var(--terra); flex-shrink:0; }
+  .opcao .nome{ flex:1; font-size:18px; font-weight:700; line-height:1.35; }
+  .opcao small{ display:block; font-size:15px; font-weight:500; color:var(--texto); }
+  .opcao small.bonus{ color:var(--terra-esc); font-weight:700; }
+  .opcao .valor{ text-align:right; white-space:nowrap; font-size:23px; font-weight:800; line-height:1.2; letter-spacing:-.02em; }
+  .opcao .valor small{ letter-spacing:0; }
+  .btn{ margin-top:auto; text-align:center; padding:17px 14px; font-size:19px; font-weight:800; border-radius:14px; background:var(--laranja); color:#fff; text-decoration:none; transition:background .2s; }
+  .btn:hover{ background:#E64D00; }
+  .btn:focus-visible{ outline:3px solid var(--tinta); outline-offset:2px; }
+  .economia{ margin-top:24px; text-align:center; }
+
+  .bloco{ margin-top:68px; }
+  .bloco h2{ font-size:38px; line-height:1.1; margin-bottom:20px; text-wrap:balance; }
+  .bloco .sub{ color:var(--texto); margin:-10px 0 28px; }
+  .bloco li b{ display:block; color:var(--tinta); font-size:19px; font-weight:800; }
+  .bloco li{ color:var(--texto); }
+
+  .so-anual{ background:var(--terra-esc); color:#fff; border-radius:22px; padding:36px 36px 34px; margin-top:36px; }
+  .so-anual ul{ list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:24px 40px; }
+  .so-anual li{ color:#FBEDE5; border-top:1px solid rgba(255,255,255,.35); padding-top:16px; }
+  .so-anual li b{ color:#fff; }
+
   .passos{ list-style:none; counter-reset:passo; }
-  .bloco .passos li{ counter-increment:passo; padding:5px 0 26px 60px; color:var(--muted); }
-  .bloco .passos li b{ display:block; color:var(--ink); font-size:19px; }
-  .bloco .passos li::before{ content:counter(passo); left:0; top:0; width:40px; height:40px; border:0; border-radius:50%; transform:none; background:var(--orange); color:var(--ink); font-size:18px; font-weight:700; line-height:40px; text-align:center; }
-  .bloco .passos li:not(:last-child)::after{ content:''; position:absolute; left:19px; top:46px; bottom:6px; width:2px; background:var(--line); }
-  .bloco .passos li:last-child{ padding-bottom:0; }
-  .so-anual{ background:#FEF4EE; border:1.5px solid var(--orange); border-radius:6px; padding:26px 28px 18px; margin-top:32px; }
-  .bloco li::before{ content:''; position:absolute; left:3px; top:6px; width:7px; height:12px; border:solid var(--orange-deep); border-width:0 2.5px 2.5px 0; transform:rotate(45deg); }
-  .bloco dl{ border-top:1px solid var(--line); }
-  .bloco dl div{ display:grid; grid-template-columns:210px 1fr; gap:4px 24px; padding:16px 0; border-bottom:1px solid var(--line); font-size:17px; }
-  .bloco dt{ font-weight:700; }
-  .bloco dd{ color:var(--muted); }
+  .passos li{ counter-increment:passo; position:relative; padding:6px 0 28px 64px; }
+  .passos li::before{ content:counter(passo); position:absolute; left:0; top:0; width:42px; height:42px; border-radius:50%; background:var(--areia); color:var(--terra-esc); font-size:18px; font-weight:800; line-height:42px; text-align:center; }
+  .passos li:not(:last-child)::after{ content:''; position:absolute; left:20px; top:48px; bottom:6px; width:2px; background:var(--linha); }
+  .passos li:last-child{ padding-bottom:0; }
+
+  .bloco dl{ background:var(--card); border:1px solid var(--linha); border-radius:22px; padding:8px 28px; }
+  .bloco dl div{ display:grid; grid-template-columns:210px 1fr; gap:4px 24px; padding:18px 0; }
+  .bloco dl div + div{ border-top:1px solid var(--linha); }
+  .bloco dt{ font-weight:800; }
+  .bloco dd{ color:var(--texto); }
+
+  footer{ text-align:center; padding:28px 16px 40px; font-size:15px; line-height:2; color:var(--texto); border-top:1px solid var(--linha); }
+  footer a{ color:var(--texto); display:inline-flex; align-items:center; gap:6px; vertical-align:middle; }
+  footer a:hover{ color:var(--terra-esc); }
 
   @media (max-width:760px){
-    .planos, .bloco ul, .bloco dl div{ grid-template-columns:1fr; }
-    .plano{ padding:26px 18px; }
-    .so-anual{ padding:24px 18px 14px; }
-    .title-block{ padding:26px 24px 30px; }
-    .opcao{ padding:15px 13px; }
+    .wrap{ padding:0 18px; }
+    .capa, .planos, .so-anual ul, .bloco dl div{ grid-template-columns:1fr; }
+    .capa img{ min-height:0; height:auto; aspect-ratio:16/10; }
+    .capa div{ padding:24px 22px 28px; }
+    .capa h1{ font-size:37px; }
+    .capa p{ font-size:17px; margin-top:12px; }
+    .secao{ margin:44px 0 22px; }
+    .secao h2, .bloco h2{ font-size:34px; }
+    .plano{ padding:26px 18px 20px; }
+    .opcao{ padding:15px 13px; gap:11px; }
+    .so-anual{ padding:28px 22px; }
+    .bloco{ margin-top:56px; }
+    .so-anual.bloco{ margin-top:30px; }
+    .bloco dl{ padding:6px 20px; }
   }
-
-  footer{
-    text-align:center; padding:30px 16px 40px; font-size:15px; line-height:2; color:var(--muted);
-    border-top:1px solid var(--line);
-  }
-  footer a{ color:var(--muted); display:inline-flex; align-items:center; gap:6px; vertical-align:middle; }
-  footer a:hover{ color:var(--orange); }
-  footer svg{ display:inline-block; }
+  @media (prefers-reduced-motion:reduce){ *{ transition:none !important; } }
 </style>
 </head>
 <body>
@@ -110,12 +108,19 @@
   <div class="cred">CREF 089836-G/SP</div>
 </header>
 
-<div class="title-block wrap">
-  <h1 class="serif">Planos de treino presencial</h1>
-  <p>Primeiro, quantas vezes por semana. Depois, por quanto tempo.</p>
-</div>
-
 <main class="wrap">
+  <div class="capa">
+    <img src="foto-treino-hoje.jpg" alt="Wellington orientando uma aluna em um exercício de força" width="1000" height="500">
+    <div>
+      <h1 class="serif">Treino presencial para viver com autonomia</h1>
+      <p>Força, equilíbrio e memória trabalhados juntos, comigo do seu lado em cada exercício.</p>
+    </div>
+  </div>
+
+  <div class="secao">
+    <h2 class="serif">Escolha o seu plano</h2>
+    <p>Primeiro, quantas vezes por semana. Depois, por quanto tempo.</p>
+  </div>
   <div class="planos">
     <section class="plano" data-plano="Essencial" data-freq="2x por semana">
       <h2 class="serif">Essencial</h2>
