@@ -2577,6 +2577,7 @@
         React.createElement("span", { style: { fontSize: 12, color: "#A0928A" } }, "  caminhada, bike...")),
       React.createElement("span", { style: { flexShrink: 0, color: "#FF8A3D", fontWeight: 800, fontSize: 13 } }, "Registrar ›")) : null), enxuto ? React.createElement("div", { style: { flex: "1 0 auto", display: "flex", flexDirection: "column", gap: 14, padding: "14px 16px 22px" } },
       c50 && LC ? React.createElement(LC.Lembrete, { c50, margem: "0", onClick: () => onIr && onIr("programacao") }) : null,
+      window.LongevusFiscalAluno ? React.createElement(window.LongevusFiscalAluno.Card, { studentId }) : null,
       React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 } },
         cardClaro(l360 && l360.ativo && !l360.bloqueado
           ? { rot: "Calorias hoje", onClick: () => onIr && onIr("alimentacao"), corpo: !d ? React.createElement("span", { style: { fontSize: 14, color: "#7A6B5F" } }, "Carregando...") : React.createElement(React.Fragment, null,

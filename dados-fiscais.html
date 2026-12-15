@@ -40,11 +40,13 @@
   .centro .ic{width:72px;height:72px;border-radius:36px;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
   .centro h2{margin:0 0 8px;font-size:22px;font-weight:800}
   .centro p{margin:0;font-size:16px;line-height:1.5;color:#475569}
+  .voltar{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-10px 0 8px;color:#fff;font-size:16px;font-weight:600;text-decoration:none}
   .oculto{display:none!important}
 </style>
 </head>
 <body>
 <header>
+  <a class="voltar oculto" id="voltar" href="aluno.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>Voltar ao app</a>
   <div class="marca">Longevus</div>
   <h1>Dados para nota fiscal</h1>
   <p id="sub">A nota sai no nome de quem paga o plano.</p>
@@ -57,6 +59,7 @@
     <div class="ic" id="fimIc"></div>
     <h2 id="fimTit"></h2>
     <p id="fimTxt"></p>
+    <a class="btn oculto" id="fimVoltar" href="aluno.html" style="margin-top:24px">Voltar ao início</a>
   </div>
 
   <form id="form" class="oculto" novalidate>
@@ -267,6 +270,7 @@
     });
   });
 
+  if (new URLSearchParams(location.search).get("app") === "1") { $("voltar").classList.remove("oculto"); $("fimVoltar").classList.remove("oculto"); }
   if (new URLSearchParams(location.search).get("p") === "1") setQuem("outro");
   if (!token) { fim("x", MSG.invalido[0], MSG.invalido[1]); return; }
   rpc("rpc_fiscal_convite_info", { p_token: token }).then(function (r) {

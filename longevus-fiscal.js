@@ -62,7 +62,7 @@
     },
     async carregarConvites() {
       try {
-        const r = await fetch(supaUrl() + "/rest/v1/fiscal_convites?select=token,student_id,created_at,expires_at,used_at&order=created_at.desc", { headers: await authHeaders() });
+        const r = await fetch(supaUrl() + "/rest/v1/fiscal_convites?select=token,student_id,created_at,expires_at,used_at&origem=eq.link&order=created_at.desc", { headers: await authHeaders() });
         const rows = r.ok ? await r.json() : [];
         const m = {};
         rows.forEach((c) => { if (!m[c.student_id]) m[c.student_id] = c; });
