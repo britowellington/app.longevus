@@ -2061,7 +2061,7 @@
     (checkins || []).forEach((c) => {
       if (c.source === "cardio_separado") {
         const mC = nutriNum(c.cardioMin);
-        add(c.date, { rotulo: "Cardio" + (mC ? " · " + Math.round(mC) + " min" : "") + (c.cardioKcalFonte === "relogio" ? " · relógio" : ""), kcal: cardioKcalDe(c), semDuracao: !mC, tipo: "treino" });
+        add(c.date, { rotulo: "Cardio" + (mC ? " · " + Math.round(mC) + " min" : "") + (c.cardioKcalFonte === "relogio" ? " · relógio" : ""), kcal: cardioKcalDe(c), min: mC, semDuracao: !mC, tipo: "treino" });
         return;
       }
       const presencial0 = c.source === "professor_presencial";
@@ -2070,14 +2070,14 @@
       const min = nutriNum(c.duracao), met = ENERGIA_MET_ESFORCO[c.esforco] || 4;
       const presencial = c.source === "professor_presencial";
       const relM = c.musculacaoKcalFonte === "relogio" && nutriNum(c.musculacaoKcal) > 0;
-      add(c.date, { rotulo: (presencial ? "Treino presencial" : "Treino") + (min ? " · " + Math.round(min) + " min" : "") + (relM ? " · relógio" : ""), kcal: relM ? Math.round(nutriNum(c.musculacaoKcal)) : energiaKcal(met, peso, min), semDuracao: !min && !relM, tipo: "treino" });
-      if (nutriNum(c.cardioMin) && cardioKcalDe(c)) add(c.date, { rotulo: "Cardio do treino · " + Math.round(nutriNum(c.cardioMin)) + " min" + (c.cardioKcalFonte === "relogio" ? " · relógio" : ""), kcal: cardioKcalDe(c), tipo: "treino" });
+      add(c.date, { rotulo: (presencial ? "Treino presencial" : "Treino") + (min ? " · " + Math.round(min) + " min" : "") + (relM ? " · relógio" : ""), kcal: relM ? Math.round(nutriNum(c.musculacaoKcal)) : energiaKcal(met, peso, min), min, semDuracao: !min && !relM, tipo: "treino" });
+      if (nutriNum(c.cardioMin) && cardioKcalDe(c)) add(c.date, { rotulo: "Cardio do treino · " + Math.round(nutriNum(c.cardioMin)) + " min" + (c.cardioKcalFonte === "relogio" ? " · relógio" : ""), kcal: cardioKcalDe(c), min: nutriNum(c.cardioMin), tipo: "treino" });
     });
     (atividades || []).forEach((a) => {
       const def = (a.modalidade ? null : ENERGIA_ATIVIDADES.find((x) => x[0] === a.tipo)) || [a.tipo, a.rotulo || "Atividade", nutriNum(a.met) || 4];
       const minA = Math.round(nutriNum(a.minutos));
       const doRelogio = a.fonte === "relogio" && nutriNum(a.kcal) > 0;
-      add(a.date, { id: a.id, rotulo: def[1] + (minA ? " · " + minA + " min" : "") + (doRelogio ? " · relógio" : ""), kcal: doRelogio ? Math.round(nutriNum(a.kcal)) : energiaKcal(def[2], peso, minA), tipo: "extra" });
+      add(a.date, { id: a.id, rotulo: def[1] + (minA ? " · " + minA + " min" : "") + (doRelogio ? " · relógio" : ""), kcal: doRelogio ? Math.round(nutriNum(a.kcal)) : energiaKcal(def[2], peso, minA), min: minA, tipo: "extra" });
     });
     return porDia;
   };
@@ -2438,10 +2438,168 @@
         cards.length ? cards.map(item) : React.createElement("div", { style: { fontSize: 13.5, color: "#7A6B5F", background: "#FDFCFA", border: "none", boxShadow: "0 1px 2px rgba(28,24,18,0.04), 0 10px 28px rgba(28,24,18,0.07)", borderRadius: 16, padding: 16, marginBottom: 10 } }, "Por enquanto, seu plano é o treino com o seu personal.")),
       V && V.Carrossel ? React.createElement("div", { style: { marginTop: 12 } }, React.createElement(V.Carrossel, { ownerId, studentId, studentData, l360, mente, onIr, profNome, profWhats, semIndique: true })) : null);
   };
-  const InicioTopo = ({ firstName, treinoHojeLabel, semTreino, onIrTreino, onLogout, onIr, studentId, studentData, l360, mente, ownerId, profNome, profWhats, onAtividadeExtra, enxuto, onExtras }) => {
+  // Semana clicável do Início: um toque no dia abre o que o aluno fez naquela data.
+  const DIA_ESFORCO = { 1: "Leve", 2: "Leve a moderado", 3: "Moderado", 4: "Moderado a intenso", 5: "Intenso" };
+  const DIA_IC = {
+    halter: ["M6 7v10", "M3 9.5v5", "M18 7v10", "M21 9.5v5", "M6 12h12"],
+    cardio: ["M20.8 5.6a5.5 5.5 0 0 0-7.8 0L12 6.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.8 8.8-8.8a5.5 5.5 0 0 0 0-7.8z"],
+    extra: ["M13 2.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z", "M9 21l2.5-6 3 2.5V21", "M12.5 8l-1 7", "M7 12l1.5-3 4-1 2.5 3 3 1"],
+    pulso: ["M3 12h4l3-8 4 16 3-8h4"],
+    recado: ["M21 12a8 8 0 0 1-8 8H4l2-3a8 8 0 1 1 15-5z"],
+    historico: ["M3 12a9 9 0 1 0 3-6.7", "M3 4v5h5", "M12 8v4l3 2"]
+  };
+  const diaSvg = (ds, cor, tam, esp) => React.createElement("svg", { width: tam, height: tam, viewBox: "0 0 24 24", fill: "none", stroke: cor, strokeWidth: esp || 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, ds.map((d, k) => React.createElement("path", { key: k, d })));
+  const DIA_CARD = { background: "#FDFCFA", borderRadius: 20, boxShadow: "0 1px 2px rgba(28,24,18,0.04), 0 10px 28px rgba(28,24,18,0.07)", boxSizing: "border-box" };
+  const FaixaSemana = ({ semana, hoje, feitos, extras, sel, onDia }) => React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 2 } }, semana.map((dd) => {
+    const feito = !!(feitos && feitos[dd]), extra = !!(extras && extras[dd]), soExtra = !feito && extra, ehHoje = dd === hoje, futuro = dd > hoje, on = dd === sel;
+    const dt = prData(dd);
+    const aro = soExtra || (!feito && ehHoje);
+    return React.createElement("button", { key: dd, type: "button", disabled: futuro, onClick: () => onDia(dd), "aria-current": on ? "date" : undefined, "aria-label": PR_SEMANA_LONGA[dt.getDay()] + ", dia " + dt.getDate() + (futuro ? "" : feito ? ", treino feito" + (extra ? " e atividade extra" : "") : soExtra ? ", atividade extra" : ehHoje ? ", hoje" : ", sem registro"), style: { border: "none", background: on ? "#F6E6DC" : "transparent", borderRadius: 14, padding: "7px 0", cursor: futuro ? "default" : "pointer", fontFamily: "inherit", display: "flex", flexDirection: "column", alignItems: "center", gap: 5, minWidth: 0, opacity: futuro ? 0.55 : 1, WebkitTapHighlightColor: "transparent" } },
+      React.createElement("span", { style: { position: "relative", width: 34, height: 34, borderRadius: 17, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", background: feito ? "#B85C38" : aro ? "transparent" : on ? "#E3D3C7" : "#EDE8E0", border: aro ? "2px solid #B85C38" : "none" } },
+        feito ? diaSvg(["M6 12.5l4 4 8-9"], "#fff", 18, 2.8) : soExtra ? diaSvg(DIA_IC.pulso, "#B85C38", 16, 2.6) : ehHoje ? React.createElement("span", { style: { width: 6, height: 6, borderRadius: 3, background: "#B85C38" } }) : null,
+        feito && extra ? React.createElement("span", { style: { position: "absolute", right: -2, bottom: -1, width: 11, height: 11, borderRadius: 6, background: "#FDBA74", border: "2px solid #FDFCFA", boxSizing: "border-box" } }) : null),
+      React.createElement("span", { style: { fontSize: 12.5, fontWeight: on ? 800 : 600, color: on ? "#1C1812" : "#7A6B5F", whiteSpace: "nowrap" } }, "DSTQQSS"[dt.getDay()] + " " + dt.getDate()));
+  }));
+  const DiaTela = ({ dia, onDia, onVoltar, onHistorico, semana, hoje, info, studentId, profNome, dados }) => {
+    const [reg, setReg] = useState(null);
+    const [erro, setErro] = useState(false);
+    const [vez, setVez] = useState(0);
+    const rolo = useRef(null);
+    useEffect(() => {
+      let vivo = true;
+      setErro(false);
+      (async () => {
+        try {
+          const h = await nutriApi.headers();
+          const sid = encodeURIComponent(studentId);
+          const [r1, r2] = await Promise.all([
+            fetch(SUPA_URL + "/rest/v1/sessions?select=data&student_id=eq." + sid + "&data->>date=gte." + semana[0] + "&data->>date=lte." + semana[6] + "&limit=200", { headers: h }),
+            fetch(SUPA_URL + "/rest/v1/programs?select=id,oculto:data->ocultoAluno,comigo:data->treinosComigo,nomesTreinos:data->nomesTreinos&student_id=eq." + sid, { headers: h })
+          ]);
+          if (!r1.ok) throw new Error("sessions");
+          const sessoes = ((await r1.json()) || []).map((x) => x.data).filter((x) => x && x.date && x.source !== "cardio_separado").sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
+          const progs = {};
+          if (r2.ok) ((await r2.json()) || []).forEach((p) => { progs[p.id] = p; });
+          if (vivo) setReg({ sessoes, progs });
+        } catch (e) {
+          if (vivo) setErro(true);
+        }
+      })();
+      return () => { vivo = false; };
+    }, [studentId, semana[0], vez]);
+    useEffect(() => {
+      window.addEventListener("lv-nav", onVoltar);
+      return () => window.removeEventListener("lv-nav", onVoltar);
+    }, []);
+    useEffect(() => { if (rolo.current) rolo.current.scrollTop = 0; }, [dia]);
+    const D = dados || {};
+    const prof = String(profNome || "").trim().split(" ")[0] || "seu personal";
+    const dt = prData(dia);
+    const nomeDia = PR_SEMANA_LONGA[dt.getDay()] + (dt.getDay() > 0 && dt.getDay() < 6 ? "-feira" : "");
+    const cks = ((info && info.ck) || []).filter((c) => c.date === dia);
+    const ats = ((info && info.at) || []).filter((a) => a.date === dia);
+    const pos = cks.filter((c) => c.source !== "cardio_separado");
+    const presMin = pos.some((c) => c.source === "professor_presencial" && nutriNum(c.duracao));
+    const alunoMin = pos.some((c) => c.source !== "professor_presencial" && nutriNum(c.duracao));
+    // mesma regra do gasto do dia: presencial e check-in do aluno no mesmo dia não contam duas vezes
+    const posVale = pos.filter((c) => c.source === "professor_presencial" ? nutriNum(c.duracao) || !alunoMin : !presMin);
+    const gasto = energiaExercicio(cks, ats, info && info.peso)[dia];
+    const kcal = gasto ? Math.round(gasto.kcal) : 0;
+    const minutos = gasto ? Math.round(gasto.itens.reduce((t, i) => t + (nutriNum(i.min) || 0), 0)) : 0;
+    const esf = (posVale.filter((c) => DIA_ESFORCO[c.esforco]).pop() || {}).esforco;
+    const sess = reg ? reg.sessoes.filter((s) => s.date === dia) : [];
+    const musc = sess.filter((s) => s.treinoKey && s.source !== "atividade_extra");
+    const ativs = sess.filter((s) => s.source === "atividade_extra" && !s.treinoPronto && nutriNum(s.completedEx));
+    const cardios = cks.filter((c) => c.source === "cardio_separado" || posVale.indexOf(c) >= 0 && nutriNum(c.cardioMin));
+    const recados = sess.filter((s) => s.comentarioProf && !s.comentarioProfPrivado).map((s) => s.comentarioProf);
+    const nomeT = (s) => {
+      const p = reg && reg.progs[s.programId];
+      return D.nomeTreino ? D.nomeTreino(p || null, s.treinoKey) : "Treino " + s.treinoKey;
+    };
+    // treino marcado como "Comigo" ou de programa oculto: o aluno vê que treinou, sem a lista de exercícios
+    const reservado = (s) => {
+      const p = reg && reg.progs[s.programId];
+      if (p) return p.oculto === true || Array.isArray(p.comigo) && p.comigo.indexOf(s.treinoKey) >= 0;
+      return s.source === "professor_presencial";
+    };
+    const exerciciosDe = (s) => {
+      if (s.exercicios && s.exercicios.length) return s.exercicios;
+      const pg = D.prog && D.prog.id === s.programId && D.prog.prescricao && D.prog.prescricao[s.blocoKey] && D.prog.prescricao[s.blocoKey][s.treinoKey];
+      if (!pg) return Object.values(s.cargas || {}).map((c) => ({ nome: c.nome, carga: c.carga }));
+      const l = [];
+      ["inicial", "principal", "final"].forEach((g) => (pg[g] || []).forEach((y, k) => {
+        if (!y || y.isCognitivo || y.exId === "cognitivo") return;
+        const c = (s.cargas || {})[g + "-" + k];
+        l.push({ nome: D.nomeEx && D.nomeEx(y.exId) || c && c.nome || "Exercício", series: y.series || "", reps: y.reps || "", carga: c ? c.carga : "" });
+      }));
+      return l;
+    };
+    const txtEx = (x) => [x.series ? x.series + (String(x.series) === "1" ? " série" : " séries") : null, x.reps ? /^[\d\s\-–a]+$/.test(String(x.reps)) ? x.reps + " repetições" : x.reps : null].filter(Boolean).join(" · ");
+    const txtCarga = (c) => /[a-z]/i.test(String(c)) ? String(c) : c + " kg";
+    const titulo = (ic, rot, nome) => React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 11 } },
+      React.createElement("span", { style: { width: 40, height: 40, borderRadius: 12, background: "#F6E6DC", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, diaSvg(ic, "#B85C38", 21)),
+      React.createElement("div", { style: { flex: 1, minWidth: 0 } },
+        React.createElement("div", { style: { fontSize: 12.5, fontWeight: 700, color: "#B85C38" } }, rot),
+        React.createElement("div", { style: { fontSize: 16.5, fontWeight: 800, lineHeight: 1.25 } }, nome)));
+    const simples = (k, ic, rot, nome, linha) => React.createElement("div", { key: k, style: { ...DIA_CARD, padding: "15px 16px" } }, titulo(ic, rot, nome), linha ? React.createElement("div", { style: { fontSize: 14.5, lineHeight: 1.4, color: "#7A6B5F", padding: "8px 0 0 51px" } }, linha) : null);
+    const cartaoTreino = (s, i) => {
+      if (reservado(s)) return simples("m" + i, DIA_IC.halter, "Treino presencial", "Treino com " + prof, "Você fez este treino acompanhado.");
+      const exs = exerciciosDe(s);
+      return React.createElement("div", { key: "m" + i, style: { ...DIA_CARD, padding: "15px 16px 7px" } },
+        React.createElement("div", { style: { paddingBottom: 12 } }, titulo(DIA_IC.halter, s.source === "professor_presencial" ? "Treino presencial" : "Musculação", nomeT(s))),
+        exs.length ? exs.map((x, k) => React.createElement("div", { key: k, style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "9px 0", borderTop: "1px solid #EDE8E0" } },
+          React.createElement("div", { style: { minWidth: 0 } },
+            React.createElement("div", { style: { fontSize: 15, fontWeight: 700, lineHeight: 1.3 } }, x.nome || "Exercício"),
+            txtEx(x) ? React.createElement("div", { style: { fontSize: 13.5, color: "#7A6B5F" } }, txtEx(x)) : null),
+          x.feito === false ? React.createElement("div", { style: { fontSize: 13.5, fontWeight: 600, color: "#7A6B5F", whiteSpace: "nowrap" } }, "Não feito")
+            : x.carga ? React.createElement("div", { style: { fontSize: 16, fontWeight: 800, whiteSpace: "nowrap" } }, txtCarga(x.carga)) : null))
+          : React.createElement("div", { style: { fontSize: 14, color: "#7A6B5F", padding: "10px 0 8px", borderTop: "1px solid #EDE8E0" } }, "Os exercícios não foram detalhados neste registro."));
+    };
+    const cartaoCardio = (c, i) => {
+      const erg = c.cardioErgo || c.cardio && c.cardio.ergo;
+      const min = Math.round(nutriNum(c.cardioMin) || nutriNum(c.cardio && c.cardio.min) || 0);
+      const k = Math.round(nutriNum(c.cardioKcal) || 0);
+      return simples("c" + i, DIA_IC.cardio, "Cardio", erg && D.nomeErgo && D.nomeErgo(erg) || "Cardio", [min ? min + " min" : null, k ? c.cardioKcalFonte === "relogio" ? k + " kcal (relógio)" : "cerca de " + k + " kcal" : null, c.cardioFcMedia ? "FC média " + c.cardioFcMedia : null].filter(Boolean).join(" · "));
+    };
+    const cartaoExtra = (a, i) => {
+      const def = ENERGIA_ATIVIDADES.find((x) => x[0] === a.tipo);
+      const it = gasto && gasto.itens.find((x) => x.tipo === "extra" && x.id === a.id);
+      const min = Math.round(nutriNum(a.minutos) || 0), k = it ? Math.round(it.kcal) : 0;
+      return simples("x" + i, DIA_IC.extra, "Atividade extra", a.rotulo || def && def[1] || "Atividade", [min ? min + " min" : null, k ? a.fonte === "relogio" ? k + " kcal (relógio)" : "cerca de " + k + " kcal" : null].filter(Boolean).join(" · "));
+    };
+    const blocos = reg ? [].concat(
+      musc.map(cartaoTreino),
+      !musc.length && posVale.length ? [simples("ck", DIA_IC.halter, "Treino feito", posVale[0].source === "professor_presencial" ? "Treino com " + prof : posVale[0].treinoKey && D.nomeTreino ? D.nomeTreino(D.prog, posVale[0].treinoKey) : "Treino", "Os exercícios não foram detalhados neste registro.")] : [],
+      cardios.map(cartaoCardio),
+      ats.map(cartaoExtra),
+      ativs.map((s, i) => simples("a" + i, DIA_IC.extra, "Atividade", s.titulo || "Atividade do programa", s.completedEx + " de " + (s.totalEx || s.completedEx) + " exercícios")),
+      recados.map((t, i) => React.createElement("div", { key: "r" + i, style: { borderRadius: 20, background: "#F6E6DC", padding: "14px 16px", display: "flex", gap: 11 } }, diaSvg(DIA_IC.recado, "#B85C38", 21),
+        React.createElement("div", { style: { minWidth: 0 } }, React.createElement("div", { style: { fontSize: 13.5, fontWeight: 800, color: "#8F4325" } }, "Recado de " + prof), React.createElement("div", { style: { fontSize: 15, lineHeight: 1.4, whiteSpace: "pre-line", overflowWrap: "anywhere" } }, t))))
+    ) : [];
+    const resumo = [minutos ? [minutos + " min", "de movimento"] : null, kcal ? [nutriFmt(kcal) + " kcal", "gastas"] : null, esf ? [DIA_ESFORCO[esf], "esforço"] : null].filter(Boolean);
+    const aviso = (t, sub, acao) => React.createElement("div", { style: { ...DIA_CARD, padding: "28px 22px", textAlign: "center" } }, React.createElement("div", { style: { fontSize: 18, fontWeight: 800 } }, t), sub ? React.createElement("div", { style: { fontSize: 15, lineHeight: 1.45, color: "#7A6B5F", paddingTop: 6 } }, sub) : null, acao || null);
+    const tela = React.createElement("div", { ref: rolo, role: "dialog", "aria-label": "O que você fez em " + nomeDia, style: { position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 300, background: "#F7F3EE", color: "#1C1812", overflowY: "auto", overscrollBehavior: "contain", fontFamily: "Manrope, 'DM Sans', sans-serif" } },
+      React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 13, padding: "calc(18px + env(safe-area-inset-top)) 16px calc(90px + env(safe-area-inset-bottom))", maxWidth: 560, margin: "0 auto", boxSizing: "border-box" } },
+        React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 12 } },
+          React.createElement("button", { type: "button", onClick: onVoltar, style: { display: "flex", alignItems: "center", gap: 4, height: 44, padding: "0 15px 0 9px", borderRadius: 22, border: "none", background: "#FDFCFA", boxShadow: "0 3px 10px rgba(28,24,18,0.08)", color: "#1C1812", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer", flexShrink: 0 } }, diaSvg(["M15 6l-6 6 6 6"], "#1C1812", 19, 2.4), "Voltar"),
+          React.createElement("div", { style: { minWidth: 0 } },
+            React.createElement("div", { style: { fontFamily: SERIF, fontSize: 28, fontWeight: 600, lineHeight: 1.05 } }, nomeDia),
+            React.createElement("div", { style: { fontSize: 13.5, color: "#7A6B5F" } }, (dia === hoje ? "Hoje, " : "") + dt.getDate() + " de " + PR_MESES[dt.getMonth()]))),
+        React.createElement("div", { style: { ...DIA_CARD, padding: 8 } }, React.createElement(FaixaSemana, { semana, hoje, feitos: info && info.feitos, extras: info && info.extras, sel: dia, onDia })),
+        erro ? aviso("Não consegui carregar este dia", "Confira a internet e tente de novo.", React.createElement("button", { type: "button", onClick: () => setVez(vez + 1), style: { marginTop: 14, height: 46, padding: "0 22px", border: "none", borderRadius: 14, background: "#B85C38", color: "#fff", fontFamily: "inherit", fontSize: 15.5, fontWeight: 700, cursor: "pointer" } }, "Tentar de novo"))
+          : !reg || !info ? aviso("Carregando...")
+          : React.createElement(React.Fragment, null,
+            blocos.length && resumo.length ? React.createElement("div", { style: { ...DIA_CARD, padding: "13px 8px", display: "grid", gridTemplateColumns: "repeat(" + resumo.length + ", minmax(0, 1fr))", alignItems: "center" } }, resumo.map((r, i) => React.createElement("div", { key: i, style: { textAlign: "center", borderLeft: i ? "1px solid #EDE8E0" : "none", padding: "0 3px" } },
+              React.createElement("div", { style: { fontSize: r[0].length > 9 ? 14.5 : 18, fontWeight: 800, lineHeight: 1.2 } }, r[0]), React.createElement("div", { style: { fontSize: 13, color: "#7A6B5F" } }, r[1])))) : null,
+            blocos.length ? blocos : dia === hoje ? aviso("Nada registrado hoje ainda", "Quando você terminar um treino ou registrar uma atividade, aparece aqui.") : aviso("Nenhum registro neste dia", "Descansar também faz parte do treino. Toque em outro dia para ver o que você fez.")),
+        onHistorico ? React.createElement("button", { type: "button", onClick: onHistorico, style: { height: 48, borderRadius: 15, border: "1.5px solid #D9CFC3", background: "transparent", color: "#1C1812", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, flexShrink: 0 } }, diaSvg(DIA_IC.historico, "#1C1812", 19), "Ver histórico completo") : null));
+    return window.ReactDOM && window.ReactDOM.createPortal ? window.ReactDOM.createPortal(tela, document.body) : tela;
+  };
+  const InicioTopo = ({ firstName, treinoHojeLabel, semTreino, onIrTreino, onLogout, onIr, studentId, studentData, l360, mente, ownerId, profNome, profWhats, onAtividadeExtra, enxuto, onExtras, onHistorico, dadosDia }) => {
     const [info, setInfo] = useState(null);
     const [menu, setMenu] = useState(false);
     const [conta, setConta] = useState(false);
+    const [diaAberto, setDiaAberto] = useState(null);
     const hoje = nutriHoje();
     const dHoje = prData(hoje);
     const seg = nutriDiaMais(hoje, -((dHoje.getDay() + 6) % 7));
@@ -2483,7 +2641,7 @@
         const ultFunc = (fontes.aval || []).filter((a) => a && a.date).sort((a, b) => String(a.date).localeCompare(String(b.date))).pop() || null;
         const aval = ultBio && (!ultFunc || String(ultBio.date) >= String(ultFunc.date)) ? { tipo: "bio", date: ultBio.date, base: (ultBio.relatorio && ultBio.relatorio.inicioJornada) || ultBio.date, gordura: antroNum(ultBio.bio.gordura), musculo: antroNum(ultBio.bio.mmePct) } : ultFunc ? { tipo: "funcional", date: ultFunc.date } : null;
         const pesoDevido = !!(window.LongevusPeso && window.LongevusPeso.devido((fontes.aval && fontes.aval.pesosTodos) || [], studentData));
-        setInfo({ dia, feitos, extras, comp, temMeta: !!dia.meta, obj: prObjetivo(m), aval, pesoDevido });
+        setInfo({ dia, feitos, extras, ck: ck || [], at: at || [], peso: eBase.peso, comp, temMeta: !!dia.meta, obj: prObjetivo(m), aval, pesoDevido });
       })();
       return () => {
         vivo = false;
@@ -2569,7 +2727,13 @@
         HERO.sub ? React.createElement("span", { style: { display: "block", fontSize: 11.5, color: "#FFF1EA", marginTop: 1 } }, HERO.sub) : null,
         HERO.barra !== null && HERO.barra !== undefined ? React.createElement("span", { style: { display: "block", height: 5, borderRadius: 3, background: "rgba(255,255,255,0.3)", marginTop: 7, overflow: "hidden" } }, React.createElement("span", { style: { display: "block", width: HERO.barra + "%", height: 5, borderRadius: 3, background: "#fff" } })) : null),
       React.createElement("span", { "aria-hidden": "true", style: { width: 40, height: 40, borderRadius: 20, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } },
-        HERO.ic ? React.createElement("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: PR.laranjaTxt, strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round" }, HERO.ic.map((dd, k) => React.createElement("path", { key: k, d: dd }))) : React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: PR.laranjaTxt }, React.createElement("path", { d: "M8 5v14l11-7z" })))) : /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onIrTreino, style: { width: "100%", textAlign: "left", border: "none", cursor: "pointer", fontFamily: "inherit", background: "linear-gradient(135deg, #FF5603 0%, #FF7A3D 100%)", borderRadius: 16, padding: "10px 11px 10px 14px", display: "flex", alignItems: "center", gap: 12 } }, /* @__PURE__ */ React.createElement("span", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.12em", color: "#FFE4D6" } }, semTreino ? "SEU PROGRAMA" : "TREINO DE HOJE"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 19, fontWeight: 800, color: "#fff", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, semTreino ? "Em preparação" : treinoHojeLabel || "Seu treino"), /* @__PURE__ */ (semTreino ? React.createElement("span", { style: { display: "block", fontSize: 11.5, color: "#FFF1EA", marginTop: 1 } }, "Seu personal está montando seu treino") : null)), /* @__PURE__ */ React.createElement("span", { "aria-hidden": "true", style: { width: 40, height: 40, borderRadius: 20, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: PR.laranjaTxt }, /* @__PURE__ */ React.createElement("path", { d: "M8 5v14l11-7z" })))), info && info.pesoDevido && window.LongevusPeso && onIr ? React.createElement(window.LongevusPeso.LembreteAluno, { onIr: () => onIr("avaliacao") }) : null, window.LongevusCompartilhar ? React.createElement(window.LongevusCompartilhar.Aluno, null) : null, principal !== "treino" ? null : /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 } }, /* @__PURE__ */ React.createElement("div", { style: { order: 2, textAlign: "right", fontSize: 11, color: K.sub, lineHeight: 1.25 } }, React.createElement("b", { style: { display: "block", fontSize: enxuto ? 17 : 15, color: K.tx } }, nSoExtra ? nAtivos : nTreinos), nSoExtra ? (nAtivos === 1 ? "dia ativo na semana" : "dias ativos na semana") : (nTreinos === 1 ? "treino na semana" : "treinos na semana"), nSoExtra ? React.createElement("span", { style: { display: "block", fontSize: 10, color: "#A0928A", marginTop: 1 } }, nTreinos + (nTreinos === 1 ? " treino + " : " treinos + ") + nSoExtra + (nSoExtra === 1 ? " extra" : " extras")) : null), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: enxuto ? 9 : 7 } }, semana.map((dd) => {
+        HERO.ic ? React.createElement("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: PR.laranjaTxt, strokeWidth: 2.2, strokeLinecap: "round", strokeLinejoin: "round" }, HERO.ic.map((dd, k) => React.createElement("path", { key: k, d: dd }))) : React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: PR.laranjaTxt }, React.createElement("path", { d: "M8 5v14l11-7z" })))) : /* @__PURE__ */ React.createElement("button", { type: "button", onClick: onIrTreino, style: { width: "100%", textAlign: "left", border: "none", cursor: "pointer", fontFamily: "inherit", background: "linear-gradient(135deg, #FF5603 0%, #FF7A3D 100%)", borderRadius: 16, padding: "10px 11px 10px 14px", display: "flex", alignItems: "center", gap: 12 } }, /* @__PURE__ */ React.createElement("span", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 10.5, fontWeight: 700, letterSpacing: "0.12em", color: "#FFE4D6" } }, semTreino ? "SEU PROGRAMA" : "TREINO DE HOJE"), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 19, fontWeight: 800, color: "#fff", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, semTreino ? "Em preparação" : treinoHojeLabel || "Seu treino"), /* @__PURE__ */ (semTreino ? React.createElement("span", { style: { display: "block", fontSize: 11.5, color: "#FFF1EA", marginTop: 1 } }, "Seu personal está montando seu treino") : null)), /* @__PURE__ */ React.createElement("span", { "aria-hidden": "true", style: { width: 40, height: 40, borderRadius: 20, background: "#fff", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, /* @__PURE__ */ React.createElement("svg", { width: "16", height: "16", viewBox: "0 0 24 24", fill: PR.laranjaTxt }, /* @__PURE__ */ React.createElement("path", { d: "M8 5v14l11-7z" })))), info && info.pesoDevido && window.LongevusPeso && onIr ? React.createElement(window.LongevusPeso.LembreteAluno, { onIr: () => onIr("avaliacao") }) : null, window.LongevusCompartilhar ? React.createElement(window.LongevusCompartilhar.Aluno, null) : null, principal !== "treino" ? null : enxuto ? React.createElement("div", { style: { ...DIA_CARD, padding: "13px 10px 12px", marginTop: 3 } },
+      React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, padding: "0 6px 5px" } },
+        React.createElement("span", { style: { fontSize: 16, fontWeight: 800 } }, "Sua semana"),
+        React.createElement("span", { style: { fontSize: 13.5, color: K.sub, whiteSpace: "nowrap" } }, React.createElement("b", { style: { color: K.tx } }, nTreinos), nTreinos === 1 ? " treino" : " treinos", nSoExtra ? " + " + nSoExtra + (nSoExtra === 1 ? " extra" : " extras") : "")),
+      React.createElement(FaixaSemana, { semana, hoje, feitos: info && info.feitos, extras: info && info.extras, onDia: setDiaAberto }),
+      React.createElement("div", { style: { textAlign: "center", fontSize: 13, color: K.sub, paddingTop: 6 } }, "Toque em um dia para ver o que você fez"),
+      diaAberto ? React.createElement(DiaTela, { dia: diaAberto, onDia: setDiaAberto, onVoltar: () => setDiaAberto(null), onHistorico, semana, hoje, info, studentId, profNome, dados: dadosDia }) : null) : /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 } }, /* @__PURE__ */ React.createElement("div", { style: { order: 2, textAlign: "right", fontSize: 11, color: K.sub, lineHeight: 1.25 } }, React.createElement("b", { style: { display: "block", fontSize: enxuto ? 17 : 15, color: K.tx } }, nSoExtra ? nAtivos : nTreinos), nSoExtra ? (nAtivos === 1 ? "dia ativo na semana" : "dias ativos na semana") : (nTreinos === 1 ? "treino na semana" : "treinos na semana"), nSoExtra ? React.createElement("span", { style: { display: "block", fontSize: 10, color: "#A0928A", marginTop: 1 } }, nTreinos + (nTreinos === 1 ? " treino + " : " treinos + ") + nSoExtra + (nSoExtra === 1 ? " extra" : " extras")) : null), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: enxuto ? 9 : 7 } }, semana.map((dd) => {
       const feito = info && info.feitos[dd], extra = !!(info && info.extras && info.extras[dd]), soExtra = !feito && extra, ehHoje = dd === hoje;
       return /* @__PURE__ */ React.createElement("div", { key: dd, style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 3 } }, /* @__PURE__ */ React.createElement("div", { style: {
         width: enxuto ? 30 : 24,
