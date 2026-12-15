@@ -712,6 +712,9 @@
     const hist = (regs || []).slice().reverse();
     return h("div", { style: { marginBottom: 18 } },
       h("div", { style: { fontWeight: 800, fontSize: 17, color: ESC, marginBottom: 10 } }, "Peso e acompanhamento"),
+      pend.map((r) => h("div", { key: r.id, style: card({ border: "1.5px solid #EBCFBE", marginBottom: 10 }) },
+        h("div", { style: { fontSize: 13, fontWeight: 800, color: LAR_TXT, marginBottom: 6 } }, "Aguardando sua conferência"),
+        h(Conferir, { rec: { ...r, studentId: st.id }, ant: ultimoAprovado(regs, r.studentId, r.date, r.id), onFeito: () => recarregar() }))),
       regs ? h(MetaCard, { st, setStudents, regs, antroL }) : null,
       h("div", { style: card({ display: "flex", flexDirection: "column", gap: 10, marginBottom: 10 }) },
         h("div", { style: { fontSize: 13, color: CINZA, fontWeight: 700 } }, "Frequência de acompanhamento"),
@@ -720,9 +723,6 @@
       h("div", { style: { background: "#F8ECE4", border: "1.5px solid #EBCFBE", borderRadius: 14, padding: "10px 12px", fontSize: 13, color: "#8F4426", lineHeight: 1.4, marginBottom: 10 } },
         h("b", null, emUso ? "Peso em uso: " + kg(emUso.v) + " kg" : "Sem peso registrado ainda"), emUso ? " (" + dm(emUso.date) + ")" : "", h("br", null),
         "Vale para Calorias, TMB, meta de água e metas da avaliação." + (pend.length ? " A prévia entra quando você aprovar." : "")),
-      pend.map((r) => h("div", { key: r.id, style: card({ border: "1.5px solid #EBCFBE", marginBottom: 10 }) },
-        h("div", { style: { fontSize: 13, fontWeight: 800, color: LAR_TXT, marginBottom: 6 } }, "Aguardando sua conferência"),
-        h(Conferir, { rec: { ...r, studentId: st.id }, ant: ultimoAprovado(regs, r.studentId, r.date, r.id), onFeito: () => recarregar() }))),
       h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", margin: "4px 2px 8px" } },
         h("div", { style: { fontSize: 13, fontWeight: 800, color: ESC } }, "Histórico de peso"),
         h("button", { type: "button", onClick: () => {

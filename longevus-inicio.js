@@ -143,17 +143,16 @@
     const aprovar = [
       { k: "cad", t: "Cadastros para aprovar", n: (pendenciasLogin || []).length, go: () => ir("vincular") },
       { k: "q", t: "Questionários para revisar", n: pendingQCount || 0, go: () => ir("questionarios") },
-      { k: "peso", t: "Pesos para conferir", n: pesoIds.length, go: () => {
-        setAberto(null);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      } },
       { k: "doc", t: "Documentos para conferir", n: docsPend.filter((r) => porId[r.studentId]).length, go: () => {
         setAberto(null);
         if (docIds.length === 1) nav("studentDetail", { studentId: docIds[0], initialTab: "doc" });
         else ir("students");
       } },
       { k: "bio", t: "Bioimpedância para conferir", n: (bioIds || []).length, go: () => bioIds.length === 1 ? abrirAluno(bioIds[0]) : ir("students") }
-    ].concat(cancel.filter((r) => porId[r.student_id]).map((r) => ({ k: "cn" + r.id, t: "Cancelamento: " + nome(r.student_id), n: 1, go: () => {
+    ].concat(pesoIds.map((id) => ({ k: "ps" + id, t: "Peso para conferir: " + nome(id), n: pesosPend.filter((x) => x.studentId === id).length, go: () => {
+      setAberto(null);
+      nav("studentDetail", { studentId: id, initialTab: "antro" });
+    } }))).concat(cancel.filter((r) => porId[r.student_id]).map((r) => ({ k: "cn" + r.id, t: "Cancelamento: " + nome(r.student_id), n: 1, go: () => {
       setAberto(null);
       nav("studentDetail", { studentId: r.student_id, initialTab: "contrato" });
     } }))).concat(tranc.filter((r) => porId[r.student_id]).map((r) => ({ k: "tr" + r.id, t: "Trancamento: " + nome(r.student_id), n: 1, go: () => {
@@ -194,7 +193,10 @@
     if (aberto === "hoje") {
       folha = h(Modal, { title: "Hoje", onClose: () => setAberto(null) },
         !nHoje ? h(Vazio, { txt: "Nenhum atendimento ou turma marcado para hoje." }) : null,
-        atend.map((e) => h(Linha, { key: e.id, titulo: (e.time ? e.time + "  " : "") + nome(e.studentId), sub: STATUS_TXT[e.status] || "Agendado", onClick: e.studentId && porId[e.studentId] ? () => abrirAluno(e.studentId) : null })),
+        atend.map((e) => h(Linha, { key: e.id, titulo: (e.time ? e.time + "  " : "") + nome(e.studentId), sub: STATUS_TXT[e.status] || "Agendado", onClick: e.studentId && porId[e.studentId] ? () => {
+          setAberto(null);
+          nav("studentDetail", { studentId: e.studentId, initialTab: "presencial" });
+        } : null })),
         turmasHoje.map((t, i) => h(Linha, { key: "t" + i, titulo: (t.horaInicio ? t.horaInicio + "  " : "") + (t.nome || "Turma de circuito"), sub: "Turma" + (t.local ? " · " + t.local : ""), onClick: () => {
           window.location.href = "longevus-circuito.html";
         } })),
