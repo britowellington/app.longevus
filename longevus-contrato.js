@@ -592,9 +592,8 @@
 
   // Lista no Financeiro
   const Lista = ({ students, setStudents, nav }) => {
-    const ordem = { vencido: 0, vencendo: 1, sem: 2, vigente: 3, mensal: 4, cancelado: 5, encerrado: 6, trancado: 3 };
     const lista = (students || []).filter((s) => (s.status || "ativo") === "ativo" && temContrato(s.billing)).map((s) => ({ s, sit: situacao(s.billing) }))
-      .sort((a, b) => ordem[a.sit.k] - ordem[b.sit.k] || String(a.s.billing.contratoFim || "9").localeCompare(String(b.s.billing.contratoFim || "9")));
+      .sort((a, b) => String(a.s.name || "").trim().localeCompare(String(b.s.name || "").trim(), "pt-BR", { sensitivity: "base", numeric: true }));
     const n = (k) => lista.filter((x) => x.sit.k === k).length;
     if (!lista.length) return h("div", { style: { textAlign: "center", color: "#94a3b8", fontSize: 13, padding: 24 } }, "Nenhum aluno com plano ainda.");
     return h("div", null,
