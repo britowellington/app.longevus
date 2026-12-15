@@ -69,6 +69,8 @@
   .bloco h2{ font-size:26px; font-weight:500; margin-bottom:16px; }
   .bloco ul{ list-style:none; display:grid; grid-template-columns:repeat(2,1fr); gap:12px 28px; }
   .bloco li{ font-size:17px; padding-left:28px; position:relative; }
+  .bloco li.forte{ color:var(--muted); margin-bottom:8px; }
+  .bloco li.forte b{ display:block; color:var(--ink); font-size:18px; }
   .bloco li::before{ content:''; position:absolute; left:3px; top:6px; width:7px; height:12px; border:solid var(--orange-deep); border-width:0 2.5px 2.5px 0; transform:rotate(45deg); }
   .bloco dl{ border-top:1px solid var(--line); }
   .bloco dl div{ display:grid; grid-template-columns:210px 1fr; gap:4px 24px; padding:16px 0; border-bottom:1px solid var(--line); font-size:17px; }
@@ -149,7 +151,8 @@
   <section class="bloco">
     <h2 class="serif">O que está incluído nos dois planos</h2>
     <ul>
-      <li>Treino presencial, sempre comigo</li>
+      <li class="forte"><b>Meu acompanhamento de perto</b>Nos treinos presenciais e também fora deles, com contato direto comigo pelo WhatsApp.</li>
+      <li class="forte"><b>Acesso ao ecossistema Longevus</b>No app do aluno você acompanha seus treinos, cargas, histórico e avaliações pelo celular.</li>
       <li>Dias e horários reservados para você</li>
       <li>Avaliação inicial e reavaliações</li>
       <li>Ajuste contínuo do treino</li>
