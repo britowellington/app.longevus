@@ -247,6 +247,26 @@
   };
 
   /* ---------- 2. Quem paga (ficha do aluno) ---------- */
+  // busca pelo nome de quem paga ou do aluno; a lista só aparece depois de digitar
+  const semAcento = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const BuscaPagador = (p) => {
+    const [q, setQ] = useState("");
+    const [usado, setUsado] = useState("");
+    const t = semAcento(q);
+    const achados = t.length < 2 ? [] : p.fontes.filter((x) => [x.nomePag].concat(x.alunos).some((n) => semAcento(n).indexOf(t) >= 0)).slice(0, 8);
+    return h("div", { style: cartao() },
+      h("label", { style: { display: "block" } },
+        h("span", { style: { display: "block", fontSize: 15, fontWeight: 800 } }, "Quem paga já paga outro plano?"),
+        h("span", { style: { display: "block", fontSize: 13, color: COR.cinza, lineHeight: 1.45, margin: "4px 0 10px" } }, "Procure pelo nome para copiar os dados."),
+        h("input", { type: "search", value: q, onChange: (e) => { setQ(e.target.value); setUsado(""); }, placeholder: "Nome de quem paga ou do aluno", autoComplete: "off", style: campoSt })),
+      t.length >= 2 && !achados.length ? h("div", { role: "status", style: { fontSize: 13, color: COR.cinza, lineHeight: 1.45, marginTop: 10 } }, "Ninguém com esse nome tem os dados fiscais completos.") : null,
+      achados.map((x, i) => h("button", { key: x.aluno.id, type: "button", onClick: () => { p.onEscolher(x); setUsado(x.nomePag); setQ(""); }, style: { display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 56, padding: "8px 2px", marginTop: i ? 0 : 6, border: "none", borderTop: i ? "1px solid " + COR.linha : "none", background: "none", textAlign: "left", cursor: "pointer", fontFamily: "inherit", color: COR.tinta } },
+        h("span", { style: { flex: 1, minWidth: 0 } },
+          h("span", { style: { display: "block", fontSize: 15, fontWeight: 700 } }, x.nomePag),
+          h("span", { style: { display: "block", fontSize: 12, color: COR.cinza, marginTop: 1 } }, x.t.quem === "aluno" && x.alunos.length === 1 ? "Paga o próprio plano" : "Paga o plano de " + x.alunos.map((n) => String(n || "").trim().split(" ")[0]).join(" e "))),
+        h("span", { style: { fontSize: 13, fontWeight: 800, color: COR.laranja, flexShrink: 0 } }, "Usar"))),
+      usado ? h("div", { role: "status", style: { fontSize: 13, fontWeight: 700, color: COR.ok, lineHeight: 1.45, marginTop: 10 } }, "Dados de " + usado + " copiados. Confira o parentesco e salve.") : null);
+  };
   const Responsavel = (p) => {
     const st = useFiscal(p.DB);
     const al = p.st || {};
@@ -280,8 +300,10 @@
       const t = st.tomadores[s.id];
       if (!t || soDig(t.cpf).length !== 11) return;
       const nomePag = t.quem === "aluno" ? s.name : t.nome;
-      if (!nomePag || fontes.some((x) => soDig(x.t.cpf) === soDig(t.cpf))) return;
-      fontes.push({ nomePag, aluno: s, t });
+      if (!nomePag) return;
+      const ja = fontes.find((x) => soDig(x.t.cpf) === soDig(t.cpf));
+      if (ja) { ja.alunos.push(s.name); return; }
+      fontes.push({ nomePag, aluno: s, t, alunos: [s.name] });
     });
     const copiarDe = (x) => {
       const t = x.t;
@@ -297,10 +319,7 @@
         h("div", { style: { fontWeight: 800, fontSize: 16 } }, "Quem paga o plano?"),
         h("div", { style: { fontSize: 13, color: COR.cinza, lineHeight: 1.45, margin: "4px 0 12px" } }, "A nota fiscal e o contrato saem no nome de quem paga. O aluno continua sendo quem treina."),
         h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 } }, opcao("aluno", "O próprio aluno"), opcao("outro", "Outra pessoa"))),
-      fontes.length ? h("div", { style: cartao({ padding: 14 }) },
-        h("div", { style: { fontSize: 13, fontWeight: 800, marginBottom: 8 } }, "Quem paga já paga outro plano?"),
-        h("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 } }, fontes.slice(0, 6).map((x) => h("button", { key: x.aluno.id, type: "button", onClick: () => copiarDe(x), style: { minHeight: 40, padding: "6px 12px", borderRadius: 10, border: "1.5px solid " + COR.borda, background: "#fff", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", color: COR.tinta, textAlign: "left" } },
-          "Usar os dados de " + String(x.nomePag).split(" ")[0] + (x.t.quem === "aluno" ? "" : " (plano de " + String(x.aluno.name || "").split(" ")[0] + ")"))))) : null,
+      fontes.length ? h(BuscaPagador, { fontes, onEscolher: copiarDe }) : null,
       outro ? h("div", { style: cartao() },
         secTitulo("Responsável financeiro"),
         campo("Nome completo", f.nome, set("nome")),
