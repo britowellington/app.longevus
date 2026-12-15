@@ -415,8 +415,8 @@
   };
 
   // Lembrete curto para a tela inicial do aluno
-  const LembreteAluno = ({ onIr }) => h("button", { type: "button", onClick: onIr, style: { width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, border: "1px solid rgba(255,255,255,0.16)", background: "rgba(255,255,255,0.06)", color: "#FBF8F4", borderRadius: 12, padding: "8px 12px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" } },
-    h("span", null, "Hora de registrar seu peso"), h("span", { style: { color: "#FDBA74" } }, "Registrar ›"));
+  const LembreteAluno = ({ onIr }) => h("button", { type: "button", onClick: onIr, style: { width: "100%", boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, border: "none", background: "#F6E6DC", color: "#1C1812", borderRadius: 16, minHeight: 48, padding: "10px 16px", fontSize: 14.5, fontWeight: 700, textAlign: "left", cursor: "pointer", fontFamily: "inherit" } },
+    h("span", null, "Hora de registrar seu peso"), h("span", { style: { color: "#8F4325", whiteSpace: "nowrap" } }, "Registrar ›"));
 
   // ---------------- PAINEL DO PROFESSOR ----------------
   const ultimoAprovado = (regs, studentId, antesDe, excetoId) => (regs || []).filter((r) => r.studentId === studentId && r.status === "aprovado" && r.id !== excetoId && String(r.date || "") <= String(antesDe || "9999")).pop() || null;
