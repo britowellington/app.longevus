@@ -58,6 +58,7 @@
   .opcao input{ width:22px; height:22px; accent-color:var(--orange-deep); flex-shrink:0; }
   .opcao .nome{ flex:1; font-size:18px; font-weight:700; line-height:1.3; }
   .opcao small{ display:block; font-size:15px; font-weight:400; color:var(--muted); }
+  .opcao small.bonus{ color:var(--orange-txt); font-weight:600; }
   .opcao .valor{ text-align:right; white-space:nowrap; font-family:'Fraunces',serif; font-size:26px; font-weight:500; line-height:1.15; }
   .opcao .valor small{ font-family:'Public Sans',sans-serif; }
   .btn{ margin-top:auto; text-align:center; padding:17px 14px; font-size:17px; font-weight:700; border-radius:6px; background:var(--orange); color:var(--ink); text-decoration:none; transition:background .2s ease; }
@@ -71,6 +72,7 @@
   .bloco li{ font-size:17px; padding-left:28px; position:relative; }
   .bloco li.forte{ color:var(--muted); margin-bottom:8px; }
   .bloco li.forte b{ display:block; color:var(--ink); font-size:18px; }
+  .so-anual{ background:#FEF4EE; border:1.5px solid var(--orange); border-radius:6px; padding:26px 28px 18px; margin-top:32px; }
   .bloco li::before{ content:''; position:absolute; left:3px; top:6px; width:7px; height:12px; border:solid var(--orange-deep); border-width:0 2.5px 2.5px 0; transform:rotate(45deg); }
   .bloco dl{ border-top:1px solid var(--line); }
   .bloco dl div{ display:grid; grid-template-columns:210px 1fr; gap:4px 24px; padding:16px 0; border-bottom:1px solid var(--line); font-size:17px; }
@@ -80,6 +82,7 @@
   @media (max-width:760px){
     .planos, .bloco ul, .bloco dl div{ grid-template-columns:1fr; }
     .plano{ padding:26px 18px; }
+    .so-anual{ padding:24px 18px 14px; }
     .title-block{ padding:26px 24px 30px; }
     .opcao{ padding:15px 13px; }
   }
@@ -115,7 +118,7 @@
         <legend>Por quanto tempo?</legend>
         <label class="opcao">
           <input type="radio" name="essencial" value="anual" data-valor="800" checked>
-          <span class="nome">Anual<small>12 meses</small></span>
+          <span class="nome">Anual<small>12 meses</small><small class="bonus">+ Longevus 360 e Mente Ativa</small></span>
           <span class="valor">R$ 800<small>por mês</small></span>
         </label>
         <label class="opcao">
@@ -134,7 +137,7 @@
         <legend>Por quanto tempo?</legend>
         <label class="opcao">
           <input type="radio" name="evolucao" value="anual" data-valor="1.200" checked>
-          <span class="nome">Anual<small>12 meses</small></span>
+          <span class="nome">Anual<small>12 meses</small><small class="bonus">+ Longevus 360 e Mente Ativa</small></span>
           <span class="valor">R$ 1.200<small>por mês</small></span>
         </label>
         <label class="opcao">
@@ -147,6 +150,14 @@
     </section>
   </div>
   <p class="economia">No plano anual você paga <b>R$ 100 a menos por mês</b> do que no semestral.</p>
+
+  <section class="bloco so-anual">
+    <h2 class="serif">Fechou o anual, ganha também</h2>
+    <ul>
+      <li class="forte"><b>Longevus 360</b>Treino e alimentação juntos no app. Você tira foto da refeição e vê calorias e proteína do seu dia.</li>
+      <li class="forte"><b>Mente Ativa</b>8 jogos de memória, atenção e linguagem para treinar a mente em casa, cerca de 10 minutos por dia.</li>
+    </ul>
+  </section>
 
   <section class="bloco">
     <h2 class="serif">O que está incluído nos dois planos</h2>
