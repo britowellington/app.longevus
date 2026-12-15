@@ -147,10 +147,13 @@
         setAberto(null);
         if (docIds.length === 1) nav("studentDetail", { studentId: docIds[0], initialTab: "doc" });
         else ir("students");
-      } },
-      { k: "bio", t: "Bioimpedância para conferir", n: (bioIds || []).length, go: () => bioIds.length === 1 ? abrirAluno(bioIds[0]) : ir("students") }
+      } }
     ].concat(pesoIds.map((id) => ({ k: "ps" + id, t: "Peso para conferir: " + nome(id), n: pesosPend.filter((x) => x.studentId === id).length, go: () => {
       setAberto(null);
+      nav("studentDetail", { studentId: id, initialTab: "antro" });
+    } }))).concat((bioIds || []).filter((id) => porId[id]).map((id) => ({ k: "bio" + id, t: "Bioimpedância para conferir: " + nome(id), n: 1, go: () => {
+      setAberto(null);
+      window.__LV_FOCO_LAUDO = id;
       nav("studentDetail", { studentId: id, initialTab: "antro" });
     } }))).concat(cancel.filter((r) => porId[r.student_id]).map((r) => ({ k: "cn" + r.id, t: "Cancelamento: " + nome(r.student_id), n: 1, go: () => {
       setAberto(null);
