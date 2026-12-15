@@ -2458,7 +2458,7 @@
       React.createElement("span", { style: { position: "relative", width: 34, height: 34, borderRadius: 17, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "center", background: feito ? "#B85C38" : aro ? "transparent" : on ? "#E3D3C7" : "#EDE8E0", border: aro ? "2px solid #B85C38" : "none" } },
         feito ? diaSvg(["M6 12.5l4 4 8-9"], "#fff", 18, 2.8) : soExtra ? diaSvg(DIA_IC.pulso, "#B85C38", 16, 2.6) : ehHoje ? React.createElement("span", { style: { width: 6, height: 6, borderRadius: 3, background: "#B85C38" } }) : null,
         feito && extra ? React.createElement("span", { style: { position: "absolute", right: -2, bottom: -1, width: 11, height: 11, borderRadius: 6, background: "#FDBA74", border: "2px solid #FDFCFA", boxSizing: "border-box" } }) : null),
-      React.createElement("span", { style: { fontSize: 12.5, fontWeight: on ? 800 : 600, color: on ? "#1C1812" : "#7A6B5F", whiteSpace: "nowrap" } }, "DSTQQSS"[dt.getDay()] + " " + dt.getDate()));
+      React.createElement("span", { style: { fontSize: 13, fontWeight: on ? 800 : 600, color: on ? "#1C1812" : "#7A6B5F", whiteSpace: "nowrap" } }, "DSTQQSS"[dt.getDay()]));
   }));
   const DiaTela = ({ dia, onDia, onVoltar, onHistorico, semana, hoje, info, studentId, profNome, dados }) => {
     const [reg, setReg] = useState(null);
