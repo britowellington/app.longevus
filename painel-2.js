@@ -305,6 +305,12 @@ const DuplaCampos = ({ billing: b, setBilling, students, studentId, planos }) =>
         d.ordem === 2 ? h(React.Fragment, null, "Paga ", h("s", { style: { color: "#94a3b8" } }, fmtR(cheio)), " ", h("b", null, fmtR(atual) + unid)) : h(React.Fragment, null, "Paga ", h("b", null, fmtR(cheio) + unid), " (valor cheio)")),
       !d.parceiroId && h("div", { style: { fontSize: 11.5, color: "#dc2626", marginTop: 8 } }, "Escolha o parceiro(a) para ligar as duas fichas.")));
 };
+// Aulas em aberto do plano antigo (avulsa ou por sessão) que o plano mensal novo já cobre
+const aulasPlanoAntigo = (pagamentos, studentId, billing) => {
+  if (!billing || !billing.ativo || billing.tipo === "avulso" || billing.modoCobranca === "porSessao" || !billing.vencimento) return [];
+  const hoje = todayStr(), corte = billing.vencimento > hoje ? billing.vencimento : hoje;
+  return (pagamentos || []).filter((pg) => pg.studentId === studentId && pg.status === "previsto" && pg.origem === "agenda" && pg.agendaEntryId && (pg.tipo === "avulso" || pg.modoCobranca === "porSessao") && pg.dataPrevista && pg.dataPrevista >= corte).sort((a, b) => a.dataPrevista.localeCompare(b.dataPrevista));
+};
 const StudentDetail = ({ studentId, students, setStudents, assessments, setAssessments, programs, setPrograms, dailyLogs, documents, setDocuments, checkins, sessions, setSessions, exerciciosBiblioteca, planos, professorFeedbacks, setProfessorFeedbacks, agendaEntries, setAgendaEntries, pagamentos, setPagamentos, ultimoAcesso, initialTab, nav, contratoAssinaturas, setContratoAssinaturas }) => {
   const st = students.find((s) => s.id === studentId);
   const [tab, setTab] = useState(initialTab || "jornada");
@@ -614,8 +620,14 @@ const StudentDetail = ({ studentId, students, setStudents, assessments, setAsses
       const m = mudAbertos.find((x) => x.id === pg.id);
       return m ? { ...pg, ...m.patch } : pg;
     }));
+    const sobras = aulasPlanoAntigo(pagamentos, studentId, form.billing);
+    if (sobras.length && window.confirm(form.name + " tem " + (sobras.length > 1 ? sobras.length + " aulas" : "1 aula") + " em aberto do plano antigo, de " + fmt(sobras[0].dataPrevista) + " a " + fmt(sobras[sobras.length - 1].dataPrevista) + ", no total de " + fmtR(sobras.reduce((t, pg) => t + (Number(pg.valorPrevisto) || 0), 0)) + ".\n\nCom o plano mensal novo, elas ficam em duplicidade. Retirar essas cobranças?\n\nOK retira. Cancelar mantém. As aulas da agenda e os pagamentos já recebidos não mudam.")) {
+      const idsSobra = new Set(sobras.map((pg) => pg.id));
+      setPagamentos((p) => p.filter((pg) => !idsSobra.has(pg.id)));
+      sobras.forEach((pg) => DB.remove("pagamentos", pg.id));
+    }
     if (form.billing?.ativo && form.billing?.tipo !== "avulso" && form.billing?.modoCobranca !== "porSessao" && form.billing?.vencimento) {
-      const jaTem = pagamentos.some((pg) => pg.studentId === studentId && pg.status === "previsto" && pg.tipo === "mensal");
+      const jaTem = pagamentos.some((pg) => pg.studentId === studentId && pg.status === "previsto" && pg.tipo === "mensal" && pg.modoCobranca !== "porSessao");
       if (!jaTem) setPagamentos((p) => [...p, novoPagamentoMensal({ ...st, ...form }, form.billing.vencimento, todayStr())]);
     }
     setEditModal(false);
