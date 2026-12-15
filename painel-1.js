@@ -1165,7 +1165,7 @@ const ServicosVitrineFicha = ({ st, setStudents }) => {
         const headers = await DB.authHeaders();
         const r = await fetch(SUPA_URL + "/rest/v1/vitrine_itens?select=id,data,ativo&order=ordem.asc", { headers });
         const rows = r.ok ? await r.json() : [];
-        if (vivo) setItens((rows || []).filter((x) => x.data && x.data.tipo !== "parceiro" && !x.data.produto));
+        if (vivo) setItens(emOrdem((rows || []).filter((x) => x.data && x.data.tipo !== "parceiro" && !x.data.produto), (x) => x.data.titulo));
       } catch (e) {
         if (vivo) setItens([]);
       }
@@ -1798,7 +1798,7 @@ const ServicosVitrinePlanos = ({ nav }) => {
             if (valorBR(d.valor || d.preco) > 0) lista.push({ ...x, venda: "mensal" });
           } else if (!d.produto && valorBR(d.valor || d.preco) > 0) lista.push({ ...x, venda: "avulso" });
         });
-        setItens(lista);
+        setItens(emOrdem(lista, (x) => x.data && x.data.titulo));
       } catch (e) {
         setItens([]);
       }

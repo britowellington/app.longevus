@@ -1370,7 +1370,7 @@
         h("div", { style: { fontSize: 12, color: COR.cinza } }, "Página de venda com os seus planos 2x e 3x por semana"),
         h(LinkVenda, { url: baseLink() + "venda.html?p=presencial" })),
       itens.length === 0 ? h("div", { style: { background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 14, padding: 24, textAlign: "center", color: "#A0928A", fontSize: 13, lineHeight: 1.5 } }, "Nenhuma oferta ainda. Cadastre um parceiro ou um serviço seu para aparecer no app.") : null,
-      itens.map((d) => {
+      itens.slice().sort((a, b) => String(a.titulo || "").trim().localeCompare(String(b.titulo || "").trim(), "pt-BR", { sensitivity: "base", numeric: true })).map((d) => {
         const m = met[d.id] || { viram: 0, abriram: 0, cliques: 0 };
         const on = d.ativo !== false;
         const vencida = d.validade && d.validade < hojeISO();
