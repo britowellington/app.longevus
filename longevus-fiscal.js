@@ -360,12 +360,14 @@
   };
 
   /* ---------- Progresso da coleta (Financeiro) ---------- */
+  // mesma regra do card no app do aluno (rpc_fiscal_aluno_convite): VIP e cortesia não têm nota
+  const pagaPlano = (s) => { const b = s.billing || {}; return String(b.ativo) === "true" && String(b.cortesia) !== "true" && !/^vip/i.test(String(b.plano || "").trim()); };
   const ProgressoDados = (p) => {
     const st = useFiscal();
     const [aberto, setAberto] = useState(false);
     const [env, setEnv] = useState("");
     if (!st.carregado) return null;
-    const ativos = (p.students || []).filter((s) => s.status !== "inativo");
+    const ativos = (p.students || []).filter((s) => s.status !== "inativo" && pagaPlano(s));
     const faltam = ativos.filter((s) => !temDados(st, s.id));
     if (!ativos.length || !faltam.length) return null;
     const feitos = ativos.length - faltam.length;
