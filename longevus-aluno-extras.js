@@ -1159,6 +1159,7 @@
         React.createElement("button", { type: "button", onClick: () => onSomar(200), "aria-label": "Somar um copo de 200 ml", style: bt }, "+200"),
         React.createElement("button", { type: "button", onClick: () => onSomar(500), "aria-label": "Somar uma garrafa de 500 ml", style: bt }, "+500")));
   };
+  let pedidoRegistrarRef = 0;
   const TelaAlimentacao = ({ studentId, ownerId, studentData, abrirAtividade, onAtividadeAberta }) => {
     const [dia, setDia] = useState(nutriHoje());
     const [refeicoes, setRefeicoes] = useState([]);
@@ -1169,7 +1170,10 @@
     const [antroLista, setAntroLista] = useState([]);
     const [ckDia, setCkDia] = useState([]);
     const [atDia, setAtDia] = useState([]);
-    const [modo, setModo] = useState("dia");
+    const [modo, setModo] = useState(() => Date.now() - pedidoRegistrarRef < 3000 ? "registrar" : "dia");
+    useEffect(() => {
+      pedidoRegistrarRef = 0;
+    }, []);
     useEffect(() => {
       if (abrirAtividade && !carregando) {
         setModo("atividade");
@@ -2532,7 +2536,14 @@
     const K = enxuto ? { fundo: "#F7F3EE", topo: "#F7F3EE", tx: "#1C1812", sub: "#7A6B5F", bd: "#DDD5C5", av: "#EDE8E0", acc: "#B85C38", vazio: "#EDE8E0" } : { topo: PR.escuro, tx: "#FBF8F4", sub: PR.cinzaClaro, bd: PR.borda, av: PR.escuro2, acc: PR.laranja2, vazio: PR.escuro2 };
     const hh = new Date().getHours();
     const saudacao = hh < 12 ? "Bom dia" : hh < 18 ? "Boa tarde" : "Boa noite";
-    const cardClaro = (x) => React.createElement("button", { type: "button", onClick: x.onClick, style: { textAlign: "left", border: "none", cursor: "pointer", fontFamily: "inherit", background: "#FDFCFA", color: "#1C1812", borderRadius: 20, padding: 16, display: "flex", flexDirection: "column", gap: 6, minHeight: 132, boxShadow: "0 1px 2px rgba(28,24,18,0.04), 0 10px 28px rgba(28,24,18,0.07)" } }, React.createElement("span", { style: { fontSize: 13, color: "#7A6B5F", marginBottom: 2 } }, x.rot), x.corpo);
+    const cardClaro = (x) => React.createElement("div", { style: { background: "#FDFCFA", color: "#1C1812", borderRadius: 20, padding: 14, display: "flex", flexDirection: "column", gap: 12, minWidth: 0, boxShadow: "0 1px 2px rgba(28,24,18,0.04), 0 10px 28px rgba(28,24,18,0.07)" } },
+      React.createElement("button", { type: "button", onClick: x.onClick, style: { flex: 1, display: "flex", flexDirection: "column", alignItems: "stretch", justifyContent: "flex-start", gap: 4, textAlign: "left", border: "none", padding: 0, background: "transparent", color: "inherit", fontFamily: "inherit", cursor: "pointer" } },
+        React.createElement("span", { style: { display: "flex", alignItems: "center", gap: 6, marginBottom: 4 } },
+          React.createElement("svg", { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "#B85C38", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", style: { flexShrink: 0 } }, x.ic.map((dd, k) => React.createElement("path", { key: k, d: dd }))),
+          React.createElement("span", { style: { fontSize: "clamp(11.5px, 3.85vw, 14px)", fontWeight: 700, whiteSpace: "nowrap", letterSpacing: "-0.01em" } }, x.rot)),
+        x.corpo),
+      React.createElement("button", { type: "button", onClick: x.onAcao || x.onClick, "aria-label": x.acaoLabel || x.acao, style: { height: 48, border: "none", borderRadius: 14, background: x.leve ? "#F6E6DC" : "#B85C38", color: x.leve ? "#8F4325" : "#fff", fontFamily: "inherit", fontSize: 15.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 7, flexShrink: 0 } },
+        x.leve ? null : React.createElement("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "#fff", strokeWidth: 2.8, strokeLinecap: "round", "aria-hidden": "true" }, React.createElement("path", { d: "M12 5v14M5 12h14" })), x.acao));
     const heroClaro = (x) => React.createElement(x.href ? "a" : "button", Object.assign(x.href ? { href: x.href } : { type: "button", onClick: x.onClick }, { style: { width: "100%", boxSizing: "border-box", textDecoration: "none", textAlign: "left", border: "none", cursor: "pointer", fontFamily: "inherit", background: "#FDFCFA", color: "#1C1812", borderRadius: 24, padding: x.foto ? "0 0 18px" : "18px 18px 18px", overflow: "hidden", display: "flex", flexDirection: "column", gap: 12, boxShadow: "0 1px 2px rgba(28,24,18,0.04), 0 10px 28px rgba(28,24,18,0.07)", marginTop: 4 } }),
       x.foto ? React.createElement("img", { src: x.foto, alt: "", style: { display: "block", width: "100%", height: 150, objectFit: "cover" } }) : null,
       React.createElement("span", { style: { padding: x.foto ? "0 18px" : 0 } },
@@ -2580,14 +2591,12 @@
       window.LongevusFiscalAluno ? React.createElement(window.LongevusFiscalAluno.Card, { studentId }) : null,
       React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 } },
         cardClaro(l360 && l360.ativo && !l360.bloqueado
-          ? { rot: "Calorias hoje", onClick: () => onIr && onIr("alimentacao"), corpo: !d ? React.createElement("span", { style: { fontSize: 14, color: "#7A6B5F" } }, "Carregando...") : React.createElement(React.Fragment, null,
+          ? { rot: "Calorias hoje", ic: IC_PRATO, onClick: () => onIr && onIr("alimentacao"), acao: "Registrar", acaoLabel: "Registrar refeição", onAcao: () => { pedidoRegistrarRef = Date.now(); if (onIr) onIr("alimentacao"); }, corpo: !d ? React.createElement("span", { style: { fontSize: 14, color: "#7A6B5F" } }, "Carregando...") : React.createElement(React.Fragment, null,
               React.createElement("span", { style: { fontSize: 25, fontWeight: 800, letterSpacing: "-0.01em" } }, nutriFmt(resta !== null ? Math.abs(resta) : d.cons), " ", React.createElement("span", { style: { fontSize: 13, fontWeight: 500, color: "#7A6B5F" } }, "kcal")),
               React.createElement("span", { style: { fontSize: 12, color: "#7A6B5F" } }, resta !== null ? (resta >= 0 ? "ainda pode consumir" : "acima da meta") : "consumidas hoje"),
               React.createElement("span", { style: { display: "block", height: 6, borderRadius: 3, background: "#EDE8E0", marginTop: 4 } }, React.createElement("span", { style: { display: "block", height: 6, borderRadius: 3, background: "#B85C38", width: Math.max(4, Math.min(100, d.meta ? d.cons / d.meta * 100 : 0)) + "%" } }))) }
-          : { rot: "Seus planos", onClick: () => onIr && onIr("planos"), corpo: React.createElement(React.Fragment, null, React.createElement("span", { style: { fontSize: 18, fontWeight: 700 } }, "Ver todos"), React.createElement("span", { style: { fontSize: 12, color: "#7A6B5F" } }, "Tudo o que você contratou")) }),
-        onExtras ? cardClaro({ rot: "Extras", onClick: onExtras, corpo: React.createElement(React.Fragment, null,
-          React.createElement("span", { style: { display: "flex", alignItems: "center", gap: 9, fontSize: 18, fontWeight: 700 } }, React.createElement("span", { style: { width: 32, height: 32, borderRadius: 16, background: "#B85C38", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, React.createElement("svg", { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "#fff", strokeWidth: 2.8, strokeLinecap: "round", "aria-hidden": "true" }, React.createElement("path", { d: "M12 5v14M5 12h14" }))), "Registrar"),
-          React.createElement("span", { style: { fontSize: 12, color: "#7A6B5F" } }, "ou treino do personal")) }) : null),
+          : { rot: "Seus planos", ic: ["M3 7h18v13H3z", "M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"], onClick: () => onIr && onIr("planos"), acao: "Ver planos", leve: true, corpo: React.createElement("span", { style: { fontSize: 13, lineHeight: 1.4, color: "#7A6B5F" } }, "Tudo o que você contratou e as novidades") }),
+        onExtras ? cardClaro({ rot: "Atividade extra", ic: ["M13 2.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z", "M9 21l2.5-6 3 2.5V21", "M12.5 8l-1 7", "M7 12l1.5-3 4-1 2.5 3 3 1"], onClick: onExtras, acao: "Registrar", acaoLabel: "Registrar atividade extra", corpo: React.createElement("span", { style: { fontSize: 13, lineHeight: 1.4, color: "#7A6B5F" } }, semTreino ? "Caminhada, natação, dança e outras" : "Caminhada, natação, dança ou treino do personal") }) : null),
       window.LongevusVitrine ? React.createElement("div", { style: { flexShrink: 0 } }, React.createElement(window.LongevusVitrine.Carrossel, { ownerId, studentId, studentData, l360, mente, onIr, profNome, profWhats, soIndique: true, semTitulo: true, tema: "claro" })) : null,
       l360 && l360.ativo && !l360.bloqueado ? React.createElement("button", { type: "button", onClick: () => onIr && onIr("planos"), style: { display: "flex", alignItems: "center", gap: 14, padding: "14px 16px", borderRadius: 20, border: "none", background: "#FDFCFA", color: "#1C1812", textAlign: "left", fontFamily: "inherit", cursor: "pointer", boxShadow: "0 1px 2px rgba(28,24,18,0.04), 0 10px 28px rgba(28,24,18,0.07)" } },
         React.createElement("span", { style: { width: 42, height: 42, borderRadius: 12, background: "#F6E6DC", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, React.createElement("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "#B85C38", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, React.createElement("path", { d: "M3 7h18v13H3z" }), React.createElement("path", { d: "M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" }))),
