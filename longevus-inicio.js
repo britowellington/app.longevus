@@ -176,19 +176,19 @@
     const cards = [
       { k: "hoje", label: "Hoje", n: nHoje, sub: subHoje, icon: "calendar", color: "#0F6E56" },
       { k: "receber", label: "A receber", n: receber.length, sub: receber.length ? valFin(totalReceber) + " · " + alunosReceber.length + (alunosReceber.length === 1 ? " aluno" : " alunos") : "Tudo em dia", icon: "money", color: "#15803d" },
-      { k: "renov", label: "Renovações", n: renov.length, sub: renov.length ? renov.length + (renov.length === 1 ? " contrato" : " contratos") + " vencendo" : "Nenhuma próxima", icon: "zap", color: LAR },
+      { k: "renov", label: "Renovações", n: renov.length, sub: renov.length ? renov.length + " para renovar" : "Nenhuma próxima", icon: "zap", color: LAR },
       { k: "sumidos", label: "Sumidos", n: sumidos.length, sub: sumidos.length ? sumidos.length + (sumidos.length === 1 ? " aluno" : " alunos") + " há 7+ dias" : "Todos treinando", icon: "bell", color: "#dc2626" },
       { k: "aprovar", label: "Aprovar", n: nAprovar, sub: nAprovar ? nAprovar + (nAprovar === 1 ? " pendência" : " pendências") : "Nada pendente", icon: "inbox", color: "#6366f1" },
       { k: "reav", label: "Reavaliar", n: reav.length, sub: reav.length ? reav.length + " há 90+ dias" : "Avaliações em dia", icon: "clip", color: "#185FA5" }
     ];
 
-    const grade = h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10, marginBottom: 22 } }, cards.map((c) => h(Card, { key: c.k, onClick: () => setAberto(c.k), style: { display: "flex", alignItems: "center", gap: 10, padding: "12px 10px", minWidth: 0, overflow: "hidden", opacity: c.n ? 1 : 0.55 } },
-      h("div", { style: { width: 36, height: 36, borderRadius: 10, background: c.color + "18", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, h(I, { n: c.icon, c: c.color, s: 19 })),
+    const grade = h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10, marginBottom: 22 } }, cards.map((c) => h(Card, { key: c.k, onClick: () => setAberto(c.k), style: { display: "flex", alignItems: "center", gap: 7, padding: "12px 7px", minWidth: 0, overflow: "hidden", opacity: c.n ? 1 : 0.55 } },
+      h("div", { style: { width: 32, height: 32, borderRadius: 10, background: c.color + "18", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, h(I, { n: c.icon, c: c.color, s: 18 })),
       h("div", { style: { minWidth: 0, flex: 1 } },
-        h("div", { style: { display: "flex", alignItems: "center", gap: 6 } },
-          h("div", { style: { fontWeight: 700, fontSize: 14, color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 } }, c.label),
-          c.n ? h("span", { style: { flexShrink: 0, background: c.color, color: "#fff", fontSize: 11, fontWeight: 800, borderRadius: 99, minWidth: 20, height: 20, padding: "0 6px", display: "inline-flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" } }, c.n) : null),
-        h("div", { style: { fontSize: 11.5, color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, c.sub)))));
+        h("div", { style: { display: "flex", alignItems: "center", gap: 4 } },
+          h("div", { style: { fontWeight: 700, fontSize: 13, color: "#0f172a", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 } }, c.label),
+          c.n ? h("span", { style: { flexShrink: 0, background: c.color, color: "#fff", fontSize: 11, fontWeight: 800, borderRadius: 99, minWidth: 18, height: 18, padding: "0 5px", display: "inline-flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" } }, c.n) : null),
+        h("div", { style: { fontSize: 11, color: "#94a3b8", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, c.sub)))));
 
     let folha = null;
     if (aberto === "hoje") {

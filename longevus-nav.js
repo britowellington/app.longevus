@@ -26,6 +26,7 @@
     clipboard: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.3 3.3 0 0 1 0 6.4M18 14.8c1.9.7 3.1 2.4 3.5 5.2"/>',
     zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    money: '<path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
   };
   var itens = ctx === "aluno" ? [
@@ -37,8 +38,8 @@
   ] : [
     ["home", "Início", "longevus-app.html?page=dashboard"],
     ["users", "Alunos", "longevus-app.html?page=students"],
-    ["clipboard", "Avaliações", "longevus-app.html?page=assessments"],
     ["zap", "Programa", "longevus-programa.html"],
+    ["money", "Financeiro", "longevus-app.html?page=financeiro"],
     ["menu", "Mais", "longevus-app.html?menu=1"]
   ];
   var pagina = location.pathname.split("/").pop();

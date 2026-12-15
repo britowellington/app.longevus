@@ -888,7 +888,7 @@ const RotinaSemanalEditor = ({ student, setStudents }) => {
   const inpSt = { width: "100%", boxSizing: "border-box", height: 38, borderRadius: 10, border: "1.5px solid #e2e8f0", padding: "0 10px", fontSize: 13, background: "#fff" };
   return React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 12, marginBottom: 16 } }, React.createElement(Card, { style: { padding: 14 } }, React.createElement("div", { style: { fontWeight: 800, fontSize: 15 } }, "Estrutura da semana"), React.createElement("div", { style: { fontSize: 12, color: "#64748b", lineHeight: 1.45, marginTop: 2, marginBottom: 12 } }, "Sugestão fixa que ", student.name, " vê no app, na aba Rotina. Toque num período para escolher a atividade."), React.createElement("div", { style: { padding: 10, borderRadius: 12, background: "#f8fafc", border: "1px solid #eef1f5", marginBottom: 10 } }, React.createElement("div", { style: { fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 6 } }, "Colunas que o aluno vê"), React.createElement("div", { style: { display: "flex", gap: 3, padding: 3, borderRadius: 10, background: "#eef1f5" } }, segBtn("1", "Só a 1ª"), segBtn("2", "Só a 2ª"), segBtn("ambas", "As duas"))), React.createElement("div", { style: { display: "grid", gridTemplateColumns: gridCols, gap: 6, marginBottom: 6 } }, React.createElement("span", null), colsVisiveis.map((p) => React.createElement("input", { key: p, value: r.nomes[p], onChange: (e) => setNome(p, e.target.value), "aria-label": "Nome da " + (p + 1) + "ª coluna", maxLength: 24, style: { ...inpSt, height: 32, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, color: "#334155", padding: "0 8px", minWidth: 0 } }))), React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 6 } }, ROTINA_DIAS.map((dn, d) => React.createElement("div", { key: dn, style: { display: "grid", gridTemplateColumns: gridCols, gap: 6 } }, React.createElement("div", { style: { display: "flex", alignItems: "center", fontSize: 12, fontWeight: 700, color: "#334155" } }, dn), colsVisiveis.map((p) => celula(d, p)))))), selCell && React.createElement(Card, { style: { padding: 12 } }, React.createElement("div", { style: { fontSize: 12, fontWeight: 700, color: "#334155", marginBottom: 8 } }, ROTINA_DIAS[sel.d], " · ", r.nomes[sel.p] || (sel.p ? "Tarde / Noite" : "Manhã")), React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 } }, ROTINA_TIPOS.map((t) => React.createElement("button", { key: t.k, onClick: () => setCell(sel.d, sel.p, { tipo: t.k, nome: t.k === selCell.tipo ? selCell.nome : "" }), style: { height: 32, padding: "0 11px", borderRadius: 16, fontSize: 12, cursor: "pointer", border: selCell.tipo === t.k ? "none" : "1px solid #e2e8f0", background: selCell.tipo === t.k ? O : "#fff", color: selCell.tipo === t.k ? "#fff" : "#334155", fontWeight: selCell.tipo === t.k ? 700 : 500 } }, t.l))), React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 } }, React.createElement("input", { value: selCell.nome, onChange: (e) => setCell(sel.d, sel.p, { nome: e.target.value }), placeholder: rotinaTipo(selCell.tipo).l, "aria-label": "Nome da atividade", maxLength: 30, style: inpSt }), React.createElement("input", { value: selCell.det, onChange: (e) => setCell(sel.d, sel.p, { det: e.target.value }), placeholder: "Detalhe (ex.: 30 min)", "aria-label": "Detalhe", maxLength: 30, style: inpSt })), React.createElement("div", { style: { fontSize: 11, color: "#94a3b8", marginTop: 6 } }, "Nome e detalhe são opcionais. Ex.: Musculação A · Com você 7h")), msg && React.createElement("div", { style: { fontSize: 13, color: "#0f766e", background: "#e8f7f4", borderRadius: 10, padding: "10px 12px" } }, msg), React.createElement(Btn, { full: true, onClick: salvar, disabled: salvando }, salvando ? "Salvando..." : "Salvar e mostrar ao aluno"), student.rotinaSemanal && React.createElement("button", { onClick: remover, disabled: salvando, style: { border: "none", background: "none", color: "#94a3b8", fontSize: 12, cursor: "pointer", padding: 4 } }, "Remover estrutura deste aluno"));
 };
-const Agenda = ({ students, setStudents, agendaEntries, setAgendaEntries, pagamentos, setPagamentos, leads, nav }) => {
+const Agenda = ({ students, setStudents, agendaEntries, setAgendaEntries, pagamentos, setPagamentos, leads, nav, verInicial }) => {
   const nomeDoCompromisso = (e) => {
     const st = students.find((s) => s.id === e.studentId);
     if (st) return st.name;
@@ -896,7 +896,7 @@ const Agenda = ({ students, setStudents, agendaEntries, setAgendaEntries, pagame
     if (ld) return "🧪 " + ld.name;
     return "Aluno";
   };
-  const [viewMode, setViewMode] = useState("dia");
+  const [viewMode, setViewMode] = useState(verInicial || "dia");
   const [filterSt, setFilterSt] = useState("");
   const [refDate, setRefDate] = useState(() => new Date());
   const goPrev = () => setRefDate((d) => {
@@ -2171,12 +2171,19 @@ function App() {
       sessionStorage.setItem("lv_ctx", "painel");
       localStorage.setItem("lv_ctx", JSON.stringify({ c: "painel", t: Date.now() }));
       const pg = new URLSearchParams(location.search).get("page");
-      if (["dashboard", "students", "assessments"].includes(pg)) return pg;
+      if (["dashboard", "students", "assessments", "financeiro"].includes(pg)) return pg;
     } catch (e) {
     }
     return "dashboard";
   });
   const [pageProps, setPageProps] = useState({});
+  const [finOculto, setFinOculto] = useState(() => window.LongevusOcultar ? window.LongevusOcultar.ler() : false);
+  const trocarFinOculto = () => {
+    const n = !finOculto;
+    if (window.LongevusOcultar) window.LongevusOcultar.gravar(n);
+    setFinOculto(n);
+  };
+  if (window.LongevusOcultar) window.LongevusOcultar.mascarar(page === "financeiro" && finOculto);
   useEffect(() => {
     LS.set("longevus_students", students);
   }, [students]);
@@ -2315,6 +2322,7 @@ function App() {
     if (dbReady) contratoModelos.forEach((m) => DB.save("contrato_modelo", m.id, m, null));
   }, [contratoModelos, dbReady]);
   const nav = useCallback((p, props = {}) => {
+    if (p === "financeiro" && window.LongevusOcultar) setFinOculto(window.LongevusOcultar.ler());
     setPage(p);
     setPageProps(props);
     window.scrollTo(0, 0);
@@ -2336,8 +2344,8 @@ function App() {
   const navItems = [
     { id: "dashboard", label: "Início", icon: "home" },
     { id: "students", label: "Alunos", icon: "users" },
-    { id: "assessments", label: "Avaliações", icon: "clip" },
-    { id: "extprograma", label: "Programa", icon: "zap" }
+    { id: "extprograma", label: "Programa", icon: "zap" },
+    { id: "financeiro", label: "Financeiro", icon: "money" }
   ];
   const menuItems = [
     { id: "leads", label: "Leads", icon: "user" },
@@ -2347,6 +2355,7 @@ function App() {
       { id: "extraatividades", label: "Atividades Extras" }
     ] },
     { group: "Avaliação e Acompanhamento", icon: "clip", items: [
+      { id: "assessments", label: "Avaliações" },
       { id: "questionarios", label: "Questionários" },
       { id: "daily", label: "Monitoramento" },
       { id: "reports", label: "Relatórios" }
@@ -2361,7 +2370,6 @@ function App() {
       { id: "extcronometro", label: "Cronômetro" },
       { id: "documents", label: "Documentos" }
     ] },
-    { id: "financeiro", label: "Financeiro", icon: "money" },
     { id: "vitrine", label: "Vitrine e parceiros", icon: "star" },
     { id: "materiais", label: "Materiais de apoio", icon: "clip" },
     { id: "contrato", label: "Contrato", icon: "clip" },
@@ -2456,7 +2464,7 @@ function App() {
   }, style: { color: "#c2410c", textDecoration: "underline" } }, "Ativar plano")), React.createElement("div", { style: { padding: "20px 16px", maxWidth: 640, margin: "0 auto" } }, page === "dashboard" && React.createElement(Dashboard, { students, setStudents, setLeads, assessments, dailyLogs, pagamentos, setPagamentos, receitasExtras, nav, programs, pendenciasLogin, pendingQCount, agendaEntries, sessions, atividadesExtras }), page === "students" && React.createElement(Students, { key: pageProps.novo ? "novo" : "lista", students, setStudents, planos, setPagamentos, nav, abrirNovo: pageProps.novo }), page === "studentDetail" && React.createElement(StudentDetail, { studentId: pageProps.studentId, students, setStudents, assessments, setAssessments, programs, setPrograms, dailyLogs, documents, setDocuments, checkins, sessions, setSessions, exerciciosBiblioteca, planos, professorFeedbacks, setProfessorFeedbacks, agendaEntries, setAgendaEntries, pagamentos, setPagamentos, ultimoAcesso, initialTab: pageProps.initialTab, nav, contratoAssinaturas, setContratoAssinaturas }), page === "assessments" && React.createElement(AssessmentsList, { assessments, students, setAssessments, nav }), page === "newAssessment" && React.createElement(NewAssessment, { students, setAssessments, nav, prefillStudentId: pageProps.studentId }), page === "result" && React.createElement(Result, { assessmentId: pageProps.id, assessments, setAssessments, students, nav }), page === "daily" && React.createElement(Daily, { students, assessments, dailyLogs, setDailyLogs, cardioRecords, setCardioRecords, prefillStudentId: pageProps.studentId }), page === "reports" && React.createElement(Reports, { pre: pageProps, students, assessments, setAssessments, dailyLogs, sessions, nav }), page === "documents" && React.createElement(Documents, { students, documents, setDocuments, prefillStudentId: pageProps.studentId }), page === "questionarios" && React.createElement(Questionarios, { students, nav, onRefreshCount: refreshPendingCount }), page === "extprograma" && (() => {
     window.open("longevus-programa.html", "_self");
     return null;
-  })(), page === "cognitivehub" && React.createElement(CognitiveHub, { students, hubResults, setHubResults }), page === "sessions" && React.createElement(SessionTracker, { students, programs, sessions, setSessions, nav }), page === "vincular" && React.createElement(VincularAlunos, { students, setStudents }), page === "treinosprontos" && window.LongevusTreinosProntos && React.createElement(window.LongevusTreinosProntos.Tela, { exerciciosBiblioteca, students }), page === "extraatividades" && React.createElement(AtividadesExtras, { students, atividadesExtras, setAtividadesExtras, prefillStudentId: pageProps.studentId, assessments, checkins, exerciciosBiblioteca, sessions }), page === "financeiro" && React.createElement(Financeiro, { students, setStudents, planos, setPlanos, pagamentos, setPagamentos, receitasExtras, setReceitasExtras, nav, agendaEntries }), page === "financeiro" && window.LongevusCompartilhar && React.createElement(window.LongevusCompartilhar.Repasses, null), page === "agenda" && React.createElement(Agenda, { students, setStudents, agendaEntries, setAgendaEntries, pagamentos, setPagamentos, leads, nav }), page === "leads" && React.createElement(Leads, { leads, setLeads, students, setStudents, agendaEntries, setAgendaEntries, nav }), page === "condominios" && (window.ProjetoCondominios ? React.createElement(window.ProjetoCondominios.Page, { session, condos, setCondos, condoLeads, setCondoLeads, students, setStudents, nav, pageProps, deps: { Card, Btn, Inp, Modal, Badge, I, O, DB, uid, fmt, fmtR, SUPA_URL } }) : React.createElement(Card, null, React.createElement("div", { style: { fontSize: 13, color: "#64748b" } }, "O módulo Projeto Condomínios ainda não carregou. Confirme que o arquivo longevus-condominios.js está no mesmo endereço do app e recarregue."))), page === "contrato" && React.createElement(Contrato, { students, setStudents, contratoModelos, setContratoModelos, contratoAssinaturas, setContratoAssinaturas, nav }), page === "profile" && React.createElement(Profile, { session, onLogoChange: setLogoUrl, nav }), page === "materiais" && (window.LongevusMateriais ? React.createElement(window.LongevusMateriais.Page, { session }) : React.createElement("div", { style: { padding: 24, color: "#94a3b8", fontSize: 14 } }, "Carregando materiais...")), page === "vitrine" && (window.LongevusVitrine ? React.createElement(window.LongevusVitrine.Painel, { profNome: "Wellington Brito", students, setStudents, nav }) : React.createElement(Card, { style: { textAlign: "center", padding: 32, color: "#94a3b8" } }, "Carregando a vitrine...")))), React.createElement("div", { className: "no-print", style: { position: "fixed", bottom: 0, left: 0, right: 0, background: "#fff", borderTop: "1.5px solid #e2e8f0", display: "flex", zIndex: 100, paddingBottom: "env(safe-area-inset-bottom)" } }, navItems.map((n) => React.createElement("button", { key: n.id, onClick: () => {
+  })(), page === "cognitivehub" && React.createElement(CognitiveHub, { students, hubResults, setHubResults }), page === "sessions" && React.createElement(SessionTracker, { students, programs, sessions, setSessions, nav }), page === "vincular" && React.createElement(VincularAlunos, { students, setStudents }), page === "treinosprontos" && window.LongevusTreinosProntos && React.createElement(window.LongevusTreinosProntos.Tela, { exerciciosBiblioteca, students }), page === "extraatividades" && React.createElement(AtividadesExtras, { students, atividadesExtras, setAtividadesExtras, prefillStudentId: pageProps.studentId, assessments, checkins, exerciciosBiblioteca, sessions }), page === "financeiro" && React.createElement(Financeiro, { students, setStudents, planos, setPlanos, pagamentos, setPagamentos, receitasExtras, setReceitasExtras, nav, agendaEntries, oculto: finOculto, trocarOculto: window.LongevusOcultar ? trocarFinOculto : null }), page === "financeiro" && window.LongevusCompartilhar && React.createElement(window.LongevusCompartilhar.Repasses, null), page === "agenda" && React.createElement(Agenda, { key: pageProps.ver || "dia", verInicial: pageProps.ver, students, setStudents, agendaEntries, setAgendaEntries, pagamentos, setPagamentos, leads, nav }), page === "leads" && React.createElement(Leads, { leads, setLeads, students, setStudents, agendaEntries, setAgendaEntries, nav }), page === "condominios" && (window.ProjetoCondominios ? React.createElement(window.ProjetoCondominios.Page, { session, condos, setCondos, condoLeads, setCondoLeads, students, setStudents, nav, pageProps, deps: { Card, Btn, Inp, Modal, Badge, I, O, DB, uid, fmt, fmtR, SUPA_URL } }) : React.createElement(Card, null, React.createElement("div", { style: { fontSize: 13, color: "#64748b" } }, "O módulo Projeto Condomínios ainda não carregou. Confirme que o arquivo longevus-condominios.js está no mesmo endereço do app e recarregue."))), page === "contrato" && React.createElement(Contrato, { students, setStudents, contratoModelos, setContratoModelos, contratoAssinaturas, setContratoAssinaturas, nav }), page === "profile" && React.createElement(Profile, { session, onLogoChange: setLogoUrl, nav }), page === "materiais" && (window.LongevusMateriais ? React.createElement(window.LongevusMateriais.Page, { session }) : React.createElement("div", { style: { padding: 24, color: "#94a3b8", fontSize: 14 } }, "Carregando materiais...")), page === "vitrine" && (window.LongevusVitrine ? React.createElement(window.LongevusVitrine.Painel, { profNome: "Wellington Brito", students, setStudents, nav }) : React.createElement(Card, { style: { textAlign: "center", padding: 32, color: "#94a3b8" } }, "Carregando a vitrine...")))), React.createElement("div", { className: "no-print", style: { position: "fixed", bottom: 0, left: 0, right: 0, background: "#fff", borderTop: "1.5px solid #e2e8f0", display: "flex", zIndex: menuOpen ? 160 : 100, paddingBottom: "env(safe-area-inset-bottom)" } }, navItems.map((n) => React.createElement("button", { key: n.id, onClick: () => {
     if (n.id === "extprograma") {
       window.open("longevus-programa.html", "_self");
       return;

@@ -181,7 +181,7 @@ html.app.lvnav-on body{padding-bottom:calc(150px + env(safe-area-inset-bottom)) 
   /* Aberto pelo app do aluno: mostra a linha do personal e o rodapé do app */
   if (new URLSearchParams(location.search).get("ctx") === "aluno") {
     document.documentElement.classList.add("app");
-    const s = document.createElement("script"); s.src = "longevus-nav.js?v=1"; document.body.appendChild(s);
+    const s = document.createElement("script"); s.src = "longevus-nav.js?v=2"; document.body.appendChild(s);
   }
 }
 </script>
