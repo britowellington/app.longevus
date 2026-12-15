@@ -72,6 +72,13 @@
   .bloco li{ font-size:17px; padding-left:28px; position:relative; }
   .bloco li.forte{ color:var(--muted); margin-bottom:8px; }
   .bloco li.forte b{ display:block; color:var(--ink); font-size:18px; }
+  .bloco .sub{ font-size:17px; color:var(--muted); margin:-8px 0 24px; }
+  .passos{ list-style:none; counter-reset:passo; }
+  .bloco .passos li{ counter-increment:passo; padding:5px 0 26px 60px; color:var(--muted); }
+  .bloco .passos li b{ display:block; color:var(--ink); font-size:19px; }
+  .bloco .passos li::before{ content:counter(passo); left:0; top:0; width:40px; height:40px; border:0; border-radius:50%; transform:none; background:var(--orange); color:var(--ink); font-size:18px; font-weight:700; line-height:40px; text-align:center; }
+  .bloco .passos li:not(:last-child)::after{ content:''; position:absolute; left:19px; top:46px; bottom:6px; width:2px; background:var(--line); }
+  .bloco .passos li:last-child{ padding-bottom:0; }
   .so-anual{ background:#FEF4EE; border:1.5px solid var(--orange); border-radius:6px; padding:26px 28px 18px; margin-top:32px; }
   .bloco li::before{ content:''; position:absolute; left:3px; top:6px; width:7px; height:12px; border:solid var(--orange-deep); border-width:0 2.5px 2.5px 0; transform:rotate(45deg); }
   .bloco dl{ border-top:1px solid var(--line); }
@@ -160,14 +167,16 @@
   </section>
 
   <section class="bloco">
-    <h2 class="serif">O que está incluído nos dois planos</h2>
-    <ul>
-      <li class="forte"><b>Meu acompanhamento de perto</b>Nos treinos presenciais e também fora deles, com contato direto comigo pelo WhatsApp.</li>
-      <li class="forte"><b>Acesso ao ecossistema Longevus</b>No app do aluno você acompanha seus treinos, cargas, histórico e avaliações pelo celular.</li>
-      <li>Dias e horários reservados para você</li>
-      <li>Avaliação inicial e reavaliações</li>
-      <li>Ajuste contínuo do treino</li>
-    </ul>
+    <h2 class="serif">Como eu cuido do seu treino, passo a passo</h2>
+    <p class="sub">Tudo isso está incluído no Essencial e no Evolução, tanto no anual quanto no semestral.</p>
+    <ol class="passos">
+      <li><b>Avaliação inicial</b>Antes de tudo, eu avalio sua força, seu equilíbrio, seu jeito de caminhar e sua memória. Também conheço sua saúde e sua rotina.</li>
+      <li><b>Treino feito para você</b>Com esses resultados, monto o seu treino conforme o seu objetivo, suas limitações e o seu ritmo.</li>
+      <li><b>Treinos presenciais comigo</b>Nos dias e horários reservados para você. Oriento cada exercício e cuido da sua segurança.</li>
+      <li><b>Acompanhamento de perto</b>Ajusto o treino conforme você evolui. Fora das aulas, você fala direto comigo pelo WhatsApp.</li>
+      <li><b>Tudo registrado no app</b>Com acesso ao ecossistema Longevus, você vê seus treinos, cargas, histórico e avaliações pelo celular.</li>
+      <li><b>Reavaliação a cada 3 meses</b>Repetimos os testes, comparamos com o começo e definimos os próximos passos.</li>
+    </ol>
   </section>
 
   <section class="bloco">
