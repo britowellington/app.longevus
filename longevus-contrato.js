@@ -1619,6 +1619,10 @@
         assinado && td.assinatura && td.assinatura.assinaturaImg ? h("img", { src: td.assinatura.assinaturaImg, alt: "Assinatura", style: { width: "100%", maxWidth: 320, border: "1.5px solid #e2e8f0", borderRadius: 9 } }) : null) : null);
   };
 
+  // Planos com "Promoção" ou "Ex-alunos" no nome não aparecem para o aluno na troca de plano
+  const planoReservado = (p) => /promo|ex[\s-]?alun/i.test(String(p.nome || ""));
+  const detalhePlano = (p) => [String(p.frequencia || "").replace("/", " por "), p.duracaoContrato && TIPOS[p.duracaoContrato] ? TIPOS[p.duracaoContrato].rot.toLowerCase() : ""].filter(Boolean).join(" · ");
+
   // App do aluno: pedir mudança de plano (Minha conta)
   const MudancaConta = ({ b, studentId, ownerId, studentName, prof }) => {
     const [pedidos, setPedidos] = React.useState(null);
@@ -1629,7 +1633,7 @@
     const [enviando, setEnviando] = React.useState(false);
     React.useEffect(() => {
       pedidosMud.doAluno(studentId).then(setPedidos);
-      catalogoPlanos().then((l) => setPlanos((l || []).filter((p) => p && p.nome && !p.cortesia && num(p.valor) > 0 && p.nome !== b.plano)));
+      catalogoPlanos().then((l) => setPlanos((l || []).filter((p) => p && p.nome && !p.cortesia && num(p.valor) > 0 && p.nome !== b.plano && !planoReservado(p))));
     }, [studentId]);
     const ESC = "#0F172A", CINZA = "#64748B";
     const b2 = (prim) => ({ width: "100%", border: prim ? "none" : "1.5px solid #E2E8F0", background: prim ? "#1D4ED8" : "#fff", color: prim ? "#fff" : ESC, borderRadius: 14, padding: "13px", fontSize: 15, fontWeight: 700, cursor: "pointer", marginTop: 10, fontFamily: "inherit" });
@@ -1671,9 +1675,9 @@
     const c = esc ? calcMudanca(b, esc.valor, hoje()) : null;
     return h(React.Fragment, null,
       planos.map((p) => {
-        const sel = esc && esc.nome === p.nome;
+        const sel = !!esc && (esc.id || esc.nome) === (p.id || p.nome);
         return h("div", { key: p.id || p.nome, onClick: () => setEsc(p), style: { border: "1.5px solid " + (sel ? "#1D4ED8" : "#E2E8F0"), background: sel ? "#EFF6FF" : "#fff", borderRadius: 14, padding: "12px 14px", marginBottom: 8, cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 } },
-          h("div", { style: { fontSize: 15, fontWeight: 700, color: ESC } }, p.nome),
+          h("div", null, h("div", { style: { fontSize: 15, fontWeight: 700, color: ESC } }, p.nome), detalhePlano(p) ? h("div", { style: { fontSize: 13, color: CINZA, marginTop: 2 } }, detalhePlano(p)) : null),
           h("div", { style: { fontSize: 14, fontWeight: 700, color: sel ? "#1D4ED8" : CINZA } }, moeda(p.valor) + "/mês"));
       }),
       c ? h("div", { style: { fontSize: 13, color: "#334155", background: "#F8FAFC", borderRadius: 12, padding: "12px 14px", lineHeight: 1.55, marginTop: 4 } }, c.up ? "Vale a partir da aprovação do " + prof + "." + (c.proporcional > 0 ? " Você paga a diferença proporcional até o próximo vencimento (cerca de " + moeda(c.proporcional) + " se aprovado hoje)." : "") : "Vale a partir da mensalidade de " + dataBR(c.efetivaEm) + ". Até lá, continua o valor atual.", " Começa um novo contrato a partir dessa data, e você assina um termo aditivo no app.") : null,
