@@ -29,17 +29,26 @@
   var primeiro = function (n) { return String(n || "").trim().split(/\s+/)[0] || ""; };
   var waLink = function (num, txt) { var d = String(num || "").replace(/\D/g, "") || "5511977431011"; if (!(d.length >= 12 && d.indexOf("55") === 0)) d = "55" + d; return "https://wa.me/" + d + (txt ? "?text=" + encodeURIComponent(txt) : ""); };
 
-  var semanaDe = function (c) { if (!c || !c.liberadoEm) return null; var n = Math.floor(difDias(hoje(), c.liberadoEm) / 7) + 1; return Math.max(1, Math.min(24, n)); };
+  // Semestral (6 meses, 24 semanas) ou anual (12 meses, 52 semanas, com mais duas reavaliações)
+  var mesesDe = function (c) { return c && Number(c.meses) === 12 ? 12 : 6; };
+  var totalSemanas = function (c) { return mesesDe(c) === 12 ? 52 : 24; };
+  var reavaliacoesDe = function (c) {
+    return mesesDe(c) === 12
+      ? [["s12", "Reavaliação · semana 12", 77], ["s24", "Reavaliação · semana 24", 161], ["s36", "Reavaliação · semana 36", 245], ["s48", "Reavaliação final · semana 48", 329]]
+      : [["s12", "Reavaliação · semana 12", 77], ["s24", "Reavaliação final · semana 24", 161]];
+  };
+  var valorDe = function (c) { return Number(c && c.forma === "cartao" && c.valorCartao ? c.valorCartao : c && c.valor) || 0; };
+  var semanaDe = function (c) { if (!c || !c.liberadoEm) return null; var n = Math.floor(difDias(hoje(), c.liberadoEm) / 7) + 1; return Math.max(1, Math.min(totalSemanas(c), n)); };
   // Lista de avaliações com as reavaliações previstas (semanas 12 e 24) quando ainda não foram marcadas
   var avaliacoesDe = function (c) {
     var lista = ((c && c.avaliacoes) || []).slice();
     var base = c && c.liberadoEm;
-    [["s12", "Reavaliação · semana 12", 77], ["s24", "Reavaliação final · semana 24", 161]].forEach(function (x) {
+    reavaliacoesDe(c).forEach(function (x) {
       if (lista.some(function (a) { return a.id === x[0]; })) return;
       lista.push({ id: x[0], titulo: x[1], data: base ? maisDias(base, x[2]) : null, confirmada: false, prevista: true });
     });
     if (!lista.some(function (a) { return a.id === "inicial"; })) lista.unshift({ id: "inicial", titulo: "Avaliação inicial", data: null, confirmada: false });
-    var ordem = { inicial: 0, s12: 1, s24: 2 };
+    var ordem = { inicial: 0, s12: 1, s24: 2, s36: 3, s48: 4 };
     return lista.sort(function (a, b) { return (ordem[a.id] || 0) - (ordem[b.id] || 0); });
   };
   // Próxima avaliação confirmada, de hoje em diante, ainda não feita
@@ -191,7 +200,7 @@
       h("div", { style: { background: C.escuro, color: "#fff", padding: "20px 18px 18px", borderRadius: "0 0 24px 24px", display: "flex", flexDirection: "column", gap: 4 } },
         h("span", { style: { fontSize: 12, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "#FDBA74" } }, "Consultoria " + nomeProg(c)),
         h("div", { style: { fontSize: 24, fontWeight: 800 } }, "Programação"),
-        h("span", { style: { fontSize: 13.5, color: "#CBD5E1" } }, "Suas avaliações e os marcos dos 6 meses")),
+        h("span", { style: { fontSize: 13.5, color: "#CBD5E1" } }, "Suas avaliações e os marcos dos " + mesesDe(c) + " meses")),
       h("div", { style: { padding: "16px 16px 0", display: "flex", flexDirection: "column", gap: 10 } }, corpo));
   };
 
@@ -203,7 +212,7 @@
         h("div", { style: { background: "#fff", borderRadius: 16, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 4 } },
           h("strong", { style: { fontSize: 17 } }, p.studentName || sd.name || ""),
           sd.portalEmail ? h("span", { style: { fontSize: 13.5, color: C.cinza } }, sd.portalEmail) : null,
-          h("span", { style: { fontSize: 13.5, color: C.cinza } }, "Consultoria " + nomeProg(p.c50) + " · 6 meses")),
+          h("span", { style: { fontSize: 13.5, color: C.cinza } }, "Consultoria " + nomeProg(p.c50) + " · " + mesesDe(p.c50) + " meses")),
         h(Botao, { href: waLink(p.profPix && p.profPix.whatsapp, "Oi, Wellington! Sou " + (p.studentName || "") + ", do " + nomeProg(p.c50) + "."), externo: true, cor: "#16A34A" }, "Falar com o Wellington"),
         p.onLogout ? h("button", { type: "button", onClick: p.onLogout, style: { border: "none", background: "none", color: C.cinza, fontSize: 13, textDecoration: "underline", cursor: "pointer", padding: 10, fontFamily: "inherit" } }, "Sair da conta") : null));
   };
@@ -241,7 +250,7 @@
 
   var avisoStatus = function (c) {
     if (c.status === "recusado") return { cor: "#F87171", forte: "Não identifiquei o seu pagamento.", texto: "Fale comigo no WhatsApp para resolvermos." };
-    if (c.status === "confirmado" || c.status === "liberado") return { cor: "#4ADE80", forte: "Pagamento confirmado.", texto: "Seu programa de 6 meses começa na avaliação." };
+    if (c.status === "confirmado" || c.status === "liberado") return { cor: "#4ADE80", forte: "Pagamento confirmado.", texto: "Seu programa de " + mesesDe(c) + " meses começa na avaliação." };
     return { cor: "#FBBF24", forte: "Pagamento em confirmação.", texto: "Enquanto isso, já dá para adiantar os primeiros passos." };
   };
 
@@ -284,7 +293,7 @@
     var s = semanaDe(c);
     return h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, background: C.escuro2, borderRadius: 14, padding: "9px 12px" } },
       h("span", { style: { fontSize: 11.5, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "#FDBA74" } }, "Consultoria " + nomeProg(c)),
-      s ? h("span", { style: { fontSize: 13, color: "#E2E8F0" } }, h("b", null, "Semana " + s), " de 24") : null);
+      s ? h("span", { style: { fontSize: 13, color: "#E2E8F0" } }, h("b", null, "Semana " + s), " de " + totalSemanas(c)) : null);
   };
 
   // ══ Painel ══
@@ -297,13 +306,13 @@
 
   var confirmarPagamento = function (st, setStudents, setPagamentos) {
     var c = st.consultoria50 || {};
-    var v = Number(c.valor) || 0;
-    var txt = window.prompt("Confirmar o pagamento de " + (st.name || "aluna") + " no " + nomeProg(c) + "?\nValor recebido (entra no financeiro como pagamento único de 6 meses):", String(v || "").replace(".", ","));
+    var v = valorDe(c);
+    var txt = window.prompt("Confirmar o pagamento de " + (st.name || "aluna") + " no " + nomeProg(c) + "?\nValor recebido (entra no financeiro como pagamento único de " + mesesDe(c) + " meses):", String(v || "").replace(".", ","));
     if (txt === null) return;
     var valor = Number(String(txt).replace(/\./g, "").replace(",", ".")) || v;
     var t = hoje();
     atualizar(setStudents, st.id, function (x) { return Object.assign({}, x, { consultoria50: Object.assign({}, x.consultoria50, { status: "confirmado", confirmadoEm: t, valorPago: valor }) }); });
-    if (setPagamentos && valor > 0) setPagamentos(function (lst) { return lst.concat([{ id: novoId(), studentId: st.id, tipo: "avulso", plano: nomeProg(c) + " · 6 meses", dataPrevista: t, valorPrevisto: valor, dataPagamento: t, valorPago: valor, status: "pago", origem: "consultoria", agendaEntryId: null, obs: "Pagamento único da consultoria" + (c.forma === "cartao" ? " (cartão)" : c.forma === "pix" ? " (Pix)" : ""), createdAt: t }]); });
+    if (setPagamentos && valor > 0) setPagamentos(function (lst) { return lst.concat([{ id: novoId(), studentId: st.id, tipo: "avulso", plano: nomeProg(c) + " · " + mesesDe(c) + " meses", dataPrevista: t, valorPrevisto: valor, dataPagamento: t, valorPago: valor, status: "pago", origem: "consultoria", agendaEntryId: null, obs: "Pagamento único da consultoria" + (c.forma === "cartao" ? " (cartão)" : c.forma === "pix" ? " (Pix)" : ""), createdAt: t }]); });
   };
   var naoCaiu = function (st, setStudents) {
     if (!window.confirm("Marcar que o pagamento de " + (st.name || "aluna") + " não caiu? Ela vê no app um aviso para falar com você.")) return;
@@ -316,11 +325,11 @@
     atualizar(setStudents, st.id, function (x) {
       var c2 = Object.assign({}, x.consultoria50, { status: "liberado", liberadoEm: t });
       var av = (c2.avaliacoes || []).slice();
-      [["s12", "Reavaliação · semana 12", 77], ["s24", "Reavaliação final · semana 24", 161]].forEach(function (r) {
+      reavaliacoesDe(c).forEach(function (r) {
         if (!av.some(function (a) { return a.id === r[0]; })) av.push({ id: r[0], titulo: r[1], data: maisDias(t, r[2]), confirmada: false });
       });
       c2.avaliacoes = av;
-      var l360 = x.l360 && x.l360.status === "pago" ? x.l360 : Object.assign({}, x.l360 || {}, { status: "bonus", bonusAte: maisDias(t, 183), origem: "consultoria50" });
+      var l360 = x.l360 && x.l360.status === "pago" ? x.l360 : Object.assign({}, x.l360 || {}, { status: "bonus", bonusAte: maisDias(t, mesesDe(c) === 12 ? 365 : 183), origem: "consultoria50" });
       return Object.assign({}, x, { consultoria50: c2, l360: l360 });
     });
   };
@@ -367,7 +376,7 @@
       var ini = avaliacoesDe(c).filter(function (a) { return a.id === "inicial"; })[0];
       var pendente = c.status === "pendente", recusado = c.status === "recusado";
       var pronta = c.status === "confirmado" && ini && ini.feita;
-      var selo = pendente ? { t: "Nova aluna · " + nomeProg(c), bg: C.laranjaClaro, fg: "#9A3412" } : recusado ? { t: "Pagamento não caiu · " + nomeProg(c), bg: "#FEE2E2", fg: "#B91C1C" } : pronta ? { t: "Pronta para montar · " + nomeProg(c), bg: C.verdeClaro, fg: C.verde } : { t: "Consultoria · " + nomeProg(c), bg: "#F1F5F9", fg: C.cinza2 };
+      var selo = pendente ? { t: "Nova aluna · " + nomeProg(c) + (mesesDe(c) === 12 ? " anual" : " semestral"), bg: C.laranjaClaro, fg: "#9A3412" } : recusado ? { t: "Pagamento não caiu · " + nomeProg(c), bg: "#FEE2E2", fg: "#B91C1C" } : pronta ? { t: "Pronta para montar · " + nomeProg(c), bg: C.verdeClaro, fg: C.verde } : { t: "Consultoria · " + nomeProg(c), bg: "#F1F5F9", fg: C.cinza2 };
       var abrir = function () { p.nav && p.nav("studentDetail", { studentId: st.id }); };
       return h("div", { key: st.id, style: { background: "#fff", border: pendente ? "1.5px solid #FED7AA" : "1px solid " + C.borda, borderRadius: 16, padding: 14, display: "flex", flexDirection: "column", gap: 8 } },
         h("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" } },
@@ -375,7 +384,7 @@
           c.compraEm ? h("span", { style: { fontSize: 12, color: C.cinza } }, hora(c.compraEm)) : null),
         h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 } },
           h("button", { type: "button", onClick: abrir, style: { border: "none", background: "none", padding: 0, textAlign: "left", fontSize: 16.5, fontWeight: 800, color: C.escuro, cursor: "pointer", fontFamily: "inherit" } }, st.name || "Aluna"),
-          c.valor ? h("span", { style: { fontSize: 15, fontWeight: 800, color: C.laranja, whiteSpace: "nowrap" } }, brl(c.valorPago || c.valor)) : null),
+          c.valor ? h("span", { style: { fontSize: 15, fontWeight: 800, color: C.laranja, whiteSpace: "nowrap" } }, brl(c.valorPago || valorDe(c))) : null),
         h("div", { style: { borderTop: "1px solid #F1F5F9", paddingTop: 4 } },
           h(Item, { ok: pendente ? "espera" : recusado ? false : true }, h("b", null, "Pagamento"), pendente ? (c.forma === "cartao" ? " · cartão, confira na InfinitePay" : c.avisouPago ? " · Pix, ela avisou que pagou" : " · aguardando o aviso dela") : recusado ? " · marcado como não caiu" : " confirmado"),
           h(Item, { ok: !!k.anamnese }, k.anamnese ? "Anamnese respondida" : "Anamnese ainda não respondida"),
@@ -383,7 +392,7 @@
           h(Item, { ok: ini && ini.feita ? true : ini && ini.confirmada ? "espera" : false }, ini && ini.feita ? "Avaliação inicial feita em " + ddmm(ini.data) : ini && ini.confirmada ? "Avaliação inicial " + ddmm(ini.data) + (ini.hora ? " às " + ini.hora : "") : "Avaliação inicial a agendar")),
         pendente || recusado ? h("div", { style: { display: "flex", gap: 8 } }, btnP("Confirmar pagamento", function () { confirmarPagamento(st, p.setStudents, p.setPagamentos); }), pendente ? btnP("Não caiu", function () { naoCaiu(st, p.setStudents); }, "sec") : null)
           : h("div", { style: { display: "flex", gap: 8 } }, btnP(pronta ? "Montar e liberar o treino" : "Abrir a ficha", abrir, "esc")),
-        pendente ? h("span", { style: { fontSize: 12, color: C.cinza, lineHeight: 1.45 } }, "Ao confirmar, o valor entra no financeiro como pagamento único de 6 meses, sem mensalidade.") : null);
+        pendente ? h("span", { style: { fontSize: 12, color: C.cinza, lineHeight: 1.45 } }, "Ao confirmar, o valor entra no financeiro como pagamento único de " + mesesDe(c) + " meses, sem mensalidade.") : null);
     }));
   };
 
@@ -470,11 +479,11 @@
       });
       setEditando(null); setRegistrando(null);
     };
-    var statusTxt = { pendente: "Pagamento a confirmar", confirmado: "Pagamento confirmado · treino ainda não liberado", recusado: "Pagamento marcado como não caiu", liberado: "Treino liberado em " + ddmm(c.liberadoEm) + " · semana " + semanaDe(c) + " de 24" }[c.status] || "";
+    var statusTxt = { pendente: "Pagamento a confirmar", confirmado: "Pagamento confirmado · treino ainda não liberado", recusado: "Pagamento marcado como não caiu", liberado: "Treino liberado em " + ddmm(c.liberadoEm) + " · semana " + semanaDe(c) + " de " + totalSemanas(c) }[c.status] || "";
     return h("div", { style: { background: "#fff", border: "1.5px solid " + C.laranja, borderRadius: 14, padding: "12px 14px", marginBottom: 16, display: "flex", flexDirection: "column", gap: 10 } },
       h("div", null,
-        h("div", { style: { fontSize: 13, fontWeight: 800, color: "#334155" } }, "Consultoria " + nomeProg(c)),
-        h("div", { style: { fontSize: 12, color: C.cinza, marginTop: 2 } }, statusTxt + (c.valorPago || c.valor ? " · " + brl(c.valorPago || c.valor) : ""))),
+        h("div", { style: { fontSize: 13, fontWeight: 800, color: "#334155" } }, "Consultoria " + nomeProg(c) + (mesesDe(c) === 12 ? " · anual" : " · semestral")),
+        h("div", { style: { fontSize: 12, color: C.cinza, marginTop: 2 } }, statusTxt + (c.valorPago || c.valor ? " · " + brl(c.valorPago || valorDe(c)) : ""))),
       c.status === "pendente" || c.status === "recusado" ? h("div", { style: { display: "flex", gap: 8 } }, btnP("Confirmar pagamento", function () { confirmarPagamento(st, p.setStudents, p.setPagamentos); }), c.status === "pendente" ? btnP("Não caiu", function () { naoCaiu(st, p.setStudents); }, "sec") : null) : null,
       h("div", { style: { display: "flex", flexDirection: "column", gap: 8 } }, lista.map(function (a) {
         return h("div", { key: a.id, style: { borderTop: "1px solid #F1F5F9", paddingTop: 8 } },
@@ -489,7 +498,7 @@
       })),
       c.status === "confirmado" ? h("div", { style: { display: "flex", flexDirection: "column", gap: 6 } },
         btnP("Liberar o treino para ela", function () { liberar(st, p.setStudents); }, "esc"),
-        h("span", { style: { fontSize: 11.5, color: C.cinza, lineHeight: 1.45 } }, "Monte o programa antes, na aba Treino. Ao liberar, a semana 1 começa hoje e o Longevus 360 entra incluído por 6 meses.")) : null);
+        h("span", { style: { fontSize: 11.5, color: C.cinza, lineHeight: 1.45 } }, "Monte o programa antes, na aba Treino. Ao liberar, a semana 1 começa hoje e o Longevus 360 entra incluído por " + mesesDe(c) + " meses.")) : null);
   };
 
   window.LongevusConsultoria = { Boas: Boas, Espera: Espera, Programacao: Programacao, Faixa: Faixa, Lembrete: Lembrete, PainelInicio: PainelInicio, PainelFicha: PainelFicha, RegistroAval: RegistroAval, semanaDe: semanaDe, proxima: proxima };

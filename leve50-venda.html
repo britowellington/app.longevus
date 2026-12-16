@@ -71,6 +71,11 @@
   footer{padding:20px;text-align:center;font-size:11.5px;color:var(--muted);border-top:1px solid var(--border);background:var(--white)}
   .ou{display:flex;align-items:center;gap:12px;margin:14px 0;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
   .ou::before,.ou::after{content:"";flex:1;height:1px;background:var(--border)}
+  .planos{display:flex;gap:8px;margin:14px 0 18px}
+  .planos button{flex:1;min-height:48px;padding:8px 6px;background:transparent;border:1px solid rgba(253,252,250,.3);color:var(--white);font:inherit;font-size:14.5px;cursor:pointer;line-height:1.25}
+  .planos button small{display:block;font-size:12px;opacity:.78}
+  .planos button[aria-pressed="true"]{background:rgba(184,92,56,.28);border-color:#E39A7C}
+  .planos button:focus-visible{outline:2px solid #E39A7C;outline-offset:2px}
   [hidden]{display:none!important}
 </style>
 <!-- ── META PIXEL ── Cole o ID do Pixel no lugar de COLE_SEU_PIXEL_ID (o mesmo do site). Sem ID, nada é carregado. -->
@@ -101,15 +106,19 @@
   <p class="sub">Leva um minuto. Depois do pagamento, o seu app já fica pronto para você começar.</p>
 
   <div class="resumo">
-    <div class="nome" id="nomeResumo">50+ Leve · 6 meses</div>
-    <div class="valor" id="valorTopo">R$ 1.497,00</div>
-    <div class="det">à vista no Pix sem juros, ou em até 10x no cartão</div>
+    <div class="nome" id="nomeResumo">50+ Leve</div>
+    <div class="planos" role="group" aria-label="Por quanto tempo?">
+      <button type="button" data-plano="anual" aria-pressed="false">Anual<small>12 meses</small></button>
+      <button type="button" data-plano="semestral" aria-pressed="true">Semestral<small>6 meses</small></button>
+    </div>
+    <div class="valor" id="valorTopo">6x de R$ 279</div>
+    <div class="det" id="detTopo">total de R$ 1.674 no cartão, ou R$ 1.497 à vista no Pix</div>
     <ul>
-      <li>3 avaliações: início, semana 12 e semana 24</li>
-      <li>6 meses de musculação e aeróbico, em casa ou na academia</li>
-      <li>2 consultas online com nutricionista: início e semana 12</li>
+      <li id="liAval">3 avaliações: início, semana 12 e semana 24</li>
+      <li id="liTreino">6 meses de musculação e aeróbico, em casa ou na academia</li>
+      <li id="liNutri">2 consultas online com nutricionista: início e semana 12</li>
       <li>Check-in semanal e suporte no WhatsApp</li>
-      <li>Bônus: Longevus 360 por 6 meses</li>
+      <li id="liBonus">Bônus: Longevus 360 por 6 meses</li>
       <li>Garantia de resultado na semana 12</li>
     </ul>
   </div>
@@ -129,16 +138,16 @@
       <label style="flex:1;min-width:0" id="boxSenha2"><span>Repita a senha</span><input id="senha2" type="password" autocomplete="new-password"></label>
     </div>
     <p style="font-size:12.5px;color:var(--muted);margin:-4px 0 16px" id="txtConta">Já tem conta no app? <button type="button" class="link" id="jaTenho" style="display:inline;margin:0;padding:0">Entrar com ela</button></p>
-    <button class="btn" type="button" id="irPix">Pix à vista sem juros · <span id="valorBtn">R$ 1.497,00</span></button>
+    <button class="btn" type="button" id="irPix">Pix à vista · <span id="valorBtn">R$ 1.497,00</span></button>
     <div class="ou"><span>ou</span></div>
-    <button class="btn sec" type="button" id="irCartao" style="margin-top:0">Parcelar em até 10x no cartão</button>
-    <div class="sobBtn"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Pagamento seguro processado pela InfinitePay</div>
+    <button class="btn sec" type="button" id="irCartao" style="margin-top:0">Cartão em 6x de R$ 279</button>
+    <div class="sobBtn"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Cartão processado pela InfinitePay</div>
     <div class="sete">
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B85C38" stroke-width="1.6" style="flex-shrink:0"><path d="M12 3l8 3v6c0 4.5-3.4 8.4-8 9-4.6-.6-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
       <span><b style="font-weight:500">7 dias para desistir.</b> Se não for para você, devolvo tudo, sem perguntas.</span>
     </div>
     <div class="seguro">
-      <span>No Pix, o pagamento vai direto para mim, sem taxa. No cartão, a InfinitePay mostra o valor de cada parcela antes de você confirmar.</span>
+      <span>No Pix, o pagamento vai direto para mim. <span id="txtCartao"></span></span>
     </div>
     <p class="duvidaPg">Ficou com dúvida? <a class="js-wa" target="_blank" rel="noopener noreferrer" href="#">Fale comigo</a></p>
   </section>
@@ -164,7 +173,7 @@
     <p class="ajuda" style="margin-bottom:16px" id="txtFeito">Recebi o seu aviso de pagamento. Assim que eu confirmar, te aviso no WhatsApp.</p>
     <div style="background:var(--dark);color:var(--white);padding:18px;text-align:left">
       <div style="font-family:'Cormorant Garamond',serif;font-weight:300;font-size:23px;line-height:1.15;margin-bottom:6px">Coloque o app na tela do seu celular</div>
-      <p style="font-size:13.5px;line-height:1.5;color:rgba(253,252,250,.78);margin-bottom:12px">Abre como aplicativo, sem loja. É por ele que vamos treinar juntos nos 6 meses.</p>
+      <p style="font-size:13.5px;line-height:1.5;color:rgba(253,252,250,.78);margin-bottom:12px">Abre como aplicativo, sem loja. É por ele que vamos treinar juntos.</p>
       <a class="btn" href="aluno.html?instalar=1">Baixar o app</a>
     </div>
     <div class="prox">
@@ -200,13 +209,22 @@ const ITEM_ID = new URLSearchParams(location.search).get("i") || "vi_leve50";
 // Os dois programas usam este mesmo checkout: ?i=vi_leve50 (padrão) ou ?i=vi_forte50
 const PRODUTOS = {
   vi_leve50: { nome: "50+ Leve", txid: "LEVE50", garantia: "a sua cintura não diminuiu" },
-  vi_forte50: { nome: "50+ Forte", txid: "FORTE50", garantia: "o seu teste de força não melhorou", cartao: "https://link.infinitepay.io/wellington-fabiano-brito/VC1D-3syZIN7dPI-1497,00" }
+  vi_forte50: { nome: "50+ Forte", txid: "FORTE50", garantia: "o seu teste de força não melhorou" }
 };
 const P = PRODUTOS[ITEM_ID] || PRODUTOS.vi_leve50;
-const VALOR_PADRAO = 1497;
+// Planos: valor = Pix à vista; cartao = total parcelado. Os mesmos valores estão na função rpc_consultoria_signup.
+const PLANOS = {
+  anual: { nome: "anual", meses: 12, valor: 2490, cartao: 2988, parcela: "12x de R$ 249",
+    aval: "5 avaliações: início e semanas 12, 24, 36 e 48", nutri: "3 consultas online com nutricionista: início, semana 12 e semana 24" },
+  semestral: { nome: "semestral", meses: 6, valor: 1497, cartao: 1674, parcela: "6x de R$ 279",
+    aval: "3 avaliações: início, semana 12 e semana 24", nutri: "2 consultas online com nutricionista: início e semana 12" }
+};
+let plano = PLANOS[new URLSearchParams(location.search).get("plano")] ? new URLSearchParams(location.search).get("plano") : "semestral";
 const WHATS_PADRAO = "5511977431011";
-// Link de pagamento da InfinitePay (cartão em até 10x). Para trocar, cole o novo link aqui.
-const LINK_CARTAO = "https://link.infinitepay.io/wellington-fabiano-brito/VC1D-0Hmi0i353t-1497,00";
+// Links de pagamento da InfinitePay, um por plano (servem para o Leve e o Forte).
+// anual: R$ 2.988,00 em até 12x · semestral: R$ 1.674,00 em até 6x
+// Enquanto estiver vazio, o botão do cartão abre o WhatsApp para a aluna pedir o link.
+const LINKS_CARTAO = { anual: "", semestral: "" };
 
 const $ = (id) => document.getElementById(id);
 const soDig = (t) => String(t || "").replace(/\D/g, "");
@@ -228,9 +246,22 @@ const pixPayload = ({ pixKey, merchantName, merchantCity, amount, txid }) => {
   return sem + pixCRC(sem);
 };
 
-let valor = VALOR_PADRAO, pix = {}, itemOk = false, payload = null, enviando = false;
+let valor = PLANOS[plano].valor, pix = {}, itemOk = false, payload = null, enviando = false;
 
-const mostrarValor = () => { $("valorTopo").textContent = brl(valor); $("valorPix").textContent = brl(valor); $("valorBtn").textContent = brl(valor); };
+const inteiro = (v) => "R$ " + Number(v).toLocaleString("pt-BR");
+const txtBtnCartao = () => "Cartão em " + PLANOS[plano].parcela;
+const mostrarValor = () => {
+  const p = PLANOS[plano]; valor = p.valor;
+  $("valorTopo").textContent = p.parcela;
+  $("detTopo").textContent = "total de " + inteiro(p.cartao) + " no cartão, ou " + inteiro(p.valor) + " à vista no Pix";
+  $("valorPix").textContent = brl(valor); $("valorBtn").textContent = brl(valor); $("irCartao").textContent = txtBtnCartao();
+  $("liAval").textContent = p.aval; $("liNutri").textContent = p.nutri;
+  $("liTreino").textContent = p.meses + " meses de musculação e aeróbico, em casa ou na academia";
+  $("liBonus").textContent = "Bônus: Longevus 360 por " + p.meses + " meses";
+  $("txtCartao").textContent = LINKS_CARTAO[plano] ? "No cartão, você paga na página segura da InfinitePay." : "No cartão, eu te mando o link seguro da InfinitePay pelo WhatsApp.";
+  document.querySelectorAll("[data-plano]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.plano === plano)));
+};
+document.querySelectorAll("[data-plano]").forEach((b) => b.addEventListener("click", () => { if (enviando || b.dataset.plano === plano) return; plano = b.dataset.plano; contaPronta = false; if (!$("etapaPix").hidden) etapa(1); mostrarValor(); }));
 const etapa = (n) => {
   $("etapaDados").hidden = n !== 1; $("etapaPix").hidden = n !== 2; $("etapaFeito").hidden = n !== 3;
   ["p1", "p2", "p3"].forEach((id, i) => $(id).classList.toggle("on", i < n));
@@ -241,7 +272,7 @@ const erro = (id, msg) => { const e = $(id); e.textContent = msg || ""; e.hidden
 
 // Carrega valor e Pix do item da vitrine
 rpc("rpc_vitrine_publico", { p_item_id: ITEM_ID }).then((r) => {
-  if (r && r.data) { itemOk = true; const v = valorNum(r.data.valor || r.data.preco); if (v > 0) valor = v; pix = r.pix || {}; mostrarValor(); }
+  if (r && r.data) { itemOk = true; pix = r.pix || {}; }
   else return rpc("get_professional_pix_config", { prof_id: PROF_ID }).then((p) => { p = Array.isArray(p) ? p[0] : p; if (p) pix = p; });
 }).catch(() => {}).finally(atualizarWa);
 
@@ -252,7 +283,7 @@ function atualizarWa() {
 atualizarWa();
 mostrarValor();
 $("nomeH1").textContent = P.nome;
-$("nomeResumo").textContent = P.nome + " · 6 meses";
+$("nomeResumo").textContent = P.nome;
 $("garantiaTxt").textContent = P.garantia;
 document.title = P.nome + " · Garantir minha vaga";
 $("ano").textContent = new Date().getFullYear();
@@ -301,7 +332,7 @@ const garantirConta = async () => {
       sess = r2.data && r2.data.session;
     }
     if (!sess) throw new Error("sem sessão");
-    const r3 = await fetch(SUPA_URL + "/rest/v1/rpc/rpc_consultoria_signup", { method: "POST", headers: { apikey: SUPA_KEY, Authorization: "Bearer " + sess.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ p_item_id: ITEM_ID, p_nome: $("nome").value.trim(), p_whatsapp: soDig($("whats").value) }) });
+    const r3 = await fetch(SUPA_URL + "/rest/v1/rpc/rpc_consultoria_signup", { method: "POST", headers: { apikey: SUPA_KEY, Authorization: "Bearer " + sess.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ p_item_id: ITEM_ID, p_nome: $("nome").value.trim(), p_whatsapp: soDig($("whats").value), p_plano: plano }) });
     if (!r3.ok) throw new Error(await r3.text());
     contaPronta = true;
     return true;
@@ -316,7 +347,7 @@ const avisarPago = async (forma) => {
 };
 const mostrarPronto = (nome, cartao) => {
   $("tituloFeito").textContent = "Bem-vinda ao " + P.nome + (nome ? ", " + primeiro(nome) : "") + "!";
-  if (cartao) $("txtFeito").textContent = "Assim que eu confirmar o pagamento no cartão, te aviso no WhatsApp. O seu app já está liberado.";
+  if (cartao) $("txtFeito").textContent = "Assim que eu confirmar o pagamento no cartão, te aviso no WhatsApp. O seu acesso ao app já foi criado.";
   etapa(3);
 };
 try { const f = JSON.parse(localStorage.getItem("c50_feito_" + ITEM_ID) || "null"); if (f && Date.now() - f.t < 3 * 86400000) mostrarPronto(f.nome, f.cartao); } catch (e) {}
@@ -327,13 +358,13 @@ $("irCartao").addEventListener("click", async () => {
   if (!dadosOk() || enviando) return;
   enviando = true; $("irCartao").disabled = true; $("irCartao").textContent = "Criando o seu acesso...";
   const nome = $("nome").value.trim();
-  if (!(await garantirConta())) { enviando = false; $("irCartao").disabled = false; $("irCartao").textContent = "Parcelar em até 10x no cartão"; return; }
+  if (!(await garantirConta())) { enviando = false; $("irCartao").disabled = false; $("irCartao").textContent = txtBtnCartao(); return; }
   $("irCartao").textContent = "Abrindo o pagamento...";
   try { await avisarPago("cartao"); } catch (e) {}
   try { localStorage.setItem("c50_feito_" + ITEM_ID, JSON.stringify({ t: Date.now(), nome, cartao: true })); } catch (e) {}
   track("InitiateCheckout", { content_name: P.nome + " (cartão)", value: valor, currency: "BRL" });
-  location.href = P.cartao || LINK_CARTAO;
-  setTimeout(() => { enviando = false; $("irCartao").disabled = false; $("irCartao").textContent = "Parcelar em até 10x no cartão"; }, 4000);
+  location.href = LINKS_CARTAO[plano] || waLink(pix.whatsapp, "Oi, Wellington! Sou " + nome + " e quero pagar o " + P.nome + " " + PLANOS[plano].nome + " no cartão, em " + PLANOS[plano].parcela + ". Pode me mandar o link?");
+  setTimeout(() => { enviando = false; $("irCartao").disabled = false; $("irCartao").textContent = txtBtnCartao(); }, 4000);
 });
 
 $("irPix").addEventListener("click", async () => {

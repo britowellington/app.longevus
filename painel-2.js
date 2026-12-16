@@ -267,7 +267,7 @@ const Leve50Programa = ({ st, setStudents }) => {
     if (prog && !window.confirm("Ativar o " + prog.nome + " para " + (st.name || "este aluno") + "? No próximo acesso ao app, ela responde a anamnese do " + prog.nome + " e assina o contrato do programa.")) return;
     setStudents((p) => p.map((x) => {
       if (x.id !== st.id) return x;
-      if (!prog) return { ...x, anamneseModelo: "", contratoModeloId: PROGRAMAS_50.some((q) => q.id === x.contratoModeloId) ? "" : x.contratoModeloId };
+      if (!prog) return { ...x, anamneseModelo: "", contratoModeloId: PROGRAMAS_50.some((q) => q.id === x.contratoModeloId || q.id + "_anual" === x.contratoModeloId) ? "" : x.contratoModeloId };
       return { ...x, anamneseModelo: prog.id, contratoModeloId: prog.id, contratoTextoPersonalizado: "" };
     }));
   };
