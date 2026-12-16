@@ -62,9 +62,19 @@
   .bloco li{ color:var(--texto); }
 
   .so-anual{ background:var(--terra-esc); color:#fff; border-radius:22px; padding:36px 36px 34px; margin-top:36px; }
-  .so-anual ul{ list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:24px 40px; }
-  .so-anual li{ color:#FBEDE5; border-top:1px solid rgba(255,255,255,.35); padding-top:16px; }
+  .vem{ display:grid; grid-template-columns:1fr 1fr; gap:28px 44px; }
+  .vem h3{ font-size:17px; font-weight:800; display:inline-block; background:#fff; color:var(--terra-esc); border-radius:99px; padding:5px 16px; margin-bottom:16px; }
+  .vem ul{ list-style:none; display:grid; gap:16px; }
+  .vem .serif, .so-anual li{ color:#FBEDE5; }
+  .so-anual li{ border-top:1px solid rgba(255,255,255,.35); padding-top:14px; }
   .so-anual li b{ color:#fff; }
+
+  .nutri{ display:flex; gap:26px; align-items:center; background:var(--card); border:1px solid var(--linha); border-radius:22px; padding:26px 28px; margin-top:22px; }
+  .retrato{ width:132px; height:132px; border-radius:50%; overflow:hidden; flex-shrink:0; }
+  .retrato img{ display:block; width:250%; max-width:none; margin:-5% 0 0 -150%; }
+  .nutri h2{ font-size:32px; line-height:1.05; }
+  .nutri p{ color:var(--texto); }
+  .nutri .cargo{ color:var(--terra-esc); font-weight:700; margin:2px 0 8px; }
 
   .passos{ list-style:none; counter-reset:passo; }
   .passos li{ counter-increment:passo; position:relative; padding:6px 0 28px 64px; }
@@ -84,7 +94,7 @@
 
   @media (max-width:760px){
     .wrap{ padding:0 18px; }
-    .capa, .planos, .so-anual ul, .bloco dl div{ grid-template-columns:1fr; }
+    .capa, .planos, .vem, .bloco dl div{ grid-template-columns:1fr; }
     .capa img{ min-height:0; height:auto; aspect-ratio:16/10; }
     .capa div{ padding:24px 22px 28px; }
     .capa h1{ font-size:37px; }
@@ -94,6 +104,8 @@
     .plano{ padding:26px 18px 20px; }
     .opcao{ padding:15px 13px; gap:11px; }
     .so-anual{ padding:28px 22px; }
+    .nutri{ flex-direction:column; align-items:flex-start; gap:16px; padding:22px; }
+    .retrato{ width:112px; height:112px; }
     .bloco{ margin-top:56px; }
     .so-anual.bloco{ margin-top:30px; }
     .bloco dl{ padding:6px 20px; }
@@ -130,12 +142,12 @@
         <legend>Por quanto tempo?</legend>
         <label class="opcao">
           <input type="radio" name="essencial" value="anual" data-valor="800" checked>
-          <span class="nome">Anual<small>12 meses</small><small class="bonus">+ Longevus 360 e Mente Ativa</small></span>
+          <span class="nome">Anual<small>12 meses</small><small class="bonus">+ 2 consultas online com nutricionista</small><small class="bonus">+ Longevus 360 e Mente Ativa</small></span>
           <span class="valor">R$ 800<small>por mês</small></span>
         </label>
         <label class="opcao">
           <input type="radio" name="essencial" value="semestral" data-valor="900">
-          <span class="nome">Semestral<small>6 meses</small></span>
+          <span class="nome">Semestral<small>6 meses</small><small class="bonus">+ 1 consulta online com nutricionista</small><small class="bonus">+ Longevus 360</small></span>
           <span class="valor">R$ 900<small>por mês</small></span>
         </label>
       </fieldset>
@@ -149,12 +161,12 @@
         <legend>Por quanto tempo?</legend>
         <label class="opcao">
           <input type="radio" name="evolucao" value="anual" data-valor="1.200" checked>
-          <span class="nome">Anual<small>12 meses</small><small class="bonus">+ Longevus 360 e Mente Ativa</small></span>
+          <span class="nome">Anual<small>12 meses</small><small class="bonus">+ 2 consultas online com nutricionista</small><small class="bonus">+ Longevus 360 e Mente Ativa</small></span>
           <span class="valor">R$ 1.200<small>por mês</small></span>
         </label>
         <label class="opcao">
           <input type="radio" name="evolucao" value="semestral" data-valor="1.300">
-          <span class="nome">Semestral<small>6 meses</small></span>
+          <span class="nome">Semestral<small>6 meses</small><small class="bonus">+ 1 consulta online com nutricionista</small><small class="bonus">+ Longevus 360</small></span>
           <span class="valor">R$ 1.300<small>por mês</small></span>
         </label>
       </fieldset>
@@ -164,11 +176,33 @@
   <p class="economia">No plano anual você paga <b>R$ 100 a menos por mês</b> do que no semestral.</p>
 
   <section class="bloco so-anual">
-    <h2 class="serif">Fechou o anual, ganha também</h2>
-    <ul>
-      <li class="forte"><b>Longevus 360</b>Treino e alimentação juntos no app. Você tira foto da refeição e vê calorias e proteína do seu dia.</li>
-      <li class="forte"><b>Mente Ativa</b>8 jogos de memória, atenção e linguagem para treinar a mente em casa, cerca de 10 minutos por dia.</li>
-    </ul>
+    <h2 class="serif">O que já vem junto com o seu plano</h2>
+    <div class="vem">
+      <div>
+        <h3>Anual</h3>
+        <ul>
+          <li><b>2 consultas online com nutricionista</b>Uma no começo e outra durante o ano, para ajustar o plano alimentar.</li>
+          <li><b>Longevus 360</b>Treino e alimentação juntos no app. Você tira foto da refeição e vê calorias e proteína do seu dia.</li>
+          <li><b>Mente Ativa</b>8 jogos de memória, atenção e linguagem para treinar a mente em casa, cerca de 10 minutos por dia.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Semestral</h3>
+        <ul>
+          <li><b>1 consulta online com nutricionista</b>Para alinhar a sua alimentação com o seu treino.</li>
+          <li><b>Longevus 360</b>Treino e alimentação juntos no app. Você tira foto da refeição e vê calorias e proteína do seu dia.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="nutri">
+    <span class="retrato"><img src="parceiro-vitor-tavolaro.jpg" alt="Vitor Tavolaro, nutricionista parceiro"></span>
+    <div>
+      <h2 class="serif">Vitor Tavolaro</h2>
+      <p class="cargo">Nutricionista parceiro</p>
+      <p>Ele também é educador físico, então entende o que o seu treino pede da alimentação. Com a sua autorização, recebe a sua avaliação, e nós dois seguimos na mesma direção.</p>
+    </div>
   </section>
 
   <section class="bloco">
