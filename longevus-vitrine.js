@@ -11,6 +11,10 @@
   const PUBLICOS = [["todos", "Todos"], ["mulheres", "Mulheres"], ["homens", "Homens"], ["50mais", "50 anos ou mais"], ["menos50", "Menos de 50"], ["sem360", "Quem não tem o 360"]];
   const CATEGORIAS = [["nutricao", "Nutrição", "#E9F5F2", "#0F6E56"], ["fisio", "Fisioterapia", "#E6F1FB", "#185FA5"], ["farmacia", "Farmácia", "#FAEEDA", "#854F0B"], ["exames", "Exames e saúde", "#FBEAF0", "#993556"], ["loja", "Loja", "#EEEDFE", "#534AB7"], ["outro", "Outro", "#F1EFE8", "#5F5E5A"]];
   const MSG_PARCEIRO = "Olá, {parceiro}! Tudo bem?\n\nSou {aluno}, {aluno_a} do {personal}, personal trainer (Longevus), e vim por indicação dele.\n\nGostaria de saber mais sobre {servico}.{cupom_frase}\n\nPode me passar mais informações?";
+  // Parceiro em que o aluno paga ao personal (que depois repassa): a conversa é com o personal
+  const MSG_PARCEIRO_EU = "Oi, {personal_nome}! Vi no app a sua parceria com {parceiro} e quero saber mais sobre {servico}. Como faço para agendar?";
+  const euCobro = (d) => !!d && d.tipo === "parceiro" && d.quemCobra === "eu";
+  const msgPadrao = (d) => d.tipo !== "parceiro" ? MSG_PROPRIO : euCobro(d) ? MSG_PARCEIRO_EU : MSG_PARCEIRO;
   const MSG_PROPRIO = "Oi, {personal_nome}! Vi no app a oferta \"{titulo}\" e quero saber mais.";
 
   const hojeISO = () => {
@@ -37,7 +41,7 @@
   };
   const montarMensagem = (item, ctx) => {
     const d = item || {};
-    const base = (d.mensagem && String(d.mensagem).trim()) || (d.tipo === "parceiro" ? MSG_PARCEIRO : MSG_PROPRIO);
+    const base = (d.mensagem && String(d.mensagem).trim()) || msgPadrao(d);
     const sexo = ctx && ctx.sexo;
     const troca = {
       parceiro: d.parceiro || d.titulo || "",
@@ -58,7 +62,7 @@
     const d = item || {};
     if (ehPlano(d)) return null;
     if (d.tipo !== "parceiro" && d.destino === "link" && d.link) return d.link;
-    const numero = d.tipo === "parceiro" ? d.whatsapp : (d.whatsapp || (ctx && ctx.personalWhats));
+    const numero = euCobro(d) ? (ctx && ctx.personalWhats) : d.tipo === "parceiro" ? d.whatsapp : (d.whatsapp || (ctx && ctx.personalWhats));
     return waLink(numero, montarMensagem(d, ctx));
   };
   const valorNum = (v) => { const n = parseFloat(String(v || "").replace(/[^0-9,\.]/g, "").replace(/\.(?=\d{3})/g, "").replace(",", ".")); return isFinite(n) && n > 0 ? n : 0; };
@@ -612,9 +616,9 @@
           h("a", { href: waLink(d.whatsapp || ctx.personalWhats, "Oi, " + primeiroNome(ctx.personal) + "! Vi " + (d.titulo || "o plano") + " no app e quero saber como contratar."), target: "_blank", rel: "noopener noreferrer", onClick: onClique, style: { display: "block", marginTop: 12, height: 48, lineHeight: "48px", textAlign: "center", borderRadius: 24, background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 15, textDecoration: "none" } }, "Quero para mim"),
           h("button", { type: "button", onClick: enviarAmigo, style: { width: "100%", marginTop: 8, height: 46, borderRadius: 23, border: "1.5px solid " + COR.borda, background: "#fff", color: COR.escuro, fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" } }, linkOk ? "Link copiado" : "Enviar para um amigo"),
           h("div", { style: { fontSize: 12, color: COR.cinza, marginTop: 8, lineHeight: 1.5 } }, "O amigo recebe o link para criar a conta e pagar o plano pelo Pix.")) : null,
-        parceiro ? h("div", { style: { fontSize: 11.5, color: "#A0928A", lineHeight: 1.5, marginTop: 16 } }, "Parceiro indicado pelo seu personal. O atendimento é feito diretamente com o parceiro.") : null),
+        parceiro ? h("div", { style: { fontSize: 11.5, color: "#A0928A", lineHeight: 1.5, marginTop: 16 } }, euCobro(d) ? "Parceiro do seu personal. Você contrata com o seu personal e o atendimento é feito pelo parceiro." : "Parceiro indicado pelo seu personal. O atendimento é feito diretamente com o parceiro.") : null),
       href ? h("div", { style: { position: "fixed", left: 0, right: 0, bottom: navAluno(), padding: "12px 18px calc(12px + env(safe-area-inset-bottom))", background: "linear-gradient(rgba(244,245,247,0), " + COR.fundo + " 30%)" } },
-        h("a", { href, target: "_blank", rel: "noopener noreferrer", onClick: onClique, style: { display: "block", height: 50, lineHeight: "50px", textAlign: "center", borderRadius: 25, background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 15, textDecoration: "none" } }, d.botao || (parceiro ? "Chamar no WhatsApp" : "Quero saber mais"))) : null);
+        h("a", { href, target: "_blank", rel: "noopener noreferrer", onClick: onClique, style: { display: "block", height: 50, lineHeight: "50px", textAlign: "center", borderRadius: 25, background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 15, textDecoration: "none" } }, d.botao || (euCobro(d) ? "Quero agendar" : parceiro ? "Chamar no WhatsApp" : "Quero saber mais"))) : null);
   };
   const svgIc = (d, cor, tam) => h("svg", { width: tam || 20, height: tam || 20, viewBox: "0 0 24 24", fill: "none", stroke: cor || "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, d.map((x, k) => h("path", { key: k, d: x })));
   const IC_PRESENTE = ["M20 12v9H4v-9", "M2 7h20v5H2z", "M12 21V7", "M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7z", "M12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"];
@@ -690,7 +694,7 @@
           d.cupom ? h("button", { type: "button", onClick: () => copiar(d), style: { flex: 1, height: 38, borderRadius: 10, border: "1.5px dashed #FDBA74", background: "#F8ECE4", color: COR.laranjaTxt, fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, copiado === d.id ? "Cupom copiado" : "Cupom " + d.cupom) : null,
           d.produto === "elo" ? h("button", { type: "button", onClick: () => { setDetalhe(d); api.registrar(p.ownerId, d.id, p.studentId, "abriu"); }, style: { flex: 1, height: 38, borderRadius: 10, border: "none", background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, "Conhecer o " + (d.titulo || "Elo 60+"))
           : ehPix(d) ? h("button", { type: "button", onClick: () => { setDetalhe(d); api.registrar(p.ownerId, d.id, p.studentId, "abriu"); }, style: { flex: 1, height: 38, borderRadius: 10, border: "none", background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit" } }, "Ver e pagar · " + fmtReal(valorPix(d)))
-          : href ? h("a", { href, target: d.produto === "achadinhos" ? null : "_blank", rel: "noopener noreferrer", onClick: () => api.registrar(p.ownerId, d.id, p.studentId, "clique"), style: { flex: 1, height: 38, lineHeight: "38px", textAlign: "center", borderRadius: 10, background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 12.5, textDecoration: "none" } }, d.botao || (d.tipo === "parceiro" ? "Chamar no WhatsApp" : "Quero saber mais")) : null));
+          : href ? h("a", { href, target: d.produto === "achadinhos" ? null : "_blank", rel: "noopener noreferrer", onClick: () => api.registrar(p.ownerId, d.id, p.studentId, "clique"), style: { flex: 1, height: 38, lineHeight: "38px", textAlign: "center", borderRadius: 10, background: COR.laranja, color: "#fff", fontWeight: 800, fontSize: 12.5, textDecoration: "none" } }, d.botao || (euCobro(d) ? "Quero agendar" : d.tipo === "parceiro" ? "Chamar no WhatsApp" : "Quero saber mais")) : null));
     };
     const secao = (t) => h("div", { style: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.08em", color: COR.cinza, textTransform: "uppercase", margin: "16px 2px 8px" } }, t);
     return h("div", { style: { position: "fixed", inset: 0, bottom: navAluno(), zIndex: 300, background: COR.fundo, overflowY: "auto", WebkitOverflowScrolling: "touch" } },
@@ -832,6 +836,7 @@
         parceiro ? h("div", null,
           h(Campo, { rotulo: "Nome do parceiro na mensagem", dica: "Ex.: Dra. Paula" }, h("input", { value: d.parceiro || "", onChange: (e) => set("parceiro")(e.target.value), style: estiloInput })),
           h(Campo, { rotulo: "WhatsApp do parceiro" }, h("input", { inputMode: "tel", value: d.whatsapp || "", onChange: (e) => set("whatsapp")(e.target.value), placeholder: "(11) 90000-0000", style: estiloInput })),
+          h(Campo, { rotulo: "Quem cobra o aluno", dica: euCobro(d) ? "O botão abre o seu WhatsApp. O aluno paga a você e você repassa ao parceiro." : "O botão abre o WhatsApp do parceiro, que combina e recebe direto do aluno." }, h(Pilulas, { opcoes: [["eu", "Eu cobro e repasso"], ["parceiro", "O parceiro cobra"]], valor: d.quemCobra || "parceiro", onChange: set("quemCobra") })),
           h(Campo, { rotulo: "Serviço que o aluno vai pedir", dica: "Ex.: o acompanhamento nutricional" }, h("input", { value: d.servico || "", onChange: (e) => set("servico")(e.target.value), style: estiloInput })),
           window.LongevusCompartilhar && window.LongevusCompartilhar.AcordoEditor ? h(window.LongevusCompartilhar.AcordoEditor, { key: d.id || "novo", parceiroId: d.id || null }) : null)
           : d.produto === "elo" ? h("div", { style: { background: "#F8ECE4", border: "1.5px solid #FDE7D3", borderRadius: 14, padding: "12px 14px", marginBottom: 12, fontSize: 12.5, color: "#7C2D12", lineHeight: 1.5 } },
@@ -867,7 +872,7 @@
         h(Campo, { rotulo: "Mostrar para" }, h(Pilulas, { opcoes: PUBLICOS, valor: d.publico || "todos", onChange: set("publico") })),
         h(Campo, { rotulo: "Válido até", dica: "Opcional. Depois dessa data, some do app sozinho." }, h("input", { type: "date", value: d.validade || "", onChange: (e) => set("validade")(e.target.value), style: estiloInput }))),
       (parceiro || (d.cobranca !== "pix" && d.destino !== "link" && d.produto !== "elo")) ? h("div", { style: { background: "#fff", border: "1.5px solid " + COR.borda, borderRadius: 16, padding: "14px 16px", marginTop: 12 } },
-        h(Campo, { rotulo: "Mensagem do WhatsApp", dica: "Pode editar. Códigos que o app troca sozinho: {aluno}, {aluno_a}, {personal}, {personal_nome}, {parceiro}, {servico}, {cupom}, {cupom_frase}." }, h("textarea", { rows: 6, value: d.mensagem || (parceiro ? MSG_PARCEIRO : MSG_PROPRIO), onChange: (e) => set("mensagem")(e.target.value), style: { ...estiloInput, resize: "vertical", lineHeight: 1.45 } })),
+        h(Campo, { rotulo: "Mensagem do WhatsApp", dica: "Pode editar. Códigos que o app troca sozinho: {aluno}, {aluno_a}, {personal}, {personal_nome}, {parceiro}, {servico}, {cupom}, {cupom_frase}." }, h("textarea", { rows: 6, value: d.mensagem || msgPadrao(d), onChange: (e) => set("mensagem")(e.target.value), style: { ...estiloInput, resize: "vertical", lineHeight: 1.45 } })),
         h("div", { style: { fontSize: 11.5, fontWeight: 700, color: COR.cinza, margin: "2px 0 6px" } }, "Prévia com uma aluna de exemplo"),
         h("div", { style: { background: "#ECE5DD", borderRadius: 12, padding: 10 } }, h("div", { style: { background: "#DCF8C6", borderRadius: "12px 12px 2px 12px", padding: "9px 11px", fontSize: 13, lineHeight: 1.5, whiteSpace: "pre-wrap", color: "#111827" } }, montarMensagem(d, exemplo)))) : null,
       erro ? h("div", { style: { fontSize: 13, color: "#DC2626", textAlign: "center", margin: "12px 0 0" } }, erro) : null,
