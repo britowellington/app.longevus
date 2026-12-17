@@ -192,12 +192,12 @@
       const pr = /prancha/i.test(bib[id].nome || "");
       principal.push({ exId: id, series: String(presc.series), reps: slot === "core" ? pr ? tempoFase(s.f, 20) : ["10", "12", "15", "12"][s.f] : presc.reps, descanso: slot === "core" ? "45s" : presc.descanso + "s", obs: "", _m: ROTULO[slot] });
     }
-    const lista = (cat, n, giro, reps) => {
+    const lista = (cat, n, giro, reps, pausa) => {
       const ids = opcoesSlot(cat, p, bib);
-      return ids.slice(0).map((_, i) => ids[(giro + i) % ids.length]).slice(0, n).map((id) => ({ exId: id, series: "1", reps, descanso: "—", obs: "" }));
+      return ids.slice(0).map((_, i) => ids[(giro + i) % ids.length]).slice(0, n).map((id) => ({ exId: id, series: "1", reps, descanso: pausa, obs: "" }));
     };
-    const inicial = lista("mob", (p.tipos.includes("mob") ? 4 : 2) + (p.faixa !== "ate_39" ? 1 : 0), pos, "10 cada");
-    const final = superior ? lista("alSup", 2, pos, "20s cada") : ["INF", "LEGS"].includes(key) ? lista("alInf", 2, pos, "20s cada") : [...lista("alInf", 1, pos, "20s cada"), ...lista("alSup", 1, pos, "20s cada")];
+    const inicial = lista("mob", (p.tipos.includes("mob") ? 4 : 2) + (p.faixa !== "ate_39" ? 1 : 0), pos, "10 cada", "15s");
+    const final = superior ? lista("alSup", 2, pos, "20s cada", "10s") : ["INF", "LEGS"].includes(key) ? lista("alInf", 2, pos, "20s cada", "10s") : [...lista("alInf", 1, pos, "20s cada", "10s"), ...lista("alSup", 1, pos, "20s cada", "10s")];
     return { inicial, principal, final };
   };
   const descReserva = (r) => "Termine a série sentindo que daria para fazer mais " + r.replace(" a ", " ou ") + ".";

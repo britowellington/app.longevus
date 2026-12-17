@@ -8,9 +8,12 @@
   var PREP = 5;
   var COR = { prep: "#0f172a", exec: "#0369a1", desc: "#FF5603", pronto: "#0f172a", fim: "#16a34a", confirma: "#0f172a" };
 
+  // "20s cada", "25s cada lado", "20s cada perna": conta um lado, avisa a troca e conta o outro
+  var CADA = /\s*(?:(?:de\s+|para\s+)?cada(?:\s+(?:lado|perna|braço|braco|pé|pe))?|por\s+(?:lado|perna|braço|braco))\.?$/;
+  window.lvTempoLados = function (reps) { return CADA.test(String(reps || "").trim().toLowerCase()) && window.lvTempoDe(reps) > 0 ? 2 : 1; };
   // Lê "30s", "45 seg", "40 segundos", "1 min", "1min30", "1 min e 30 s", "1:30"
   window.lvTempoDe = function (reps) {
-    var t = String(reps || "").trim().toLowerCase().replace(/\s+/g, " ").replace(",", ".");
+    var t = String(reps || "").trim().toLowerCase().replace(/\s+/g, " ").replace(",", ".").replace(CADA, "");
     var m = t.match(/^(\d+)\s*(s|seg|segs|segundo|segundos|")$/);
     if (m) return parseInt(m[1], 10);
     m = t.match(/^(\d+)\s*(min|mins|minuto|minutos|')\s*(?:e\s*)?(?:(\d+)\s*(s|seg|segs|segundos|")?)?$/);
@@ -35,7 +38,7 @@
   window.LvExecTempo = function (p) {
     // p: nome, total (s), desc (s), serie (índice), n, feitas (array), onMarcar(i), onClose()
     var R = React;
-    var est = R.useState(function () { return { fase: "prep", serie: p.serie, fim: Date.now() + PREP * 1000, resta: null, prox: null }; });
+    var est = R.useState(function () { return { fase: "prep", serie: p.serie, lado: 1, fim: Date.now() + PREP * 1000, resta: null, prox: null }; });
     var s = est[0], set = est[1];
     var au = R.useState(lerAuto), auto = au[0], setAuto = au[1];
     var tk = R.useState(0), setTk = tk[1];
@@ -50,7 +53,7 @@
       for (var i = 0; i < pRef.current.n; i++) if (i !== atual && feitas.indexOf(i) < 0) return i;
       return null;
     };
-    var irPrep = function (i) { ult.current = null; set({ fase: "prep", serie: i, fim: Date.now() + PREP * 1000, resta: null, prox: null }); };
+    var irPrep = function (i) { ult.current = null; set({ fase: "prep", serie: i, lado: 1, fim: Date.now() + PREP * 1000, resta: null, prox: null }); };
     var concluirSerie = function (i) {
       var pp = pRef.current;
       pp.onMarcar(i);
@@ -66,7 +69,8 @@
     R.useEffect(function () {
       if (!corre || s.resta != null) return;
       if (restante <= 0) {
-        if (s.fase === "prep") { somVai(); ult.current = null; set({ fase: "exec", serie: s.serie, fim: Date.now() + p.total * 1000, resta: null, prox: null }); }
+        if (s.fase === "prep") { somVai(); ult.current = null; set({ fase: "exec", serie: s.serie, lado: s.lado, fim: Date.now() + p.total * 1000, resta: null, prox: null }); }
+        else if (s.fase === "exec" && p.lados === 2 && s.lado !== 2) { somDesc(); ult.current = null; set({ fase: "prep", serie: s.serie, lado: 2, fim: Date.now() + PREP * 1000, resta: null, prox: null }); }
         else if (s.fase === "exec") concluirSerie(s.serie);
         else if (s.fase === "desc") { if (auto) irPrep(s.prox); else { somFim(); set({ fase: "pronto", serie: s.serie, fim: 0, resta: null, prox: s.prox }); } }
         return;
@@ -81,12 +85,12 @@
     var continuar = function () { set(Object.assign({}, s, { fim: Date.now() + s.resta, resta: null })); };
 
     var serieTxt = "Série " + ((s.fase === "pronto" || s.fase === "desc") && s.prox != null ? s.prox + 1 : s.serie + 1) + " de " + p.n;
-    var titulo = { prep: "PREPARE-SE", exec: "SEGURE A POSIÇÃO", desc: "DESCANSE", pronto: "PRÓXIMA SÉRIE", fim: "EXERCÍCIO CONCLUÍDO", confirma: "ENCERRAR SÉRIE" }[s.fase];
+    var titulo = { prep: s.lado === 2 ? "TROQUE DE LADO" : "PREPARE-SE", exec: "SEGURE A POSIÇÃO", desc: "DESCANSE", pronto: "PRÓXIMA SÉRIE", fim: "EXERCÍCIO CONCLUÍDO", confirma: "ENCERRAR SÉRIE" }[s.fase];
     var sub = s.fase === "desc" ? "Série " + (s.serie + 1) + " feita · próxima: série " + (s.prox + 1) + " de " + p.n
       : s.fase === "pronto" ? "Série " + (s.serie + 1) + " feita"
       : s.fase === "fim" ? "Todas as " + p.n + " séries feitas"
       : s.fase === "confirma" ? "Série " + (s.serie + 1) + " de " + p.n
-      : serieTxt + " · " + window.lvTempoFmt(p.total);
+      : serieTxt + " · " + window.lvTempoFmt(p.total) + (p.lados === 2 ? " · " + (s.lado === 2 ? "2º" : "1º") + " lado" : "");
     var dur = s.fase === "prep" ? PREP : s.fase === "exec" ? p.total : s.fase === "desc" ? p.desc : 0;
     var frac = dur ? Math.min(1, Math.max(0, 1 - restante / dur)) : 1;
 

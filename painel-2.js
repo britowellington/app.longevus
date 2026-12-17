@@ -92,13 +92,13 @@ const PvSeriesLinha = ({ item, nome, chave, done, onToggle }) => {
     if (!marc && !semDesc && hold > 0 && window.LvExecTempo) { setExec({ serie: i, id: Date.now() }); return; }
     sf(nf);
     if (nf.length >= n && !done) onToggle(); else if (nf.length < n && done) onToggle();
-    if (!semDesc && !marc && nf.length < n && seg > 0) pvCrono.abrir({ modo: "descanso", total: seg, rotulo: nome });
+    if (!semDesc && !marc && (nf.length < n || n === 1) && seg > 0) pvCrono.abrir({ modo: "descanso", total: seg, rotulo: nome });
   };
   tocRef.current = tocar;
   return h("div", { style: { marginTop: 10 } },
     h("div", { style: { display: "grid", gridTemplateColumns: "repeat(" + Math.min(n, 4) + ",minmax(0,1fr))", gap: 7 } }, Array.from({ length: n }, (_, i) => { const ok = f.indexOf(i) >= 0; return h("button", { key: i, type: "button", onClick: () => tocar(i), style: { height: 44, borderRadius: 12, border: "1.5px solid " + (ok ? "#16a34a" : hold > 0 ? "#7dd3fc" : "#e2e8f0"), background: ok ? "#16a34a" : hold > 0 ? "#f0f9ff" : "#fff", color: ok ? "#fff" : hold > 0 ? "#0369a1" : "#0f172a", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" } }, (ok ? "✓ " : hold > 0 ? "▶ " : "") + "Série " + (i + 1)); })),
     h("div", { style: { fontSize: 11.5, color: "#64748b", marginTop: 6 } }, f.length >= n ? "Exercício concluído. Toque numa série para desmarcar." : hold > 0 ? "Exercício por tempo: toque na série para contar " + window.lvTempoFmt(hold) + ", com 5 s para se posicionar." + (seg > 0 ? " O descanso entra sozinho." : "") : seg > 0 ? "Terminou a série? Toque nela. O descanso começa sozinho." : "Terminou a série? Toque nela."),
-    exec && window.LvExecTempo && h(window.LvExecTempo, { key: exec.id, nome, total: hold, desc: seg, serie: exec.serie, n, feitas: f, onMarcar: (i) => tocRef.current && tocRef.current(i, true), onClose: () => setExec(null) }));
+    exec && window.LvExecTempo && h(window.LvExecTempo, { key: exec.id, nome, total: hold, lados: window.lvTempoLados ? window.lvTempoLados(item.reps) : 1, desc: seg, serie: exec.serie, n, feitas: f, onMarcar: (i) => { tocRef.current && tocRef.current(i, true); if (n === 1 && seg > 0) { setExec(null); pvCrono.abrir({ modo: "descanso", total: seg, rotulo: nome }); } }, onClose: () => setExec(null) }));
 };
 const PvDescansoBtn = ({ item, nome }) => {
   const h = React.createElement, a = pvSegDe(item.descanso), r = parseInt(item.series) > 0 ? 0 : pvHoldDe(item.reps);
