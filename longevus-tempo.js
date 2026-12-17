@@ -8,6 +8,8 @@
   var PREP = 5;
   var COR = { prep: "#0f172a", exec: "#0369a1", desc: "#FF5603", pronto: "#0f172a", fim: "#16a34a", confirma: "#0f172a" };
 
+  // Ainda há exercício por fazer na tela, além deste? Sem isso, não há descanso depois da última série do treino.
+  window.lvFaltaEx = function (el) { return [].slice.call(document.querySelectorAll('[data-lvsl="0"]')).some(function (x) { return x !== el; }); };
   // "20s cada", "25s cada lado", "20s cada perna": conta um lado, avisa a troca e conta o outro
   var CADA = /\s*(?:(?:de\s+|para\s+)?cada(?:\s+(?:lado|perna|braço|braco|pé|pe))?|por\s+(?:lado|perna|braço|braco))\.?$/;
   window.lvTempoLados = function (reps) { return CADA.test(String(reps || "").trim().toLowerCase()) && window.lvTempoDe(reps) > 0 ? 2 : 1; };

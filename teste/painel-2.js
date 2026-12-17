@@ -51,7 +51,7 @@ const PvContagem = ({ cfg, onClose }) => {
           h("circle", { cx: "100", cy: "100", r, fill: "none", stroke: ok ? "#16a34a" : cor, strokeWidth: "12", strokeLinecap: "round", strokeDasharray: C, strokeDashoffset: C * (1 - frac), transform: "rotate(-90 100 100)" })),
         h("div", { style: { position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" } },
           ok ? h("div", { style: { fontSize: 30, fontWeight: 800, color: "#16a34a" } }, desc ? "Bora!" : "Pronto!") : h("div", { style: { fontSize: 52, fontWeight: 800, fontVariantNumeric: "tabular-nums", color: "#0f172a" } }, pvFmt(Math.ceil(rest))),
-          h("div", { style: { fontSize: 12, color: "#94a3b8", fontWeight: 700 } }, ok ? (desc ? "Próxima série" : "Série concluída") : "de " + pvFmt(tot)))),
+          h("div", { style: { fontSize: 12, color: "#94a3b8", fontWeight: 700 } }, ok ? (desc ? (cfg.fimEx ? "Próximo exercício" : "Próxima série") : "Série concluída") : "de " + pvFmt(tot)))),
       desc ? h("div", { style: { display: "flex", gap: 8 } },
         h("button", { type: "button", style: b, onClick: () => setFim((y) => y + 15e3) }, "+15 s"),
         h("button", { type: "button", style: b, onClick: () => setFim((y) => Math.max(Date.now(), y - 15e3)) }, "−15 s"),
@@ -84,7 +84,8 @@ const PvSeriesLinha = ({ item, nome, chave, done, onToggle }) => {
   const pvMont = React.useRef(true);
   React.useEffect(() => { if (pvMont.current) { pvMont.current = false; if (!done && n && f.length >= n) { onToggle(); return; } } if (done && f.length < n) sf(todas()); else if (!done && n && f.length >= n) sf([]); }, [done]);
   React.useEffect(() => { const r = () => sf([]); window.addEventListener("pv-series-reset", r); return () => window.removeEventListener("pv-series-reset", r); }, []);
-  const [exec, setExec] = React.useState(null), tocRef = React.useRef(null);
+  const [exec, setExec] = React.useState(null), tocRef = React.useRef(null), raiz = React.useRef(null);
+  const falta = () => !!window.lvFaltaEx && window.lvFaltaEx(raiz.current);
   if (!n) return null;
   const tocar = (i, semDesc) => {
     const marc = f.indexOf(i) >= 0, nf = marc ? f.filter((x) => x !== i) : f.concat([i]);
@@ -92,13 +93,13 @@ const PvSeriesLinha = ({ item, nome, chave, done, onToggle }) => {
     if (!marc && !semDesc && hold > 0 && window.LvExecTempo) { setExec({ serie: i, id: Date.now() }); return; }
     sf(nf);
     if (nf.length >= n && !done) onToggle(); else if (nf.length < n && done) onToggle();
-    if (!semDesc && !marc && (nf.length < n || n === 1) && seg > 0) pvCrono.abrir({ modo: "descanso", total: seg, rotulo: nome });
+    if (!semDesc && !marc && seg > 0 && (nf.length < n || falta())) pvCrono.abrir({ modo: "descanso", total: seg, rotulo: nome, fimEx: nf.length >= n });
   };
   tocRef.current = tocar;
-  return h("div", { style: { marginTop: 10 } },
+  return h("div", { ref: raiz, "data-lvsl": f.length >= n ? "1" : "0", style: { marginTop: 10 } },
     h("div", { style: { display: "grid", gridTemplateColumns: "repeat(" + Math.min(n, 4) + ",minmax(0,1fr))", gap: 7 } }, Array.from({ length: n }, (_, i) => { const ok = f.indexOf(i) >= 0; return h("button", { key: i, type: "button", onClick: () => tocar(i), style: { height: 44, borderRadius: 12, border: "1.5px solid " + (ok ? "#16a34a" : hold > 0 ? "#7dd3fc" : "#e2e8f0"), background: ok ? "#16a34a" : hold > 0 ? "#f0f9ff" : "#fff", color: ok ? "#fff" : hold > 0 ? "#0369a1" : "#0f172a", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" } }, (ok ? "✓ " : hold > 0 ? "▶ " : "") + "Série " + (i + 1)); })),
     h("div", { style: { fontSize: 11.5, color: "#64748b", marginTop: 6 } }, f.length >= n ? "Exercício concluído. Toque numa série para desmarcar." : hold > 0 ? "Exercício por tempo: toque na série para contar " + window.lvTempoFmt(hold) + ", com 5 s para se posicionar." + (seg > 0 ? " O descanso entra sozinho." : "") : seg > 0 ? "Terminou a série? Toque nela. O descanso começa sozinho." : "Terminou a série? Toque nela."),
-    exec && window.LvExecTempo && h(window.LvExecTempo, { key: exec.id, nome, total: hold, lados: window.lvTempoLados ? window.lvTempoLados(item.reps) : 1, desc: seg, serie: exec.serie, n, feitas: f, onMarcar: (i) => { tocRef.current && tocRef.current(i, true); if (n === 1 && seg > 0) { setExec(null); pvCrono.abrir({ modo: "descanso", total: seg, rotulo: nome }); } }, onClose: () => setExec(null) }));
+    exec && window.LvExecTempo && h(window.LvExecTempo, { key: exec.id, nome, total: hold, lados: window.lvTempoLados ? window.lvTempoLados(item.reps) : 1, desc: seg, serie: exec.serie, n, feitas: f, onMarcar: (i) => { tocRef.current && tocRef.current(i, true); if (f.indexOf(i) < 0 && f.length + 1 >= n && seg > 0 && falta()) { setExec(null); pvCrono.abrir({ modo: "descanso", total: seg, rotulo: nome, fimEx: true }); } }, onClose: () => setExec(null) }));
 };
 const PvDescansoBtn = ({ item, nome }) => {
   const h = React.createElement, a = pvSegDe(item.descanso), r = parseInt(item.series) > 0 ? 0 : pvHoldDe(item.reps);
