@@ -126,7 +126,7 @@
     (agendaEntries || []).forEach((x) => {
       if (x.status === "realizada") marca(x.studentId, x.date);
     });
-    const progDe = (id) => (programs || []).filter((p) => p.studentId === id).sort((a, b) => String(b.criadoEm || "").localeCompare(String(a.criadoEm || "")))[0];
+    const progDe = (id) => window.lvProgsAluno(programs, id)[0];
     const sumidos = ativos.map((s) => {
       const pr = progDe(s.id);
       if (!pr || pr.ocultoAluno === true) return null;
@@ -286,7 +286,7 @@
     (students || []).forEach((s) => {
       porId[s.id] = s;
     });
-    const progDe = (id) => (programs || []).filter((p) => p.studentId === id).sort((a, b) => String(b.criadoEm || "").localeCompare(String(a.criadoEm || "")))[0];
+    const progDe = (id) => window.lvProgsAluno(programs, id)[0];
     const nomeTreino = (id, k) => {
       const pr = progDe(id);
       return (pr && pr.nomesTreinos && pr.nomesTreinos[k] || "").trim() || NOMES[k] || (k ? "Treino " + k : "Treino");

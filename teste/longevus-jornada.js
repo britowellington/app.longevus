@@ -67,7 +67,8 @@
 
   // ---------- leitura da semana ----------
   const programaDa = (progs, fim) => {
-    const l = (progs || []).slice().sort((a, b) => String(b.criadoEm || "").localeCompare(String(a.criadoEm || "")));
+    // Plano da nova periodização só conta a partir do início; no plano anual, vale o ciclo da semana.
+    const l = (progs || []).filter((p) => p && !p.anual && !(p.periodizacao && String(p.dataInicio || "") > fim)).sort((a, b) => String(b.criadoEm || "").localeCompare(String(a.criadoEm || "")) || String(b.dataInicio || "").localeCompare(String(a.dataInicio || "")));
     return l.find((p) => String(p.criadoEm || "").slice(0, 10) <= fim) || l[0] || null;
   };
   const nomeTreino = (prog, t) => (prog && prog.nomesTreinos && prog.nomesTreinos[t] || "").trim() || NOMES[t] || t || "Treino";

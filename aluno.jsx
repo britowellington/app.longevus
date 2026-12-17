@@ -2143,13 +2143,13 @@ const MeuTreino = ({studentId, ownerId, studentName, studentData, bibCustom, con
           // Mesma ordem do painel do personal (criadoEm mais recente primeiro).
           // Programas marcados como ocultoAluno ficam visíveis só para o personal.
           const lista = (rows||[]).map(x=>x && x.data).filter(Boolean);
-          lista.sort((a,b)=>(b.criadoEm||"").localeCompare(a.criadoEm||""));
+          lista.sort((a,b)=>(b.criadoEm||"").localeCompare(a.criadoEm||"")||(b.dataInicio||"").localeCompare(a.dataInicio||"")); // no plano anual, o ciclo mais recente primeiro
           // Programa com data de início futura só aparece a partir dessa data; até lá vale o anterior.
           const dHoje = new Date();
           const hojeIso = dHoje.getFullYear()+"-"+String(dHoje.getMonth()+1).padStart(2,"0")+"-"+String(dHoje.getDate()).padStart(2,"0");
           const naoOcultos = lista.filter(x=>x.ocultoAluno!==true);
           const visivel = naoOcultos.find(x=>!x.dataInicio || x.dataInicio<=hojeIso);
-          const futuros = naoOcultos.filter(x=>x.dataInicio && x.dataInicio>hojeIso).sort((a,b)=>a.dataInicio.localeCompare(b.dataInicio));
+          const futuros = naoOcultos.filter(x=>x.dataInicio && x.dataInicio>hojeIso && !(visivel?.periodizacao?.anoId && x.periodizacao?.anoId===visivel.periodizacao.anoId)).sort((a,b)=>a.dataInicio.localeCompare(b.dataInicio));
           if(futuros.length) setProgFuturo(futuros[0]);
           if(visivel){
             setProg(visivel);

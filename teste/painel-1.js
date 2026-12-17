@@ -446,6 +446,17 @@ const TREINO_DEFS = {
   EMP: { label: "Empurrar", cor: "#0891b2", bg: "#ecfeff", border: "#a5f3fc", desc: "Full body alternado — Peito, Abdômen, Quadríceps, Tríceps" },
   PUX: { label: "Puxar", cor: "#9333ea", bg: "#faf5ff", border: "#e9d5ff", desc: "Full body alternado — Costas, Lombar, Posterior, Bíceps, Panturrilha" }
 };
+// Programas do aluno, do mais novo para o mais antigo. No plano anual (Programa), o da vez é o ciclo em andamento, e a linha que só guarda o ano fica de fora.
+const lvProgsAluno = (programs, id) => {
+  const l = (programs || []).filter((p) => p && p.studentId === id && !p.anual).sort((a, b) => (b.criadoEm || "").localeCompare(a.criadoEm || ""));
+  const ano = l[0] && l[0].periodizacao && l[0].periodizacao.anoId;
+  if (!ano) return l;
+  const d = new Date(), hoje = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const cs = l.filter((p) => p.periodizacao && p.periodizacao.anoId === ano).sort((a, b) => String(a.dataInicio || "").localeCompare(String(b.dataInicio || "")));
+  const vez = cs.filter((p) => String(p.dataInicio || "") <= hoje).pop() || cs[0];
+  return [vez, ...l.filter((p) => p !== vez)];
+};
+window.lvProgsAluno = lvProgsAluno;
 const blocosPara = (prog) => prog?.blocosConfig && prog.blocosConfig.length ? prog.blocosConfig : BLOCOS;
 const BLOCOS = [
   { key: "b1", label: "Bloco 1 — Adaptação", semanas: "1–6", cor: { bg: "#eff6ff", border: "#bfdbfe", texto: "#1d4ed8", dot: "#3b82f6" } },
@@ -1576,7 +1587,7 @@ const Dashboard = ({ students, setStudents, setLeads, assessments, dailyLogs, pa
       return (new Date(hoje) - new Date(ult.date)) / 864e5 >= 75;
     });
     const ocultos = ativos.filter((s) => {
-      const pr = (programs || []).filter((p) => p.studentId === s.id).sort((a, b) => (b.criadoEm || "").localeCompare(a.criadoEm || ""))[0];
+      const pr = lvProgsAluno(programs, s.id)[0];
       return pr && pr.ocultoAluno === true;
     });
     const bioIds = [...new Set((bioPend || []).map((x) => x.student_id).filter(Boolean))];

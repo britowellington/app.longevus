@@ -369,7 +369,7 @@ const StudentDetail = ({ studentId, students, setStudents, assessments, setAsses
   };
   if (!st) return React.createElement("div", { style: { textAlign: "center", padding: 40, color: "#94a3b8" } }, "Aluno não encontrado.");
   const stAssessments = assessments.filter((a) => a.studentId === studentId).sort((a, b) => b.date?.localeCompare(a.date));
-  const stPrograms = programs.filter((p) => p.studentId === studentId).sort((a, b) => (b.criadoEm || "").localeCompare(a.criadoEm || ""));
+  const stPrograms = lvProgsAluno(programs, studentId);
   const currentProgram = stPrograms[0];
   const stLogs = dailyLogs.filter((l) => l.studentId === studentId).sort((a, b) => b.date?.localeCompare(a.date));
   const stDocs = documents.filter((d) => d.studentId === studentId).sort((a, b) => b.date?.localeCompare(a.date));

@@ -595,6 +595,7 @@
   };
   const motor = { prescrever, passoReps, levarReps, semanasDoEscopo, SEQ_ANO, ciclosDoAno, linhaDoAno, deslocW, removerSemanas, pausarAno, herdar, calendarioTransicao, OBJETIVOS, MODELOS, FASES, calendario, blocosDeFase, forcaSemana, gerarForca, gerarAerobio, ajustarSessao, ajustarForca, divisoes, faixaIdade, total, fmtQtd, resumoSessao, seriesSemana, CAT, montarTreino };
   window.LVPeriodizacao = { motor };
+  const OFICIAL = typeof location !== "undefined" && !/-teste/.test(location.pathname);
   let D = null;
   const CHAVE = "longevus_periodizacao_teste";
   const TAB = "/rest/v1/periodizacao_consultoria";
@@ -652,6 +653,30 @@
     if (D) return;
     D = dep;
     if (window.LVAlunoPlano) LVAlunoPlano.iniciar(dep);
+    if (OFICIAL) {
+      const P = dep.ProgDB, salva = P.save, tira = P.remove, T = "/rest/v1/programs";
+      P.save = async (p) => {
+        if (!ehPlano(p)) return salva.call(P, p);
+        try {
+          const { data: s } = await D.supa.auth.getSession(), dono = s && s.session && s.session.user && s.session.user.id;
+          if (!dono) return false;
+          const r = await fetch(D.SUPA_URL + T, { method: "POST", headers: { ...await D.authHeadersFn(), "Prefer": "resolution=merge-duplicates" }, body: JSON.stringify({ id: p.id, owner_id: dono, student_id: p.studentId, data: p, updated_at: (/* @__PURE__ */ new Date()).toISOString() }) });
+          return r.ok;
+        } catch (e) {
+          return false;
+        }
+      };
+      P.remove = async (id) => {
+        if (!dep.LS.get("longevus_programs", []).some((p) => p.id === id && ehPlano(p))) return tira.call(P, id);
+        try {
+          const r = await fetch(D.SUPA_URL + T + "?id=eq." + encodeURIComponent(id), { method: "DELETE", headers: await D.authHeadersFn() });
+          return r.ok;
+        } catch (e) {
+          return false;
+        }
+      };
+      return;
+    }
     const { ProgDB, LS } = dep, o = { load: ProgDB.load, save: ProgDB.save, remove: ProgDB.remove, get: LS.get, set: LS.set }, K = "longevus_programs";
     LS.get = (k, d) => k !== K ? o.get(k, d) : [...(o.get(k, d) || []).filter((p) => !ehPlano(p)), ...local.get()];
     LS.set = (k, v) => {
@@ -661,7 +686,7 @@
     };
     ProgDB.load = async () => {
       const [a, b] = await Promise.all([o.load.call(ProgDB), Store.load()]);
-      return a === null ? null : [...a, ...b === null ? local.get() : b];
+      return a === null ? null : [...a.filter((p) => !ehPlano(p)), ...b === null ? local.get() : b];
     };
     ProgDB.save = (p) => ehPlano(p) ? Store.save(p) : o.save.call(ProgDB, p);
     ProgDB.remove = (id) => local.get().some((p) => p.id === id) ? Store.remove(id) : o.remove.call(ProgDB, id);
@@ -874,14 +899,19 @@
         a = { id, studentId: f.sid, titulo: (f.titulo || "").trim() || obj.nome + ", plano de " + { 26: 6, 39: 9, 52: 12 }[f.meses] + " meses", semanas: ciclos.reduce((x, c) => x + c.sem, 0), freq: p.freq, divisao: { label: ciclos.length - 1 + " ciclos e transição", sequencia: [] }, prescricao: {}, criadoEm: p.criadoEm, dataInicio: f.inicio, origem: "periodizacao", ocultoAluno: true, cardio: null, componentes: p.componentes, aerobio: p.aerobio ? { sessoes: [], semanas: {} } : null, anual: { v: 1, objetivo: f.objetivo, inicio: f.inicio, alunoVe: true, ciclos: ciclos.map((c, i) => i ? c : { ...c, planoId: p.id, modelo: f.modelo, tipos: f.tipos }) } };
       }
       if (CI) {
-        p = { ...p, periodizacao: { ...p.periodizacao, anoId: CI.ano.id, pausas: CI.ciclos[CI.i].pausas || [] } };
+        const pAnt = CI.i > 0 && programs.find((x) => x.id === CI.ciclos[CI.i - 1].planoId);
+        p = { ...p, ocultoAluno: !pAnt || pAnt.ocultoAluno !== false, periodizacao: { ...p.periodizacao, anoId: CI.ano.id, pausas: CI.ciclos[CI.i].pausas || [] } };
         const atual = programs.find((x) => x.id === CI.ano.id) || CI.ano;
         a = { ...atual, semanas: linhaDoAno(CI.ciclos).pop().fim + 1, anual: { ...atual.anual, ciclos: CI.ciclos.map((c, i) => i === CI.i ? { ...c, planoId: p.id, sem: N1, objetivo: f.objetivo, modelo: f.modelo, tipos: f.tipos } : c) } };
       }
       let ok2 = await D.ProgDB.save(p);
       if (ok2 && a) {
         ok2 = await D.ProgDB.save(a);
-        if (!ok2) await Store.remove(p.id);
+        if (!ok2) {
+          if (OFICIAL) await fetch(D.SUPA_URL + "/rest/v1/programs?id=eq." + encodeURIComponent(p.id), { method: "DELETE", headers: await D.authHeadersFn() }).catch(() => {
+          });
+          else await Store.remove(p.id);
+        }
       }
       setSalvando(false);
       if (!ok2) return setErro("Não consegui salvar agora. Confira a internet e toque de novo.");
@@ -1105,6 +1135,13 @@
       }
     } }, ocup ? "Salvando..." : "Salvar atividades")), erro && /* @__PURE__ */ React.createElement("p", { role: "alert", style: { margin: "10px 0 0", fontSize: 13.5, fontWeight: 700, color: "#b91c1c" } }, "Não consegui salvar agora. Confira a internet e toque em Salvar de novo.")));
   };
+  const Visivel = ({ planos, ano, onMudar }) => {
+    if (!OFICIAL || !planos.length) return /* @__PURE__ */ React.createElement("p", { style: { margin: "0 0 10px", fontSize: 12.5, lineHeight: 1.45, color: C.sub } }, "Plano de teste: só você vê. Não aparece no app do aluno nem no painel oficial.");
+    const mostra = planos.some((p) => p.ocultoAluno !== true), semF = planos.every((p) => !(p.freq > 0)), aer = planos.some((p) => p.aerobio);
+    return /* @__PURE__ */ React.createElement(Caixa, null, semF ? /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement("b", { style: { fontSize: 15 } }, "Só você vê este plano"), /* @__PURE__ */ React.createElement("p", { style: { margin: "4px 0 0", fontSize: 13.5, lineHeight: 1.45, color: C.sub } }, "Plano só de aeróbio ainda não aparece no app do aluno.")) : /* @__PURE__ */ React.createElement(React.Fragment, null, /* @__PURE__ */ React.createElement(Rot, null, ano ? "Treinos no app do aluno, o ano todo" : "Treino no app do aluno"), /* @__PURE__ */ React.createElement(Grupo, { cols: 2, ops: [[false, "Só eu vejo"], [true, "Aluno vê"]], v: mostra, set: (v) => {
+      if (v !== mostra && window.confirm(v ? "Liberar este treino para o aluno ver no app dele?" : "Ocultar este treino do aluno?")) onMudar(!v);
+    } }), /* @__PURE__ */ React.createElement("p", { style: { margin: "-8px 0 0", fontSize: 13, lineHeight: 1.45, color: C.sub } }, mostra ? "O aluno vê os treinos de força a partir da data de início." + (aer ? " O aeróbio ainda não aparece no app dele." : "") + " As outras atividades ficam só aqui." : "O aluno não vê este treino. O resto do app dele continua igual.")));
+  };
   const VerPlano = ({ plano, students, setPrograms, programs, bibCustom, nav }) => {
     const P = plano.periodizacao, cal = P.calendario, N = cal.length, iniW = (k) => maisDias(plano.dataInicio, deslocW(P.pausas, k) * 7), ano = P.anoId ? programs.find((x) => x.id === P.anoId) : null, hoje = isoLocal(/* @__PURE__ */ new Date());
     const atual = (() => {
@@ -1137,7 +1174,7 @@
       setMsg(bem ? ok || "Salvo." : "Não consegui salvar agora. Confira a internet e tente de novo.");
       return bem;
     };
-    const dono = ano || plano, outras = dono.outras || [];
+    const dono = ano || plano, outras = dono.outras || [], cuidados = dono.cuidados || plano.cuidados || plano.obs;
     const R = useRegs([plano.id]), itens = R.de(plano.id), regDe = (t, k) => itens.filter((r) => r.w === (k || w) && r.tarefa === t).pop();
     const excluir = async (r) => {
       if (!window.confirm("Excluir este registro do aluno?")) return;
@@ -1203,7 +1240,7 @@
           setEd(null);
           setInc(false);
         }, style: { flex: "1 0 auto", minWidth: 64 } }, x.i === null ? "Sem dia" : DIAS[x.i], feito ? " ✓" : "");
-      })), plano.obs && /* @__PURE__ */ React.createElement("div", { style: { background: "#FEF3C7", color: "#78350F", borderRadius: 14, padding: "2px 14px", marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Mais, { t: "Cuidados antes de começar" }, String(plano.obs).split("\n").filter(Boolean).map((x, k) => /* @__PURE__ */ React.createElement("p", { key: k, style: { margin: "0 0 8px", fontSize: 14, lineHeight: 1.45 } }, x)), /* @__PURE__ */ React.createElement("p", { style: { margin: "0 0 10px", fontSize: 12.5 } }, "Só você vê. Não vai para o app do aluno."))), S.key && /* @__PURE__ */ React.createElement(Caixa, { style: { paddingBottom: 10 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 } }, /* @__PURE__ */ React.createElement("h1", { style: { margin: 0, fontSize: 20, color: C.forca } }, nomeT(S.key)), /* @__PURE__ */ React.createElement("b", { style: { fontSize: 14 } }, series(w, S.key), " séries")), /* @__PURE__ */ React.createElement("p", { style: { margin: "3px 0 0", fontSize: 13.5, lineHeight: 1.4, color: C.sub } }, b ? b.desc.replace(/\.$/, " repetições.") : "", repete ? " Este treino se repete na semana: o que mudar aqui muda nos dois dias." : ""), regDe(S.tF) && /* @__PURE__ */ React.createElement(Feito, { r: regDe(S.tF), onExcluir: () => excluir(regDe(S.tF)) }), simples("Aquecimento", T.inicial || []), (T.principal || []).map((it, k) => {
+      })), cuidados && /* @__PURE__ */ React.createElement("div", { style: { background: "#FEF3C7", color: "#78350F", borderRadius: 14, padding: "2px 14px", marginBottom: 12 } }, /* @__PURE__ */ React.createElement(Mais, { t: "Cuidados antes de começar" }, String(cuidados).split("\n").filter(Boolean).map((x, k) => /* @__PURE__ */ React.createElement("p", { key: k, style: { margin: "0 0 8px", fontSize: 14, lineHeight: 1.45 } }, x)), /* @__PURE__ */ React.createElement("p", { style: { margin: "0 0 10px", fontSize: 12.5 } }, "Só você vê. Não vai para o app do aluno."))), S.key && /* @__PURE__ */ React.createElement(Caixa, { style: { paddingBottom: 10 } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 } }, /* @__PURE__ */ React.createElement("h1", { style: { margin: 0, fontSize: 20, color: C.forca } }, nomeT(S.key)), /* @__PURE__ */ React.createElement("b", { style: { fontSize: 14 } }, series(w, S.key), " séries")), /* @__PURE__ */ React.createElement("p", { style: { margin: "3px 0 0", fontSize: 13.5, lineHeight: 1.4, color: C.sub } }, b ? b.desc.replace(/\.$/, " repetições.") : "", repete ? " Este treino se repete na semana: o que mudar aqui muda nos dois dias." : ""), regDe(S.tF) && /* @__PURE__ */ React.createElement(Feito, { r: regDe(S.tF), onExcluir: () => excluir(regDe(S.tF)) }), simples("Aquecimento", T.inicial || []), (T.principal || []).map((it, k) => {
         const on = ed === it.exId;
         return /* @__PURE__ */ React.createElement("div", { key: it.exId + k, style: { borderTop: "1px solid #f1f5f9" } }, /* @__PURE__ */ React.createElement("button", { type: "button", "aria-expanded": on, onClick: () => {
           setEd(on ? null : it.exId);
@@ -1237,7 +1274,7 @@
     return /* @__PURE__ */ React.createElement("div", { style: { margin: "-20px -16px 0" } }, /* @__PURE__ */ React.createElement("div", { ref: topo, style: { position: "sticky", top: 60, zIndex: 30, background: "#0F172A", color: "#fff", padding: "10px 16px 12px", borderRadius: "0 0 20px 20px" } }, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 10 } }, /* @__PURE__ */ React.createElement("button", { type: "button", "aria-label": "Voltar", onClick: () => ano ? nav("ver", { id: ano.id }) : nav("lista"), style: { width: 44, height: 44, border: "none", borderRadius: 12, background: "#1E293B", color: "#fff", fontSize: 22, fontWeight: 700, cursor: "pointer", flexShrink: 0 } }, "‹"), /* @__PURE__ */ React.createElement("div", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 17, fontWeight: 800, lineHeight: 1.2 } }, (al && al.name || "Aluno").trim()), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 13, color: "#CBD5E1" } }, plano.titulo, ", ", MODELOS[P.modelo].nome.toLowerCase()))), amplo && /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(Desenho, { plano, temF, temA, cor: true, linha: true, foco: nv === "meso" ? (k) => cal[k - 1].meso === M.m : null }), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 3, marginTop: 6, paddingLeft: 60 } }, mesos.map((x) => /* @__PURE__ */ React.createElement("button", { key: x.m, type: "button", "aria-label": "Meso " + (x.m + 1) + ", " + x.nome, onClick: () => ir("meso", { w: x.ws[0].w }), style: { flex: x.ws.length, minWidth: 0, minHeight: 44, border: "none", background: "none", padding: 0, fontFamily: "inherit", color: "#fff", textAlign: "left", cursor: "pointer" } }, /* @__PURE__ */ React.createElement("span", { style: { display: "block", height: 6, borderRadius: 3, background: COR_MESO[x.f] === "#7C2D12" ? "#B45309" : COR_MESO[x.f], opacity: nv === "meso" && x.m !== M.m ? 0.35 : 1 } }), /* @__PURE__ */ React.createElement("b", { style: { display: "block", fontSize: 12, marginTop: 5, overflow: "hidden", whiteSpace: "nowrap" } }, mesos.length > 4 ? "M" : "Meso ", x.m + 1))))), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 3, background: "#1E293B", borderRadius: 13, padding: 3, marginTop: 10 } }, NIVEIS.map(([id, n]) => {
       const on = nv === id;
       return /* @__PURE__ */ React.createElement("button", { key: id, type: "button", "aria-pressed": on, onClick: () => ir(id), style: { minHeight: 46, border: "none", borderRadius: 10, background: on ? "#fff" : "transparent", color: on ? C.tx : "#CBD5E1", fontFamily: "inherit", padding: 2, cursor: "pointer" } }, /* @__PURE__ */ React.createElement("b", { style: { display: "block", fontSize: 14 } }, n), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 11.5, fontWeight: 600 } }, sub[id]));
-    })), msg && /* @__PURE__ */ React.createElement("p", { role: "status", style: { margin: "9px 0 0", fontSize: 13.5, lineHeight: 1.35, fontWeight: 700, background: msg.startsWith("Não") ? "#FEE2E2" : "#DCFCE7", color: msg.startsWith("Não") ? "#991B1B" : "#166534", borderRadius: 9, padding: "7px 11px" } }, msg)), /* @__PURE__ */ React.createElement("div", { style: { padding: "14px 16px 0" } }, nivel[nv](), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 14 } }, /* @__PURE__ */ React.createElement(BotaoAluno, { plano, ano, programs, bibCustom, al, onFechou: R.reler })), /* @__PURE__ */ React.createElement("p", { style: { margin: "0 0 10px", fontSize: 12.5, lineHeight: 1.45, color: C.sub } }, "Plano de teste: só você vê. Não aparece no app do aluno nem no painel oficial.")));
+    })), msg && /* @__PURE__ */ React.createElement("p", { role: "status", style: { margin: "9px 0 0", fontSize: 13.5, lineHeight: 1.35, fontWeight: 700, background: msg.startsWith("Não") ? "#FEE2E2" : "#DCFCE7", color: msg.startsWith("Não") ? "#991B1B" : "#166534", borderRadius: 9, padding: "7px 11px" } }, msg)), /* @__PURE__ */ React.createElement("div", { style: { padding: "14px 16px 0" } }, nivel[nv](), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 14 } }, /* @__PURE__ */ React.createElement(BotaoAluno, { plano, ano, programs, bibCustom, al, onFechou: R.reler })), /* @__PURE__ */ React.createElement(Visivel, { planos: [plano], onMudar: (v) => grava({ ...plano, ocultoAluno: v }) })));
   };
   const Incluir = ({ plano, w, chave, escopo, setEscopo, bib, usados, padrao, onAcao, onFechar }) => {
     const [id, setId] = useState(null), novo = { series: String(padrao.series), reps: /prancha/i.test((bib[id] || {}).nome || "") ? "20s" : padrao.reps, descanso: padrao.descanso + "s" }, sem = id ? prescrever(plano, w, chave, { tipo: "incluir", exId: id, novo }, escopo).semanas : [];
@@ -1345,14 +1382,14 @@
       setTela(null);
       setMsg("");
     } }, "Cancelar"), /* @__PURE__ */ React.createElement(Botao, { disabled: !pz.data || ocup, onClick: pausar }, ocup ? "Salvando..." : "Marcar pausa")));
-    return /* @__PURE__ */ React.createElement("div", null, cab(ano.titulo, (al && al.name || "Aluno") + ", " + br(A.inicio) + " a " + br(fimDe(ciclos.length - 1)), () => nav("lista")), /* @__PURE__ */ React.createElement("div", { style: { background: "#F1F5F9", borderRadius: 10, padding: "9px 12px", fontSize: 13, color: "#334155", marginBottom: 12 } }, "Plano de teste: só você vê. Não aparece no app do aluno nem no painel oficial."), aviso, /* @__PURE__ */ React.createElement(BotaoAluno, { plano: plAtual || programs.find((p) => p.id === ciclos[0].planoId), ano, programs, bibCustom, al }), /* @__PURE__ */ React.createElement(Caixa, null, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 } }, /* @__PURE__ */ React.createElement("b", { style: { fontSize: 17 } }, comecou ? "Semana " + (semHoje + 1) + " de " + tot : "Começa em " + br(A.inicio)), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: C.sub } }, comecou ? ciclos[iAtual].nome : tot + " semanas")), /* @__PURE__ */ React.createElement(Faixa, { ciclos, marca: comecou ? semHoje : null })), comecou && iAtual + 1 < ciclos.length && faltam <= 2 && /* @__PURE__ */ React.createElement("div", { style: { background: "#fef3c7", color: "#78350f", borderRadius: 12, padding: "11px 14px", fontSize: 14, lineHeight: 1.45, marginBottom: 12 } }, /* @__PURE__ */ React.createElement("b", null, "Hora de reavaliar."), " ", faltam === 0 ? "Esta é a última semana do ciclo." : "O ciclo termina em " + faltam + (faltam > 1 ? " semanas." : " semana."), " ", prox === iAtual + 1 ? "Faça a avaliação e monte o próximo." : "Faça a avaliação e confira se o próximo ciclo, que já está montado, ainda serve."), ciclos.map((c, i) => {
+    return /* @__PURE__ */ React.createElement("div", null, cab(ano.titulo, (al && al.name || "Aluno") + ", " + br(A.inicio) + " a " + br(fimDe(ciclos.length - 1)), () => nav("lista")), !OFICIAL && /* @__PURE__ */ React.createElement("div", { style: { background: "#F1F5F9", borderRadius: 10, padding: "9px 12px", fontSize: 13, color: "#334155", marginBottom: 12 } }, "Plano de teste: só você vê. Não aparece no app do aluno nem no painel oficial."), aviso, /* @__PURE__ */ React.createElement(BotaoAluno, { plano: plAtual || programs.find((p) => p.id === ciclos[0].planoId), ano, programs, bibCustom, al }), /* @__PURE__ */ React.createElement(Caixa, null, /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 } }, /* @__PURE__ */ React.createElement("b", { style: { fontSize: 17 } }, comecou ? "Semana " + (semHoje + 1) + " de " + tot : "Começa em " + br(A.inicio)), /* @__PURE__ */ React.createElement("span", { style: { fontSize: 13, color: C.sub } }, comecou ? ciclos[iAtual].nome : tot + " semanas")), /* @__PURE__ */ React.createElement(Faixa, { ciclos, marca: comecou ? semHoje : null })), comecou && iAtual + 1 < ciclos.length && faltam <= 2 && /* @__PURE__ */ React.createElement("div", { style: { background: "#fef3c7", color: "#78350f", borderRadius: 12, padding: "11px 14px", fontSize: 14, lineHeight: 1.45, marginBottom: 12 } }, /* @__PURE__ */ React.createElement("b", null, "Hora de reavaliar."), " ", faltam === 0 ? "Esta é a última semana do ciclo." : "O ciclo termina em " + faltam + (faltam > 1 ? " semanas." : " semana."), " ", prox === iAtual + 1 ? "Faça a avaliação e monte o próximo." : "Faça a avaliação e confira se o próximo ciclo, que já está montado, ainda serve."), ciclos.map((c, i) => {
       const det = !!c.planoId, at = comecou && i === iAtual, pas = somaPausa(c);
       return /* @__PURE__ */ React.createElement("button", { key: c.id, type: "button", disabled: !det && i !== prox, onClick: () => det ? nav("ver", { id: c.planoId }) : setTela("ciclo"), style: { width: "100%", display: "flex", gap: 12, textAlign: "left", background: "#fff", border: "1px solid " + C.bd, borderRadius: 14, padding: "12px 14px", marginBottom: 9, fontFamily: "inherit", color: C.tx, cursor: det || i === prox ? "pointer" : "default" } }, /* @__PURE__ */ React.createElement("span", { style: { width: 10, borderRadius: 3, background: corCiclo(c, i), flexShrink: 0 } }), /* @__PURE__ */ React.createElement("span", { style: { flex: 1, minWidth: 0 } }, /* @__PURE__ */ React.createElement("span", { style: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 } }, /* @__PURE__ */ React.createElement("b", { style: { fontSize: 15 } }, c.transicao ? "" : i + 1 + ". ", c.nome), /* @__PURE__ */ React.createElement("span", { style: { background: at ? C.tx : det ? "#dcfce7" : "#f1f5f9", color: at ? "#fff" : det ? "#166534" : "#334155", borderRadius: 7, padding: "4px 9px", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" } }, at ? "Em andamento" : comecou && ln[i].fim < semHoje ? "Concluído" : det ? "Montado" : "Linhas gerais")), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 13, lineHeight: 1.45, color: C.sub, marginTop: 3 } }, br(inicioDe(i)).slice(0, 5), " a ", br(fimDe(i)).slice(0, 5), ", ", c.sem, " semanas", pas ? " e " + pas + " de pausa" : ""), /* @__PURE__ */ React.createElement("span", { style: { display: "block", fontSize: 13, fontWeight: 700, color: det || i === prox ? C.forca : C.sub, marginTop: 2 } }, det ? "Abrir o ciclo" : i === prox ? "Reavaliar e montar" : "Será montado depois do anterior")));
     }), /* @__PURE__ */ React.createElement(Outras, { lista: ano.outras || [], onSalvar: (l) => gravar([{ ...ano, outras: l }], "Atividades salvas.") }), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 10, marginTop: 12 } }, /* @__PURE__ */ React.createElement(Botao, { sec: true, onClick: () => {
       setMsg("");
       setPz({ ...pz, data: pz.data || isoLocal(/* @__PURE__ */ new Date()) < A.inicio ? A.inicio : isoLocal(/* @__PURE__ */ new Date()) });
       setTela("pausa");
-    } }, "Marcar pausa")), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 16 } }, /* @__PURE__ */ React.createElement(Grupo, { t: "Mostrar o ano no app do aluno", cols: 2, ops: [[true, "Mostrar"], [false, "Esconder"]], v: A.alunoVe !== false, set: (v) => gravar([{ ...ano, anual: { ...A, alunoVe: v } }], "Salvo.") }), /* @__PURE__ */ React.createElement("p", { style: { margin: "-8px 0 14px", fontSize: 12.5, color: C.sub } }, "Escondido, o aluno vê só o ciclo em que está.")), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: remover, style: { width: "100%", minHeight: 48, borderRadius: 12, border: "1.5px solid #fecaca", background: "#fff", color: "#b91c1c", fontFamily: "inherit", fontSize: 14, fontWeight: 700, cursor: "pointer" } }, "Remover plano"));
+    } }, "Marcar pausa")), OFICIAL ? /* @__PURE__ */ React.createElement("div", { style: { marginTop: 12 } }, /* @__PURE__ */ React.createElement(Visivel, { ano: true, planos: ciclos.map((c) => programs.find((p) => p.id === c.planoId)).filter(Boolean), onMudar: (v) => gravar(ciclos.map((c) => programs.find((p) => p.id === c.planoId)).filter(Boolean).map((p) => ({ ...p, ocultoAluno: v })), "Salvo.") })) : /* @__PURE__ */ React.createElement("div", { style: { marginTop: 16 } }, /* @__PURE__ */ React.createElement(Grupo, { t: "Mostrar o ano no app do aluno", cols: 2, ops: [[true, "Mostrar"], [false, "Esconder"]], v: A.alunoVe !== false, set: (v) => gravar([{ ...ano, anual: { ...A, alunoVe: v } }], "Salvo.") }), /* @__PURE__ */ React.createElement("p", { style: { margin: "-8px 0 14px", fontSize: 12.5, color: C.sub } }, "Escondido, o aluno vê só o ciclo em que está.")), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: remover, style: { width: "100%", minHeight: 48, borderRadius: 12, border: "1.5px solid #fecaca", background: "#fff", color: "#b91c1c", fontFamily: "inherit", fontSize: 14, fontWeight: 700, cursor: "pointer" } }, "Remover plano"));
   };
   const Ver = ({ Classico, classico, ...p }) => {
     const plano = p.programs.find((x) => x.id === p.programId);
