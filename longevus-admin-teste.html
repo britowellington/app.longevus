@@ -28,6 +28,46 @@ async function authHeaders() {
   const token = data?.session?.access_token || SUPA_KEY;
   return { "apikey": SUPA_KEY, "Authorization": "Bearer " + token, "Content-Type": "application/json" };
 }
+const RECUP_HASH = window.location.hash;
+const VEIO_DO_EMAIL = /type=recovery/.test(RECUP_HASH);
+const LINK_VENCIDO = /error_code=|error=/.test(RECUP_HASH);
+const cxSenha = { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#f8fafc", padding: 20, fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" };
+const campoSenha = { width: "100%", padding: "10px 12px", borderRadius: 8, border: "1.5px solid #e2e8f0", fontSize: 16, boxSizing: "border-box" };
+const NovaSenha = ({ email, onPronto }) => {
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
+  const [ver, setVer] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [ok, setOk] = useState(false);
+  const [indo, setIndo] = useState(false);
+  const salvar = async (e) => {
+    e.preventDefault();
+    setMsg("");
+    if (a.length < 8) return setMsg("Use pelo menos 8 caracteres.");
+    if (a !== b) return setMsg("As duas senhas estão diferentes.");
+    setIndo(true);
+    const { error } = await supa.auth.updateUser({ password: a });
+    setIndo(false);
+    if (error) return setMsg(error.code === "same_password" ? "Essa já é a senha atual. Escolha outra." : error.code === "weak_password" ? "Senha fraca. Misture letras e números." : "Não foi possível salvar: " + error.message);
+    setOk(true);
+  };
+  const campo = (rot, v, set) => React.createElement("label", { style: { fontSize: 12, fontWeight: 600, color: "#475569", display: "block", marginBottom: 12 } }, rot, React.createElement("input", { type: ver ? "text" : "password", autoComplete: "new-password", required: true, value: v, onChange: (e) => set(e.target.value), style: { ...campoSenha, marginTop: 4 } }));
+  const bt = { width: "100%", minHeight: 46, border: "none", borderRadius: 10, background: "#FF5603", color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer" };
+  return React.createElement("div", { style: cxSenha }, React.createElement("form", { onSubmit: salvar, style: { background: "#fff", borderRadius: 16, padding: 28, width: "100%", maxWidth: 380, boxShadow: "0 4px 24px rgba(0,0,0,0.06)" } }, React.createElement("div", { style: { fontWeight: 900, fontSize: 20, marginBottom: 4 } }, ok ? "Senha salva" : "Criar nova senha"), React.createElement("div", { style: { fontSize: 13, color: "#64748b", marginBottom: 16 } }, email), ok ? React.createElement("button", { type: "button", onClick: onPronto, style: bt }, "Entrar no ADM") : React.createElement(React.Fragment, null, campo("Nova senha", a, setA), campo("Repita a nova senha", b, setB), React.createElement("label", { style: { display: "flex", gap: 8, alignItems: "center", fontSize: 13, color: "#475569", marginBottom: 14 } }, React.createElement("input", { type: "checkbox", checked: ver, onChange: (e) => setVer(e.target.checked) }), "Mostrar a senha"), msg && React.createElement("div", { role: "alert", style: { color: "#dc2626", fontSize: 13, marginBottom: 12 } }, msg), React.createElement("button", { type: "submit", disabled: indo, style: bt }, indo ? "Salvando..." : "Salvar senha"))));
+};
+const EsqueciSenha = ({ email }) => {
+  const [msg, setMsg] = useState(LINK_VENCIDO ? "Esse link venceu ou já foi usado. Peça um novo abaixo." : "");
+  const [indo, setIndo] = useState(false);
+  const pedir = async () => {
+    const em = email.trim().toLowerCase();
+    if (!em) return setMsg("Digite seu e-mail no campo acima primeiro.");
+    setIndo(true);
+    const { error } = await supa.auth.resetPasswordForEmail(em, { redirectTo: "https://britowellington.github.io/app.longevus/longevus-admin-teste.html" });
+    setIndo(false);
+    setMsg(error ? error.status === 429 ? "Muitos pedidos seguidos. Espere alguns minutos e tente de novo." : "Não foi possível enviar: " + error.message : "Pronto. Se " + em + " tiver cadastro, o link chega nesse e-mail. Olhe também o spam.");
+  };
+  return React.createElement("div", { style: { textAlign: "center", marginTop: 10 } }, React.createElement("button", { type: "button", onClick: pedir, disabled: indo, style: { background: "none", border: "none", color: "#C2410C", fontWeight: 700, fontSize: 14, minHeight: 44, cursor: "pointer" } }, indo ? "Enviando..." : "Esqueci minha senha"), msg && React.createElement("div", { role: "status", style: { fontSize: 13, color: "#475569", lineHeight: 1.45 } }, msg));
+};
 const Login = ({ onLogin }) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,12 +82,12 @@ const Login = ({ onLogin }) => {
       if (error2) throw error2;
       onLogin();
     } catch (err) {
-      setError(err.message || "Erro ao autenticar.");
+      setError(err.code === "invalid_credentials" ? "E-mail ou senha não conferem." : err.message || "Erro ao autenticar.");
     } finally {
       setLoading(false);
     }
   };
-  return React.createElement("div", { style: { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#f8fafc", padding: 20, fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" } }, React.createElement("form", { onSubmit: submit, style: { background: "#fff", borderRadius: 16, padding: 28, width: "100%", maxWidth: 380, boxShadow: "0 4px 24px rgba(0,0,0,0.06)" } }, React.createElement("div", { style: { textAlign: "center", marginBottom: 18 } }, React.createElement("img", { src: __LOGO_1__, alt: "Longevus", style: { width: 56, height: 56, margin: "0 auto 8px", display: "block" } }), React.createElement("div", { style: { fontWeight: 900, fontSize: 20 } }, "Longevus Admin"), React.createElement("div", { style: { fontSize: 12, color: "#94a3b8" } }, "Painel administrativo")), React.createElement("div", { style: { marginBottom: 12 } }, React.createElement("label", { style: { fontSize: 12, fontWeight: 600, color: "#475569", display: "block", marginBottom: 4 } }, "E-mail"), React.createElement("input", { type: "email", required: true, value: email, onChange: (e) => setEmail(e.target.value), style: { width: "100%", padding: "10px 12px", borderRadius: 8, border: "1.5px solid #e2e8f0", fontSize: 14, boxSizing: "border-box" } })), React.createElement("div", { style: { marginBottom: 16 } }, React.createElement("label", { style: { fontSize: 12, fontWeight: 600, color: "#475569", display: "block", marginBottom: 4 } }, "Senha"), React.createElement("input", { type: "password", required: true, value: password, onChange: (e) => setPassword(e.target.value), style: { width: "100%", padding: "10px 12px", borderRadius: 8, border: "1.5px solid #e2e8f0", fontSize: 14, boxSizing: "border-box" } })), error && React.createElement("div", { style: { fontSize: 12, color: "#dc2626", marginBottom: 12, textAlign: "center" } }, error), React.createElement("button", { type: "submit", disabled: loading, style: { width: "100%", padding: "11px", borderRadius: 8, border: "none", background: "#FF5603", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer", opacity: loading ? 0.7 : 1 } }, loading ? "Aguarde..." : "Entrar")));
+  return React.createElement("div", { style: { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#f8fafc", padding: 20, fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" } }, React.createElement("form", { onSubmit: submit, style: { background: "#fff", borderRadius: 16, padding: 28, width: "100%", maxWidth: 380, boxShadow: "0 4px 24px rgba(0,0,0,0.06)" } }, React.createElement("div", { style: { textAlign: "center", marginBottom: 18 } }, React.createElement("img", { src: __LOGO_1__, alt: "Longevus", style: { width: 56, height: 56, margin: "0 auto 8px", display: "block" } }), React.createElement("div", { style: { fontWeight: 900, fontSize: 20 } }, "Longevus Admin"), React.createElement("div", { style: { fontSize: 12, color: "#94a3b8" } }, "Painel administrativo")), React.createElement("div", { style: { marginBottom: 12 } }, React.createElement("label", { style: { fontSize: 12, fontWeight: 600, color: "#475569", display: "block", marginBottom: 4 } }, "E-mail"), React.createElement("input", { type: "email", required: true, value: email, onChange: (e) => setEmail(e.target.value), style: { width: "100%", padding: "10px 12px", borderRadius: 8, border: "1.5px solid #e2e8f0", fontSize: 14, boxSizing: "border-box" } })), React.createElement("div", { style: { marginBottom: 16 } }, React.createElement("label", { style: { fontSize: 12, fontWeight: 600, color: "#475569", display: "block", marginBottom: 4 } }, "Senha"), React.createElement("input", { type: "password", required: true, value: password, onChange: (e) => setPassword(e.target.value), style: { width: "100%", padding: "10px 12px", borderRadius: 8, border: "1.5px solid #e2e8f0", fontSize: 14, boxSizing: "border-box" } })), error && React.createElement("div", { style: { fontSize: 12, color: "#dc2626", marginBottom: 12, textAlign: "center" } }, error), React.createElement("button", { type: "submit", disabled: loading, style: { width: "100%", padding: "11px", borderRadius: 8, border: "none", background: "#FF5603", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer", opacity: loading ? 0.7 : 1 } }, loading ? "Aguarde..." : "Entrar"), React.createElement(EsqueciSenha, { email })));
 };
 const BarChart = ({ data, color = "#FF5603", onBarClick, selected }) => {
   const max = Math.max(1, ...data.map((d) => d.value));
@@ -56,6 +96,7 @@ const BarChart = ({ data, color = "#FF5603", onBarClick, selected }) => {
 const ProfList = ({ items, onSelect, counts }) => React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 6, marginTop: 12, borderTop: "1px solid #f1f5f9", paddingTop: 12 } }, items.length === 0 ? React.createElement("div", { style: { fontSize: 12, color: "#94a3b8" } }, "Nenhum profissional nesse grupo.") : items.map((p) => React.createElement("div", { key: p.id, onClick: () => onSelect(p), style: { cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 10px", background: "#f8fafc", borderRadius: 8 } }, React.createElement("div", { style: { minWidth: 0 } }, React.createElement("div", { style: { fontSize: 13, fontWeight: 700 } }, p.nome || p.email), React.createElement("div", { style: { fontSize: 11, color: "#94a3b8" } }, p.email)), counts && React.createElement("div", { style: { fontSize: 12, color: "#94a3b8", flexShrink: 0 } }, counts[p.id] || 0, " aluno(s)"))));
 function App() {
   const [session, setSession] = useState(null);
+  const [trocandoSenha, setTrocandoSenha] = useState(VEIO_DO_EMAIL);
   const [authLoading, setAuthLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(null);
   const [profs, setProfs] = useState([]);
@@ -334,6 +375,7 @@ function App() {
       setResetMsg("Erro: " + (err.message || "não foi possível enviar"));
     }
   };
+  if (trocandoSenha && session) return React.createElement(NovaSenha, { email: session.user.email, onPronto: () => setTrocandoSenha(false) });
   if (authLoading || session && isAdmin === null) {
     return React.createElement("div", { style: { minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontFamily: "-apple-system,sans-serif" } }, "Carregando...");
   }
