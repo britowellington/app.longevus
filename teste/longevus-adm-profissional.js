@@ -4,6 +4,13 @@
   const h = React.createElement;
   const cx = { background: "#fff", borderRadius: 12, padding: 16, border: "1px solid #e2e8f0", marginBottom: 16 };
   const sugerir = (n) => String(n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30).replace(/-+$/, "");
+  // base do app: não tem chave de desligar
+  const FIXOS = [
+    ["Periodização", "24 semanas de força e cardio, 15 modelos 50+ prontos, modelos próprios e consultoria para outras idades"],
+    ["Programa e biblioteca", "Montagem do treino, biblioteca de exercícios e os treinos prontos que ele criar"],
+    ["Alunos, questionários e perfil", "Ficha, saúde e os dados do profissional"],
+    ["App do aluno", "Com o nome e o logo do profissional"]
+  ];
   const SLUG_OK = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/;
   const Cartao = ({ prof, supaUrl, authHeaders }) => {
     const [on, setOn] = useState(null);
@@ -47,7 +54,10 @@
     const url = LVMarca.linkDe(slug);
     return h("div", { style: cx },
       h("div", { style: { fontWeight: 800, fontSize: 16 } }, "Módulos liberados"),
-      h("div", { style: { fontSize: 13, color: "#64748b", margin: "4px 0 12px" } }, "Alunos, programa, biblioteca, app do aluno e perfil já vêm sempre ligados."),
+      h("div", { style: { background: "#f8fafc", borderRadius: 10, padding: 12, margin: "10px 0 14px" } },
+        h("div", { style: { fontSize: 12, fontWeight: 700, color: "#15803d", marginBottom: 8 } }, "Incluído para todo profissional"),
+        FIXOS.map((f, i) => h("div", { key: f[0], style: { marginTop: i ? 8 : 0 } }, h("div", { style: { fontSize: 14, fontWeight: 700, color: "#0f172a" } }, f[0]), h("div", { style: { fontSize: 12, color: "#64748b", lineHeight: 1.4 } }, f[1])))),
+      h("div", { style: { fontSize: 13, color: "#64748b", margin: "0 0 10px" } }, "Escolha um pacote ou ligue um por um:"),
       h("div", { style: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 } }, Object.keys(LVMarca.PACOTES).map((n) => h("button", { key: n, type: "button", "aria-pressed": igual(LVMarca.PACOTES[n]), onClick: () => { setOn(LVMarca.PACOTES[n]); setMsg(null); }, style: { minHeight: 44, borderRadius: 10, border: "1.5px solid " + (igual(LVMarca.PACOTES[n]) ? "#FF5603" : "#e2e8f0"), background: igual(LVMarca.PACOTES[n]) ? "#fff4ee" : "#fff", color: igual(LVMarca.PACOTES[n]) ? "#c2410c" : "#334155", fontSize: 14, fontWeight: 700, cursor: "pointer" } }, n))),
       grupos.map((g) => h("div", { key: g, style: { marginTop: 14 } }, h("div", { style: { fontSize: 12, fontWeight: 700, color: "#64748b", marginBottom: 2 } }, g),
         LVMarca.MODULOS.filter((m) => m.g === g).map((m) => { const v = on.includes(m.k); return h("button", { key: m.k, type: "button", role: "switch", "aria-checked": v, onClick: () => { setOn(v ? on.filter((x) => x !== m.k) : [...on, m.k]); setMsg(null); }, style: { width: "100%", minHeight: 54, display: "flex", alignItems: "center", gap: 12, border: "none", borderBottom: "1px solid #f1f5f9", background: "transparent", padding: "6px 0", textAlign: "left", cursor: "pointer", fontFamily: "inherit" } },
