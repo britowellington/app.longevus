@@ -43,6 +43,7 @@
     }
     return out;
   };
+  const calendarioTransicao = (n) => Array.from({ length:n }, (_, i) => ({ w:i + 1, f:3, meso:0, j:i, tipo:"leve" }));
   const blocosDeFase = (cal) => {
     const r = [];
     cal.forEach((s) => { const u = r[r.length - 1]; if (u && u.f === s.f) u.fim = s.w; else r.push({ f: s.f, ini: s.w, fim: s.w }); });
@@ -60,16 +61,17 @@
   // Prescrição de força de uma semana, para o treino de posição `pos` (0, 1, 2...).
   const forcaSemana = (p, s, pos, ajuste) => {
     const tipo = (ajuste && ajuste.tipo) || s.tipo, desloc = (ajuste && ajuste.reserva) || 0;
-    const centro = (CENTRO[p.objetivo] || CENTRO.saude)[s.f];
+    const fN = p.continua && s.f === 0 ? 1 : s.f; // ciclo seguinte: não volta às faixas e séries de iniciante
+    const centro = (CENTRO[p.objetivo] || CENTRO.saude)[fN];
     let off = 0;
     if (p.modelo === "ond") off = p.ritmo === "sessao" ? [1,-1,0][pos % 3] : tipo === "leve" ? 1 : tipo === "forte" ? -1 : (s.j === 0 ? 1 : 0);
-    if (p.modelo === "mis") off = p.ritmo === "semana" ? (tipo === "leve" ? 1 : tipo === "forte" ? 0 : (s.j === 0 ? 1 : 0)) : [[0,1,0],[0,1,1],[0,2,1],[0,1,0]][s.f][pos % 3];
+    if (p.modelo === "mis") off = p.ritmo === "semana" ? (tipo === "leve" ? 1 : tipo === "forte" ? 0 : (s.j === 0 ? 1 : 0)) : [[0,1,0],[0,1,1],[0,2,1],[0,1,0]][fN][pos % 3];
     const piso = p.nivel === "iniciante" ? 3 : p.faixa === "55_mais" ? 2 : 0;
     const i = Math.max(piso, Math.min(5, centro + off));
-    let series = (s.f === 0 && (p.nivel === "iniciante" || p.objetivo === "saude" || p.objetivo === "quedas")) ? 2 : 3;
+    let series = (fN === 0 && (p.nivel === "iniciante" || p.objetivo === "saude" || p.objetivo === "quedas")) ? 2 : 3;
     if (tipo === "leve") series = 2;
-    const extra = tipo === "forte" && s.f > 0 ? 1 : 0; // série a mais só nos 3 principais
-    let res = RESERVA[tipo === "teste" ? "leve" : tipo][s.f].map((x) => x + desloc + (p.faixa === "55_mais" ? 0 : -1) + (p.nivel === "iniciante" ? 1 : 0));
+    const extra = tipo === "forte" && fN > 0 ? 1 : 0; // série a mais só nos 3 principais
+    let res = RESERVA[tipo === "teste" ? "leve" : tipo][fN].map((x) => x + desloc + (p.faixa === "55_mais" ? 0 : -1) + (p.nivel === "iniciante" ? 1 : 0));
     res = res.map((x) => Math.max(1, Math.min(5, x)));
     const desc = p.objetivo === "emag" ? Math.min(DESCANSO[i], 60) : DESCANSO[i];
     return { series, extra, reps: FAIXAS[i], idx: i, reserva: par(res), descanso: desc, tipo };
@@ -148,7 +150,7 @@
     let nPrinc = 0;
     const principal = clinica ? clinica(pos, s).map((e) => ({ exId:e.id, series:String(Math.min(3, presc.series)), reps:e.reps || presc.reps, descanso:presc.descanso + "s", obs:e.obs || "" })) : slots.map((slot, i) => {
       const ancora = PRINCIPAIS.includes(slot) && i < extraSlots.length + 2;
-      const id = escolhe(slot, pos + (ancora ? 0 : s.f)); // âncora fica o plano todo; o resto troca a cada fase
+      const id = escolhe(slot, pos + (ancora ? 0 : s.f + (p.giro || 0))); // âncora fica o plano todo; o resto troca a cada fase
       if (!id) return null;
       const nome = (bib[id].nome || "").toLowerCase();
       const it = { exId:id, series:String(presc.series), reps:presc.reps, descanso:presc.descanso + "s", obs: ancora ? "Exercício âncora: fica o plano todo" : "", _m:ROTULO[slot] };
@@ -234,20 +236,20 @@
       out[s.w] = sessoes.map((se, k) => {
         const base = { id:se.id, dia:se.dia, mod:se.mod, un: se.mod === "natacao" ? "m" : "min" };
         const daMod = sessoes.filter((x) => x.mod === se.mod), pos = daMod.indexOf(se);
-        if (se.mod === "natacao") return { ...base, ...natacao(p, s, pos, s.w === ult) };
-        if (se.mod === "corrida") return { ...base, ...corrida(s, pos, daMod.length, leve, passo, s.w === ult) };
+        if (se.mod === "natacao") return { ...base, ...natacao(p, s, pos, s.w === ult && !p.transicao) };
+        if (se.mod === "corrida") return { ...base, ...corrida(s, pos, daMod.length, leve, passo, s.w === ult && !p.transicao) };
         return { ...base, ...ergometro(se, s, k) };
       });
     });
     function ergometro(se, s, k) {
       const junto = !!se.junto, aq = junto ? 3 : 5, vc = junto ? 2 : 5, teto = junto ? 25 : 40, leve = s.tipo === "leve", forte = s.tipo === "forte";
-      const ini = Math.min(teto, se.tempo || (junto ? 20 : 25));
-      const tetoZ = (s.f === 0 || p.nivel === "iniciante" || (p.quedas && se.mod === "esteira")) ? 3 : 4;
-      let v = [1 + 0.05 * Math.min(s.j, 3), 1.2, 1.15, 1][s.f], z = [2,3,3,3][s.f];
+      const ini = Math.min(teto, se.tempo || (junto ? 20 : 25)), f = p.continua && s.f === 0 ? 1 : s.f;
+      const tetoZ = (f === 0 || p.nivel === "iniciante" || (p.quedas && se.mod === "esteira")) ? 3 : 4;
+      let v = p.continua ? [1, 1.1, 1.1, 1][s.f] : [1 + 0.05 * Math.min(s.j, 3), 1.2, 1.15, 1][s.f], z = [2,3,3,3][f];
       const m = p.modeloAer;
-      if (m === "lin") { z = [2,3,4,3][s.f]; v = [1 + 0.05 * Math.min(s.j, 3), 1.25, 1.1, 0.95][s.f]; }
-      if (m === "ond") { z = (s.f === 0 ? 1 : 2) + Math.min(2, s.j); v *= [1.1,1,0.9,0.9][Math.min(3, s.j)]; if (forte) z = s.f === 0 ? 3 : 4; }
-      if (m === "mis") { z = [2,3,3,3][s.f] + (forte ? 1 : 0); if (forte) v *= 0.95; }
+      if (m === "lin") { z = [2,3,4,3][f]; if (!p.continua) v = [1 + 0.05 * Math.min(s.j, 3), 1.25, 1.1, 0.95][s.f]; }
+      if (m === "ond") { z = (f === 0 ? 1 : 2) + Math.min(2, s.j); v *= [1.1,1,0.9,0.9][Math.min(3, s.j)]; if (forte) z = f === 0 ? 3 : 4; }
+      if (m === "mis") { z = [2,3,3,3][f] + (forte ? 1 : 0); if (forte) v *= 0.95; }
       const intervalada = k === sessoes.findIndex((x) => !["natacao","corrida"].includes(x.mod)); // só uma sessão intervalada por semana
       if (leve) { z = 2; v = 0.7 * Math.max(1, v); }
       z = Math.max(2, Math.min(tetoZ, z)); if (!intervalada) z = 2;
@@ -270,7 +272,7 @@
         const q = [[6,1,2],[3,6,2],[5,3,2],[4,3,2]][s.f];
         return { titulo:"Intervalado", partes:[aq, C("Correr forte",q[0] + (s.tipo === "forte" ? 1 : 0),q[1],s.f === 1 ? "6" : "7 a 8"), A("Andar",q[0] + (s.tipo === "forte" ? 1 : 0),q[2],"recupera","3"), vc] };
       }
-      const ini = INICIO_CORRIDA[p.corre] || 0, i = Math.min(DEGRAUS.length - 1, ini + Math.max(0, passo));
+      const ini = p.corridaIni != null ? p.corridaIni : INICIO_CORRIDA[p.corre] || 0, i = Math.min(DEGRAUS.length - 1, ini + Math.max(0, passo));
       if (papel === "leve") return { titulo:"Caminhada", partes:[aq, A("Andar",1,leve ? 20 : ANDANDO[i],"principal","3 a 4"), vc] };
       if (papel === "longo") {
         if (fim) return { titulo:"Teste", partes:[aq, C("Correr sem parar",1,Math.max(5, LONGOS[i][1] ? LONGOS[i][1] + (LONGOS[i][0] ? 0 : 5) : 5),"6"), vc] };
@@ -358,7 +360,56 @@
   };
   const seriesSemana = (plano, w) => { const b = (plano.prescricao || {})["b" + w] || {}; return (plano.divisao && plano.divisao.sequencia || []).reduce((a, k) => a + ((b[k] && b[k].principal) || []).reduce((c, it) => c + (parseInt(it.series, 10) || 0), 0), 0); };
 
-  const motor = { OBJETIVOS, MODELOS, FASES, calendario, blocosDeFase, forcaSemana, gerarForca, gerarAerobio, ajustarSessao, ajustarForca, divisoes, faixaIdade, total, fmtQtd, resumoSessao, seriesSemana, CAT, montarTreino };
+  // ─── Plano longo: ciclos encadeados. Só o ciclo em andamento é detalhado ───
+  // [nome, objetivo, modelo, tipos de força, nome e frase para o aluno]
+  const SEQ_ANO = {
+    saude:[["Base e adaptação","saude","ond",["musc","func","equi"],"Criar a base","Aprender os movimentos e ganhar fôlego."],["Ganho de força","forca","mis",["musc","equi"],"Ganhar força","Levantar, subir escada e carregar peso com mais facilidade."],["Potência e equilíbrio","saude","mis",["musc","pot","equi"],"Agilidade e equilíbrio","Reagir rápido e se sentir firme ao andar."]],
+    quedas:[["Confiança e equilíbrio","quedas","lin",["func","equi"],"Ganhar confiança","Ficar mais firme em pé e ao andar."],["Força de pernas","forca","lin",["musc","equi"],"Pernas fortes","Levantar da cadeira e subir degraus sem esforço."],["Reação e equilíbrio","quedas","mis",["func","pot","equi"],"Reagir rápido","Recuperar o equilíbrio em situações do dia a dia."]],
+    massa:[["Base","massa","lin",["musc"],"Criar a base","Aprender os movimentos e preparar o corpo."],["Volume","massa","mis",["musc"],"Ganhar músculo","Mais séries e mais estímulo."],["Força","forca","mis",["musc"],"Ganhar força","Cargas maiores, com segurança."]],
+    emag:[["Base e gasto","emag","ond",["musc","func"],"Criar o hábito","Treinar com constância e gastar mais energia."],["Manter músculo","massa","mis",["musc"],"Proteger o músculo","Emagrecer sem perder força."],["Condicionamento","emag","mis",["musc","func"],"Ganhar fôlego","Aguentar mais e recuperar mais rápido."]],
+    forca:[["Base","massa","lin",["musc","equi"],"Criar a base","Aprender os movimentos e preparar o corpo."],["Força","forca","lin",["musc","equi"],"Ganhar força","Cargas maiores, com segurança."],["Força e potência","forca","mis",["musc","pot","equi"],"Força com velocidade","Usar a força mais rápido."]],
+    cond:[["Base aeróbia","cond","lin",["musc","equi"],"Criar a base","Aumentar o tempo sem cansar."],["Força e fôlego","cond","mis",["musc","equi"],"Ganhar fôlego","Sustentar esforços maiores."],["Ritmo","cond","ond",["musc","equi"],"Ganhar ritmo","Fazer mais em menos tempo."]],
+    prova:[["Base","cond","lin",["musc","equi"],"Criar a base","Preparar o corpo para o volume."],["Construção","prova","mis",["musc"],"Construir","Somar distância e força."],["Específico","prova","mis",["musc","pot"],"Afinar para a prova","Treinar no ritmo da prova."]],
+    clin:[["Fase inicial","clin","lin",["func","equi"],"Começar com segurança","Mover sem dor e com controle."],["Evolução","clin","lin",["func","equi"],"Evoluir","Ganhar força aos poucos."],["Autonomia","saude","ond",["musc","func","equi"],"Autonomia","Voltar às atividades do dia a dia."]],
+  };
+  const TAMANHOS = { 26:[12,12,2], 39:[12,12,12,3], 52:[16,16,16,4] };
+  const ciclosDoAno = (objetivo, total) => { const sq = SEQ_ANO[objetivo] || SEQ_ANO.saude, t = TAMANHOS[total], n = t.length - 1;
+    return [...sq.slice(0, n).map((c, i) => ({ id:"c" + (i + 1), nome:c[0], objetivo:c[1], modelo:c[2], tipos:c[3], nomeAluno:c[4], fraseAluno:c[5], sem:t[i], pausas:[], planoId:null })),
+      { id:"t", nome:"Transição", transicao:true, objetivo, modelo:"lin", tipos:sq[0][3], nomeAluno:"Recuperar e comemorar", fraseAluno:"Semanas leves e a avaliação do período.", sem:t[n], pausas:[], planoId:null }]; };
+  const somaPausa = (x) => (x.pausas || []).reduce((a, y) => a + y.n, 0);
+  // Semana do calendário (0, 1, 2...) em que começa cada ciclo, contando pausas.
+  const linhaDoAno = (ciclos) => { let a = 0; return ciclos.map((c) => { const ini = a, n = c.sem + somaPausa(c); a += n; return { ini, n, fim:a - 1 }; }); };
+  // Semana do calendário em que cai a semana w do ciclo. Uma pausa guarda a semana depois da qual ela acontece.
+  const deslocW = (pausas, w) => w - 1 + (pausas || []).filter((x) => x.depois < w).reduce((a, x) => a + x.n, 0);
+  // Tira semanas de um plano detalhado e renumera o resto.
+  const removerSemanas = (plano, fora) => {
+    const P = plano.periodizacao, novo = {}; let k = 0; const cal = P.calendario.filter((s) => !fora.includes(s.w)).map((s) => { novo[s.w] = ++k; return { ...s, w:k }; });
+    const rem = (o, pre) => { const r = {}; Object.keys(o || {}).forEach((c) => { const w = Number(String(c).replace(pre, "")); if (novo[w]) r[pre + novo[w]] = o[c]; }); return r; };
+    return { ...plano, semanas:k, prescricao:rem(plano.prescricao, "b"), ...(plano.prescricaoInativa ? { prescricaoInativa:rem(plano.prescricaoInativa, "b") } : {}), blocosConfig:(plano.blocosConfig || []).filter((b) => novo[+b.key.slice(1)]).map((b) => ({ ...b, key:"b" + novo[+b.key.slice(1)], semanas:String(novo[+b.key.slice(1)]) })), aerobio: plano.aerobio ? { ...plano.aerobio, semanas:rem(plano.aerobio.semanas, "") } : null, periodizacao:{ ...P, calendario:cal, ajustesForca:rem(P.ajustesForca, ""), pausas:(P.pausas || []) } };
+  };
+  const aliviar = (plano, w) => { let r = plano.freq > 0 ? ajustarForca(plano, w, "leve", false) : plano; if (r.aerobio && r.aerobio.semanas[w] && r.periodizacao.calendario[w - 1].tipo !== "leve") r = { ...r, aerobio:{ ...r.aerobio, semanas:{ ...r.aerobio.semanas, [w]: r.aerobio.semanas[w].map((x) => ({ ...x, ajustado:true, partes:x.partes.map((y) => !["principal","recupera"].includes(y.papel) ? y : y.reps > 2 ? { ...y, reps:Math.max(2, Math.round(y.reps * 0.7)) } : { ...y, val:Math.max(x.un === "m" ? 25 : 1, x.un === "m" ? Math.round(y.val * 0.7 / 25) * 25 : Math.round(y.val * 0.7)) }) })) } } }; return r; };
+  // Pausa de n semanas. manter = true segura a data final, tirando semanas normais deste ciclo e, se faltar, dos próximos.
+  const pausarAno = (ano, plano, i, depois, n, manter) => {
+    let ciclos = ano.ciclos.map((c) => ({ ...c, pausas:[...(c.pausas || [])] })), falta = manter ? n : 0, pl = plano; const c = ciclos[i];
+    if (pl) { c.pausas.push({ depois, n });
+      if (falta) { const alvo = pl.periodizacao.calendario.filter((s) => s.w > depois + 1 && s.tipo === "normal").map((s) => s.w).reverse().slice(0, Math.min(falta, Math.max(0, c.sem - 4))); if (alvo.length) { pl = removerSemanas(pl, alvo); c.sem -= alvo.length; falta -= alvo.length; } }
+      if (n >= 2 && depois < c.sem) pl = aliviar(pl, depois + 1);
+      pl = { ...pl, periodizacao:{ ...pl.periodizacao, pausas:c.pausas } };
+    } else { c.pausas.push({ depois:0, n }); const t = Math.min(falta, Math.max(0, c.sem - (c.transicao ? 1 : 8))); c.sem -= t; falta -= t; }
+    for (let k = i + 1; falta > 0 && k < ciclos.length; k++) { if (ciclos[k].planoId) continue; const t = Math.min(falta, Math.max(0, ciclos[k].sem - (ciclos[k].transicao ? 1 : 8))); ciclos[k].sem -= t; falta -= t; }
+    return { ano:{ ...ano, ciclos }, plano:pl, sobrou:falta };
+  };
+  // Ponto de partida do próximo ciclo, lido do fim do anterior.
+  const herdar = (plano) => {
+    const P = plano.periodizacao, A = plano.aerobio, h = { continua:true, giro:(P.giro || 0) + 2 }; if (!A) return h;
+    const uteis = P.calendario.filter((s) => s.tipo !== "leve").map((s) => s.w), ult = uteis[uteis.length - 1] || P.calendario.length, ses = A.semanas[ult] || [];
+    const erg = uteis.flatMap((w) => A.semanas[w] || []).filter((x) => !["corrida","natacao"].includes(x.mod)).map(total); if (erg.length) h.tempo = Math.max(15, Math.min(40, Math.round(Math.max(...erg) / 5) * 5));
+    if (ses.some((x) => x.mod === "corrida") && P.corre !== "trinta") { const i = (P.corridaIni != null ? P.corridaIni : INICIO_CORRIDA[P.corre] || 0) + uteis.length - 1; if (i >= 10) { h.corre = "trinta"; h.corridaIni = null; } else h.corridaIni = Math.max(0, i - 1); }
+    const nado = Object.keys(A.semanas).flatMap((w) => A.semanas[w]).filter((x) => x.mod === "natacao").map((x) => x.partes.filter((y) => y.papel === "principal").reduce((a, y) => a + y.reps * y.val, 0)); if (nado.length) h.nadaHoje = Math.max(200, Math.min(500, Math.round(Math.max(...nado) * 0.7 / 50) * 50));
+    return h;
+  };
+
+  const motor = { SEQ_ANO, ciclosDoAno, linhaDoAno, deslocW, removerSemanas, pausarAno, herdar, calendarioTransicao, OBJETIVOS, MODELOS, FASES, calendario, blocosDeFase, forcaSemana, gerarForca, gerarAerobio, ajustarSessao, ajustarForca, divisoes, faixaIdade, total, fmtQtd, resumoSessao, seriesSemana, CAT, montarTreino };
   window.LVPeriodizacao = { motor };
 
   // ═══ 2. ARMAZENAMENTO DE TESTE ═════════════════════════════════════════════
@@ -366,7 +417,9 @@
   let D = null; // funções da página, recebidas em iniciar()
   const CHAVE = "longevus_periodizacao_teste";
   const TAB = "/rest/v1/periodizacao_consultoria";
-  const ehPlano = (p) => !!(p && p.periodizacao && p.periodizacao.v);
+  const ehAno = (p) => !!(p && p.anual && p.anual.v);
+  const ehPlano = (p) => !!(p && ((p.periodizacao && p.periodizacao.v) || ehAno(p)));
+  const guardar = (set, programs, itens, tirar) => { const ids = [...itens.map((x) => x.id), ...(tirar || [])]; const l = [...D.LS.get("longevus_programs", programs).filter((x) => !ids.includes(x.id)), ...itens]; set(l); D.LS.set("longevus_programs", l); };
   const local = { get(){ try { return JSON.parse(localStorage.getItem(CHAVE)) || []; } catch (e) { return []; } }, set(v){ try { localStorage.setItem(CHAVE, JSON.stringify(v)); } catch (e) {} } };
   const Store = {
     async load(){ try { const r = await fetch(D.SUPA_URL + TAB + "?status=eq.teste&select=data&order=updated_at.asc", { headers: await D.authHeadersFn() }); if (!r.ok) return null; return (await r.json()).map((x) => x.data).filter(ehPlano); } catch (e) { return null; } },
@@ -415,59 +468,80 @@
     const pt = (a) => a.map((v, i) => ((i + 0.5) / 12 * 100).toFixed(1) + "," + (100 - v).toFixed(1)).join(" ");
     return <svg width="96" height="56" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style={{ flexShrink:0 }}><polyline points={pt(I.map((v, i) => (cal[i].tipo === "leve" ? 34 : 112 - v * 0.9)))} fill="none" stroke="#94a3b8" strokeWidth="2" strokeDasharray="4 3" vectorEffect="non-scaling-stroke"/><polyline points={pt(I)} fill="none" stroke="#FF5603" strokeWidth="3" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/></svg>; };
 
+  // Lê a avaliação como o painel grava: functional, physical e anamnese.
+  const lerAvaliacao = (av) => {
+    if (!av) return { quedas:false, pontos:[], dor:"", cond:"" };
+    const fr = av.functional || av.funcRisk || {}, ph = av.physical || av.phys || {}, an = av.anamnese || {}, tug = parseFloat(ph.tug), pontos = [];
+    if (fr.falls) pontos.push("queda nos últimos 12 meses"); if (fr.balance) pontos.push("limitação de equilíbrio"); if (tug > 13.5) pontos.push("TUG de " + String(tug).replace(".", ",") + " s"); if (fr.physlim) pontos.push("limitação física");
+    return { quedas:!!(fr.falls || fr.balance || tug > 13.5), pontos, dor:String(an.painLocation || "").trim(), cond:String(an.pathologies || "").trim() };
+  };
+  const MEDIDAS = [["sppbChair","Sentar e levantar 5 vezes","s",-1],["tug","TUG (levantar e andar)","s",-1],["grip","Força da mão","kg",1],["march","Marcha de 2 min","passos",1],["sitreach","Flexibilidade","cm",1]];
   const SEMANA_PADRAO = { 1:["FA","","","","","",""], 2:["FA","","","FA","","",""], 3:["FA","","FA","","FA","",""], 4:["F","A","F","","FA","",""], 5:["F","A","F","A","FA","",""], 6:["F","A","F","A","F","A",""] };
   const TIPOS = [["musc","Musculação"],["func","Funcional"],["equi","Equilíbrio e core"],["pot","Potência"],["mob","Mobilidade"]];
   const EQUIPS = [["maq","Máquinas"],["hal","Halteres"],["bar","Barra"],["ela","Elásticos"],["pis","Piscina"]];
   const ETAPAS = ["aluno","objetivo","duração","modelo","semana","revisão"];
   const indexar = (bib) => { const r = {}; (D.EXERCISES || []).forEach((e) => { r[e.id] = { ...e, nome:e.nome || e.name }; }); (bib || []).forEach((e) => { r[e.id] = e; }); return r; };
 
-  const Assistente = ({ students, assessments, programs, setPrograms, bibCustom, nav, prefillStudentId }) => {
-    const [passo, setPasso] = useState(1), [salvando, setSalvando] = useState(false), [erro, setErro] = useState("");
+  const Assistente = ({ students, assessments, programs, setPrograms, bibCustom, nav, prefillStudentId, cicloDe }) => {
+    const CI = cicloDe || null; // { ano, i, base, mudar }: montando um ciclo de um plano longo
+    const [passo, setPasso] = useState(CI ? 2 : 1), [salvando, setSalvando] = useState(false), [erro, setErro] = useState("");
     const [pats, setPats] = useState(null), [exPat, setExPat] = useState([]);
-    const [f, setF] = useState(() => { const o = OBJETIVOS[0]; return { sid:prefillStudentId || "", nivel:"iniciante", freq:3, equip:["maq","hal","ela"], objetivo:o.id, comp:o.comp, tipos:o.tipos, aer:[...o.aer], enfase:"nenhuma", metodos:false, sem:o.sem, inicio:proxSegunda(), modelo:o.mod, ritmo:"semana", aerMesmo:true, dias:[...SEMANA_PADRAO[3]], modDia:{}, div:"corpo", tempo:20, corre:"zero", ondeCorre:"rua", ritmoCorrida:7.5, nadaHoje:200, piscina:25, estilos:["Crawl","Costas"], acessorios:["Prancha","Pull buoy"], titulo:"", patologiaId:"" }; });
+    const [f, setF] = useState(() => { const o = OBJETIVOS[0]; return { sid:prefillStudentId || "", nivel:"iniciante", freq:3, equip:["maq","hal","ela"], objetivo:o.id, comp:o.comp, tipos:o.tipos, aer:[...o.aer], enfase:"nenhuma", metodos:false, sem:o.sem, inicio:proxSegunda(), modelo:o.mod, ritmo:"semana", aerMesmo:true, dias:[...SEMANA_PADRAO[3]], modDia:{}, div:"corpo", tempo:20, corre:"zero", ondeCorre:"rua", ritmoCorrida:7.5, nadaHoje:200, piscina:25, estilos:["Crawl","Costas"], acessorios:["Prancha","Pull buoy"], titulo:"", patologiaId:"", longo:false, meses:52, ciclos:null, ...(CI ? CI.base : {}) }; });
     const set = (x) => setF((a) => ({ ...a, ...x }));
     const al = students.find((s) => s.id === f.sid), idade = al && al.dob ? parseInt(D.calcAge(al.dob), 10) : null, faixa = faixaIdade(idade);
     const av = (assessments || []).filter((a) => a.studentId === f.sid).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))[0];
-    const risco = (av && av.funcRisk) || {}, quedas = !!(risco.falls || risco.balance);
-    const anteriores = programs.filter((p) => p.studentId === f.sid).length;
+    const leitura = lerAvaliacao(av), quedas = leitura.quedas;
+    const anteriores = programs.filter((p) => p.studentId === f.sid && !ehAno(p)).length;
     const obj = OBJETIVOS.find((o) => o.id === f.objetivo);
     const temF = f.comp !== "A", temA = f.comp !== "F";
     const dias = f.dias.map((d) => !d ? "" : f.comp === "FA" ? d : f.comp);
     const nF = dias.filter((d) => d.includes("F")).length, nA = dias.filter((d) => d.includes("A")).length;
     const semPuxar = !f.equip.some((e) => ["maq","hal","ela"].includes(e));
     const divs = divisoes(Math.max(1, nF), semPuxar), div = divs.find((d) => d.id === f.div) || divs[0];
-    const cal = calendario(f.sem), fases = blocosDeFase(cal);
+    const ciclos = f.ciclos || ciclosDoAno(f.objetivo, f.meses), longo = f.longo && !CI, N1 = longo ? ciclos[0].sem : f.sem;
+    const cal = CI && CI.transicao ? calendarioTransicao(N1) : calendario(N1), fases = blocosDeFase(cal);
     const sessoes = (() => { let k = 0; return dias.map((d, i) => d.includes("A") ? { id:"a" + i, dia:i, mod: f.aer.includes(f.modDia[i]) ? f.modDia[i] : f.aer[(k++) % f.aer.length], junto:d === "FA", tempo: d === "FA" ? Math.min(25, f.tempo) : f.tempo } : null).filter(Boolean); })();
-    const P = { v:1, objetivo:f.objetivo, componentes:f.comp, nivel:f.nivel, faixa, idade, quedas, tipos:f.tipos, equip:f.equip, enfase:f.enfase, metodos:f.metodos, modelo:f.modelo, ritmo:f.ritmo, modeloAer: f.aerMesmo ? f.modelo : (f.modelo === "lin" ? "ond" : "lin"), dias, divisao:div.id, corre:f.corre, ondeCorre:f.ondeCorre, ritmoCorrida:f.ritmoCorrida, nadaHoje:f.nadaHoje, piscina:f.piscina, estilos:f.estilos, acessorios:f.acessorios, patologiaId: f.objetivo === "clin" ? f.patologiaId || null : null, calendario:cal };
-    const escolherObj = (id) => { const o = OBJETIVOS.find((x) => x.id === id); set({ objetivo:id, sem:o.sem, modelo:o.mod, ritmo: o.mod === "mis" ? "sessao" : "semana", tipos: quedas && !o.tipos.includes("equi") ? [...o.tipos, "equi"] : o.tipos, aer:[...o.aer] }); };
+    const objP = longo ? ciclos[0].objetivo : f.objetivo;
+    const P = { v:1, objetivo:objP, componentes:f.comp, nivel:f.nivel, faixa, idade, quedas, tipos:f.tipos, equip:f.equip, enfase:f.enfase, metodos:f.metodos, modelo:f.modelo, ritmo:f.ritmo, modeloAer: f.aerMesmo ? f.modelo : (f.modelo === "lin" ? "ond" : "lin"), dias, divisao:div.id, corre:f.corre, ondeCorre:f.ondeCorre, ritmoCorrida:f.ritmoCorrida, nadaHoje:f.nadaHoje, piscina:f.piscina, estilos:f.estilos, acessorios:f.acessorios, patologiaId: objP === "clin" ? f.patologiaId || null : null, calendario:cal, ...(CI ? { continua:!!f.continua, giro:f.giro || 0, transicao:!!CI.transicao, ...(f.corridaIni != null ? { corridaIni:f.corridaIni } : {}) } : {}) };
+    const escolherObj = (id) => { const o0 = OBJETIVOS.find((x) => x.id === id), c1 = f.longo && !CI ? ciclosDoAno(id, f.meses)[0] : null, o = c1 ? { ...o0, mod:c1.modelo, tipos:c1.tipos } : o0; set({ objetivo:id, sem:o.sem, modelo:o.mod, ritmo: o.mod === "mis" ? "sessao" : "semana", tipos: quedas && !o.tipos.includes("equi") ? [...o.tipos, "equi"] : o.tipos, aer: CI ? f.aer : [...o.aer], ...(CI ? { sem:f.sem } : { ciclos:null }) }); };
+    const usarLongo = (v) => { const c = ciclosDoAno(f.objetivo, f.meses)[0]; set(v ? { longo:true, ciclos:null, modelo:c.modelo, ritmo: c.modelo === "mis" ? "sessao" : "semana", tipos: quedas && !c.tipos.includes("equi") ? [...c.tipos, "equi"] : c.tipos } : { longo:false, modelo:obj.mod, ritmo: obj.mod === "mis" ? "sessao" : "semana" }); };
+    const sugMod = longo ? ciclos[0].modelo : CI ? CI.sugestao : obj.mod;
     useEffect(() => { if (quedas && !f.tipos.includes("equi")) set({ tipos:[...f.tipos, "equi"] }); }, [f.sid]);
     useEffect(() => { if (f.objetivo === "clin" && pats === null) D.fetchPatologias().then((r) => setPats(r || [])); }, [f.objetivo]);
     useEffect(() => { let vivo = true; setExPat([]); if (f.objetivo === "clin" && f.patologiaId) D.fetchExerciciosPatologia(f.patologiaId).then((r) => { if (vivo) setExPat(r || []); }); return () => { vivo = false; }; }, [f.patologiaId, f.objetivo]);
 
     const gerar = () => {
       const bib = indexar(bibCustom); let clinica = null;
-      if (f.objetivo === "clin" && exPat.length) {
+      if (objP === "clin" && exPat.length) {
         const porNome = {}; Object.values(bib).forEach((e) => { porNome[(e.nome || "").trim().toLowerCase()] = e; });
         const lista = exPat.filter((x) => x.papel !== "Contraindicado").map((x) => ({ x, e: porNome[(x.exercicio_nome_temp || "").trim().toLowerCase()] })).filter((r) => r.e && (r.e.foto || r.e.video) && (f.equip.includes("maq") || r.e.grupo !== "Academia"));
         if (lista.length) clinica = (pos, s) => { const alvo = ["Inicial","Intermediaria","Avancada","Avancada"][s.f]; const ord = [...lista.filter((r) => r.x.fase_recomendada === alvo), ...lista.filter((r) => r.x.fase_recomendada !== alvo && !(s.f === 0 && r.x.fase_recomendada === "Avancada"))]; const n = Math.min(6, ord.length), ini = (pos * n) % ord.length; return Array.from({ length:n }, (_, i) => ord[(ini + i) % ord.length]).map((r) => ({ id:r.e.id, obs:r.x.observacao_tecnica || "" })); };
       }
       const g = temF && nF ? gerarForca(P, div.seq, cal, bib, clinica, D.aplicarMetodosAuto) : { prescricao:{}, blocos:[] };
       const seq = temF && nF ? div.seq : [], nomes = {}; [...new Set(seq)].forEach((k) => { nomes[k] = NOMES_TREINO[k] || k; });
-      return { id:D.uid(), studentId:f.sid, titulo:(f.titulo || "").trim() || obj.nome, semanas:f.sem, freq:seq.length, divisao:{ modelo:"periodizacao_" + div.id, label:div.nome + (seq.length ? " (" + seq.length + "×)" : ""), desc:[...new Set(seq)].map((k) => nomes[k]).join(", "), sequencia:seq }, nomesTreinos:nomes, obs:"", prescricao:g.prescricao, blocosConfig:g.blocos, criadoEm:isoLocal(new Date()), dataInicio:f.inicio, assessmentRef:(av && av.id) || null, origem:"periodizacao", patologiaId:P.patologiaId, local: f.equip.includes("maq") ? "academia" : "casa", enfase: f.enfase === "nenhuma" ? null : f.enfase, ciclo:anteriores + 1, variante:1, ocultoAluno:true, cardio:null, componentes:{ musculacao:seq.length > 0, cardio:temA && nA > 0 }, periodizacao:P, aerobio: temA && nA ? { v:1, sessoes, semanas:gerarAerobio(P, sessoes, cal) } : null };
+      return { id:D.uid(), studentId:f.sid, titulo:(f.titulo || "").trim() || (CI ? CI.nome : longo ? ciclos[0].nome : obj.nome), semanas:N1, freq:seq.length, divisao:{ modelo:"periodizacao_" + div.id, label:div.nome + (seq.length ? " (" + seq.length + "×)" : ""), desc:[...new Set(seq)].map((k) => nomes[k]).join(", "), sequencia:seq }, nomesTreinos:nomes, obs:"", prescricao:g.prescricao, blocosConfig:g.blocos, criadoEm:isoLocal(new Date()), dataInicio:f.inicio, assessmentRef:(av && av.id) || null, origem:"periodizacao", patologiaId:P.patologiaId, local: f.equip.includes("maq") ? "academia" : "casa", enfase: f.enfase === "nenhuma" ? null : f.enfase, ciclo:anteriores + 1, variante:1, ocultoAluno:true, cardio:null, componentes:{ musculacao:seq.length > 0, cardio:temA && nA > 0 }, periodizacao:P, aerobio: temA && nA ? { v:1, sessoes, semanas:gerarAerobio(P, sessoes, cal) } : null };
     };
     const previa = passo === 6 ? gerar() : null;
-    const salvar = async () => { setSalvando(true); setErro(""); const p = previa; const ok = await D.ProgDB.save(p); setSalvando(false); if (!ok) return setErro("Não consegui salvar agora. Confira a internet e toque de novo."); const novo = [...D.LS.get("longevus_programs", programs).filter((x) => x.id !== p.id), p]; setPrograms(novo); D.LS.set("longevus_programs", novo); nav("ver", { id:p.id }); };
+    const salvar = async () => {
+      setSalvando(true); setErro(""); let p = previa, a = null;
+      if (longo) { const id = D.uid(); p = { ...p, titulo:ciclos[0].nome, periodizacao:{ ...p.periodizacao, anoId:id, pausas:[] } }; a = { id, studentId:f.sid, titulo:(f.titulo || "").trim() || obj.nome + ", plano de " + ({ 26:6, 39:9, 52:12 })[f.meses] + " meses", semanas:ciclos.reduce((x, c) => x + c.sem, 0), freq:p.freq, divisao:{ label:(ciclos.length - 1) + " ciclos e transição", sequencia:[] }, prescricao:{}, criadoEm:p.criadoEm, dataInicio:f.inicio, origem:"periodizacao", ocultoAluno:true, cardio:null, componentes:p.componentes, aerobio: p.aerobio ? { sessoes:[], semanas:{} } : null, anual:{ v:1, objetivo:f.objetivo, inicio:f.inicio, alunoVe:true, ciclos:ciclos.map((c, i) => i ? c : { ...c, planoId:p.id, modelo:f.modelo, tipos:f.tipos }) } }; }
+      if (CI) { p = { ...p, periodizacao:{ ...p.periodizacao, anoId:CI.ano.id, pausas:CI.ciclos[CI.i].pausas || [] } }; const atual = programs.find((x) => x.id === CI.ano.id) || CI.ano; a = { ...atual, semanas:linhaDoAno(CI.ciclos).pop().fim + 1, anual:{ ...atual.anual, ciclos:CI.ciclos.map((c, i) => i === CI.i ? { ...c, planoId:p.id, sem:N1, objetivo:f.objetivo, modelo:f.modelo, tipos:f.tipos } : c) } }; }
+      let ok = await D.ProgDB.save(p); if (ok && a) { ok = await D.ProgDB.save(a); if (!ok) await Store.remove(p.id); }
+      setSalvando(false); if (!ok) return setErro("Não consegui salvar agora. Confira a internet e toque de novo.");
+      guardar(setPrograms, programs, a ? [p, a] : [p]); nav("ver", { id:(a || p).id });
+    };
     const pode = passo === 1 ? !!f.sid : passo === 2 ? (!temF || f.tipos.length > 0) && (f.objetivo !== "clin" || !temF || (!!f.patologiaId && exPat.length > 0)) : passo === 3 ? !!f.inicio : passo === 5 ? (!temF || nF > 0) && (!temA || nA > 0) : true;
-    const ir = (n) => { setPasso(n); window.scrollTo(0, 0); };
+    const ir = (n) => { if (CI && n === 3) n = n > passo ? 4 : 2; setPasso(n); window.scrollTo(0, 0); };
     const T = ({ t, s }) => <div style={{ marginBottom:16 }}><h1 style={{ margin:0, fontSize:22, lineHeight:1.2 }}>{t}</h1><p style={{ margin:"5px 0 0", fontSize:14, lineHeight:1.4, color:C.sub }}>{s}</p></div>;
 
     return <div>
-      <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12 }}><button type="button" aria-label="Voltar" onClick={() => passo === 1 ? nav("lista") : ir(passo - 1)} style={{ width:44, height:44, border:"none", borderRadius:10, background:"#f1f5f9", color:"#334155", fontSize:22, fontWeight:700, cursor:"pointer" }}>‹</button><div><div style={{ fontSize:17, fontWeight:800 }}>Nova periodização</div><div style={{ fontSize:13, color:C.sub }}>Passo {passo} de 6: {ETAPAS[passo - 1]}</div></div></div>
+      <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12 }}><button type="button" aria-label="Voltar" onClick={() => passo === 1 ? nav("lista") : CI && passo === 2 ? nav("ver", { id:CI.ano.id }) : ir(passo - 1)} style={{ width:44, height:44, border:"none", borderRadius:10, background:"#f1f5f9", color:"#334155", fontSize:22, fontWeight:700, cursor:"pointer" }}>‹</button><div><div style={{ fontSize:17, fontWeight:800 }}>{CI ? "Montar: " + CI.nome : "Nova periodização"}</div><div style={{ fontSize:13, color:C.sub }}>Passo {passo} de 6: {ETAPAS[passo - 1]}</div></div></div>
       <div style={{ display:"flex", gap:5, marginBottom:18 }}>{ETAPAS.map((e, i) => <div key={e} style={{ flex:1, height:5, borderRadius:3, background: i < passo ? "#FF5603" : C.bd }}/>)}</div>
 
       {passo === 1 && <div><T t="Quem vai treinar?" s="O app puxa o que já está na ficha. Você só confere."/>
         <select aria-label="Aluno" value={f.sid} onChange={(e) => set({ sid:e.target.value })} style={{ width:"100%", minHeight:48, padding:"0 12px", borderRadius:12, border:"1.5px solid #cbd5e1", background:"#fff", fontSize:16, fontWeight:700, marginBottom:12 }}><option value="">Escolha o aluno</option>{[...students].sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
-        {al && <Caixa style={{ padding:"4px 16px" }}><Linha a="Idade" b={idade ? idade + " anos" : "Sem data de nascimento"}/><Linha a="Última avaliação" b={av ? br(av.date) : "Nenhuma"}/><Linha a="Atenção" b={quedas ? "Risco de queda ou equilíbrio" : av ? "Nada marcado na avaliação" : "Sem avaliação para consultar"}/><Linha a="Periodização" b={(anteriores + 1) + "ª deste aluno"}/><Linha a="Segurança por idade" b={!idade ? "Sem ajuste: falta a idade" : faixa === "55_mais" ? "55+: mais reserva e aquecimento" : faixa === "40_54" ? "40 a 54: mais aquecimento" : "Sem ajuste"}/></Caixa>}
+        {al && <Caixa style={{ padding:"4px 16px" }}><Linha a="Idade" b={idade ? idade + " anos" : "Sem data de nascimento"}/><Linha a="Última avaliação" b={av ? br(av.date) : "Nenhuma"}/><Linha a="Atenção" b={leitura.pontos.length ? juntar(leitura.pontos) : av ? "Nada marcado na avaliação" : "Sem avaliação para consultar"}/>{leitura.dor && <Linha a="Dor" b={leitura.dor}/>}{leitura.cond && <Linha a="Condições" b={leitura.cond}/>}<Linha a="Periodização" b={(anteriores + 1) + "ª deste aluno"}/><Linha a="Segurança por idade" b={!idade ? "Sem ajuste: falta a idade" : faixa === "55_mais" ? "55+: mais reserva e aquecimento" : faixa === "40_54" ? "40 a 54: mais aquecimento" : "Sem ajuste"}/></Caixa>}
+        {(leitura.dor || leitura.cond || leitura.pontos.includes("limitação física")) && <p style={{ margin:"0 0 16px", background:"#fef3c7", color:"#78350f", borderRadius:10, padding:"9px 12px", fontSize:13, lineHeight:1.45 }}>O app ainda não troca exercícios por causa de dor ou condição. Confira a lista antes de salvar.</p>}
         <Grupo t="Nível de treino" cols={3} ops={[["iniciante","Iniciante"],["intermediario","Intermediário"],["avancado","Avançado"]]} v={f.nivel} set={(v) => set({ nivel:v })}/>
         <Grupo t="Dias por semana" cols={5} ops={[2,3,4,5,6].map((n) => [n, n + "x"])} v={f.freq} set={(v) => set({ freq:v, dias:[...SEMANA_PADRAO[v]], modDia:{} })}/>
         <Grupo t="O que tem disponível (peso do corpo sempre entra)" multi min={0} ops={EQUIPS} v={f.equip} set={(v) => set({ equip:v })}/>{semPuxar && <p style={{ margin:"-6px 0 18px", fontSize:13, lineHeight:1.45, color:"#9A3412" }}>Sem máquina, halter ou elástico, o plano fica sem exercício de puxar para as costas. Um elástico já resolve.</p>}</div>}
@@ -485,13 +559,15 @@
           {f.aer.includes("natacao") && <div style={{ marginTop:8 }}><Grupo t="Nada hoje por sessão" cols={3} cor={C.aer} ops={[[200,"Até 500 m"],[300,"600 a 900 m"],[500,"1.000 m ou mais"]]} v={f.nadaHoje} set={(v) => set({ nadaHoje:v })}/><Grupo t="Piscina" cols={2} cor={C.aer} ops={[[25,"25 m"],[50,"50 m"]]} v={f.piscina} set={(v) => set({ piscina:v })}/><Grupo t="Estilos que nada (o primeiro marcado é o principal)" multi cor={C.aer} ops={ESTILOS.map((x) => [x, x])} v={f.estilos} set={(v) => set({ estilos:v })}/><Grupo t="Acessórios que tem" multi min={0} cor={C.aer} ops={ACESSORIOS.map((x) => [x, x])} v={f.acessorios} set={(v) => set({ acessorios:v })}/></div>}
         </Caixa>}</div>}
 
-      {passo === 3 && <div><T t="Quantas semanas?" s={"Sugestão para " + obj.nome + ": " + obj.sem + " semanas."}/>
-        <Caixa style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}><button type="button" aria-label="Menos uma semana" onClick={() => set({ sem:Math.max(4, f.sem - 1) })} style={{ ...bt, width:52, height:52, fontSize:26 }}>−</button><div style={{ textAlign:"center" }}><div style={{ fontSize:52, lineHeight:1, fontWeight:800 }}>{f.sem}</div><div style={{ fontSize:14, color:C.sub, marginTop:4 }}>semanas</div></div><button type="button" aria-label="Mais uma semana" onClick={() => set({ sem:Math.min(24, f.sem + 1) })} style={{ ...bt, width:52, height:52, fontSize:26 }}>+</button></Caixa>
+      {passo === 3 && <div><T t="Quanto tempo?" s={longo ? "O ano é dividido em ciclos. Cada um termina com uma reavaliação." : "Sugestão para " + obj.nome + ": " + obj.sem + " semanas."}/>
+        <Grupo t="Tamanho do plano" cols={2} ops={[[false,"Um ciclo"],[true,"Plano longo"]]} v={f.longo} set={usarLongo}/>
+        {longo && <PassoLongo f={f} set={set} ciclos={ciclos}/>}
+        {!longo && <div><Caixa style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}><button type="button" aria-label="Menos uma semana" onClick={() => set({ sem:Math.max(4, f.sem - 1) })} style={{ ...bt, width:52, height:52, fontSize:26 }}>−</button><div style={{ textAlign:"center" }}><div style={{ fontSize:52, lineHeight:1, fontWeight:800 }}>{f.sem}</div><div style={{ fontSize:14, color:C.sub, marginTop:4 }}>semanas</div></div><button type="button" aria-label="Mais uma semana" onClick={() => set({ sem:Math.min(24, f.sem + 1) })} style={{ ...bt, width:52, height:52, fontSize:26 }}>+</button></Caixa>
         <Grupo cols={6} ops={[4,8,12,16,20,24].map((n) => [n, n])} v={f.sem} set={(v) => set({ sem:v })}/>
         <Caixa style={{ padding:"4px 16px" }}><div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"6px 0", borderBottom:"1px solid #f1f5f9", fontSize:14 }}><label htmlFor="lvp-ini" style={{ color:C.sub }}>Começa em</label><input id="lvp-ini" type="date" value={f.inicio} onChange={(e) => set({ inicio:e.target.value })} style={{ minHeight:40, border:"1.5px solid #cbd5e1", borderRadius:9, padding:"0 8px", fontSize:15, fontWeight:700, background:"#fff" }}/></div>{f.inicio && <Linha a="Termina em" b={br(maisDias(f.inicio, f.sem * 7 - 1))}/>}<Linha a="Reavaliação" b={(fases.length > 1 ? "semanas " : "semana ") + juntar(fases.map((x) => x.fim))}/></Caixa>
-        <Rot>Fases que o app monta</Rot>{fases.map((x) => <div key={x.ini} style={{ display:"flex", alignItems:"center", gap:12, background:"#fff", border:"1px solid " + C.bd, borderRadius:10, padding:"10px 12px", marginBottom:8 }}><span style={{ width:10, height:26, borderRadius:3, background:FASE_COR[x.f].dot }}/><b style={{ flex:1, fontSize:14 }}>{FASES[x.f]}</b><span style={{ fontSize:13, color:C.sub }}>sem. {x.ini} a {x.fim}</span></div>)}<p style={{ margin:"4px 0 18px", fontSize:13, color:C.sub }}>Cada fase termina com uma semana mais leve.</p></div>}
+        <Rot>Fases que o app monta</Rot>{fases.map((x) => <div key={x.ini} style={{ display:"flex", alignItems:"center", gap:12, background:"#fff", border:"1px solid " + C.bd, borderRadius:10, padding:"10px 12px", marginBottom:8 }}><span style={{ width:10, height:26, borderRadius:3, background:FASE_COR[x.f].dot }}/><b style={{ flex:1, fontSize:14 }}>{FASES[x.f]}</b><span style={{ fontSize:13, color:C.sub }}>sem. {x.ini} a {x.fim}</span></div>)}<p style={{ margin:"4px 0 18px", fontSize:13, color:C.sub }}>Cada fase termina com uma semana mais leve.</p></div>}</div>}
 
-      {passo === 4 && <div><T t="Como a carga evolui?" s={"Sugestão para " + obj.nome + ": " + MODELOS[obj.mod].nome.toLowerCase() + "."}/>
+      {passo === 4 && <div><T t="Como a carga evolui?" s={"Sugestão para " + (longo ? "o ciclo 1" : CI ? "este ciclo" : obj.nome) + ": " + MODELOS[sugMod].nome.toLowerCase() + "."}/>
         {Object.keys(MODELOS).map((k) => { const on = f.modelo === k; return <button key={k} type="button" aria-pressed={on} onClick={() => set({ modelo:k, ritmo: k === "mis" ? "sessao" : "semana" })} style={{ width:"100%", textAlign:"left", display:"flex", alignItems:"center", gap:14, border:"2px solid " + (on ? C.btn : C.bd), background: on ? C.forcaBg : "#fff", borderRadius:14, padding:"12px 14px", marginBottom:10, fontFamily:"inherit", color:C.tx, cursor:"pointer" }}><span style={{ flex:1, minWidth:0 }}><b style={{ display:"block", fontSize:16 }}>{MODELOS[k].nome}</b><span style={{ display:"block", fontSize:13, lineHeight:1.4, color:C.sub, marginTop:3 }}>{MODELOS[k].desc}</span></span><Curva mod={k}/></button>; })}
         <div style={{ display:"flex", gap:18, fontSize:13, color:C.sub, margin:"4px 0 18px" }}><span style={{ display:"flex", alignItems:"center", gap:6 }}><span style={{ width:18, height:3, background:"#FF5603" }}/>Intensidade</span><span style={{ display:"flex", alignItems:"center", gap:6 }}><span style={{ width:18, borderTop:"2px dashed #94a3b8" }}/>Volume</span></div>
         {f.modelo !== "lin" && temF && <Grupo t="Na força, a variação acontece" cols={2} ops={[["semana","Por semana"],["sessao","Por sessão"]]} v={f.ritmo} set={(v) => set({ ritmo:v })}/>}
@@ -505,14 +581,24 @@
         <Caixa style={{ marginTop:12, fontSize:14, lineHeight:1.5 }}><b>{[temF ? nF + " de força" : "", temA ? nA + " de aeróbio" : ""].filter(Boolean).join(" e ")} por semana</b><br/><span style={{ color:C.sub }}>{!pode ? "Marque pelo menos um dia de cada." : dias.includes("FA") ? "No dia com os dois, a força vem primeiro e o aeróbio tem até 25 min na esteira, bike, elíptico ou caminhada." : "Força e aeróbio em dias separados."}</span></Caixa>
         {temF && nF > 1 && <Grupo t="Divisão da força" ops={divs.map((d) => [d.id, d.nome])} v={div.id} set={(v) => set({ div:v })}/>}</div>}
 
-      {passo === 6 && previa && <div><T t="Confira o plano" s={obj.nome + ", " + f.sem + " semanas, " + MODELOS[f.modelo].nome.toLowerCase() + "."}/>
-        <div style={{ marginBottom:14 }}><Rot>Nome do plano</Rot><input aria-label="Nome do plano" value={f.titulo} onChange={(e) => set({ titulo:e.target.value })} placeholder={previa.titulo} maxLength={60} style={{ width:"100%", minHeight:46, border:"1.5px solid #cbd5e1", borderRadius:11, padding:"0 12px", fontSize:15, background:"#fff" }}/></div>
+      {passo === 6 && previa && <div><T t="Confira o plano" s={longo ? "Ciclo 1 de " + (ciclos.length - 1) + ": " + ciclos[0].nome + ", " + N1 + " semanas, " + MODELOS[f.modelo].nome.toLowerCase() + ". Os próximos ficam em linhas gerais." : obj.nome + ", " + N1 + " semanas, " + MODELOS[f.modelo].nome.toLowerCase() + "."}/>
+        <div style={{ marginBottom:14 }}><Rot>Nome do plano</Rot><input aria-label="Nome do plano" value={f.titulo} onChange={(e) => set({ titulo:e.target.value })} placeholder={longo ? obj.nome + ", plano de " + ({ 26:6, 39:9, 52:12 })[f.meses] + " meses" : previa.titulo} maxLength={60} style={{ width:"100%", minHeight:46, border:"1.5px solid #cbd5e1", borderRadius:11, padding:"0 12px", fontSize:15, background:"#fff" }}/></div>
         <Resumo plano={previa}/>
         {erro && <p role="alert" style={{ color:"#b91c1c", fontSize:14, fontWeight:700 }}>{erro}</p>}</div>}
 
-      <div style={{ position:"sticky", bottom:52, background:"#f8fafc", padding:"10px 0 12px", display:"flex", gap:10, zIndex:5 }}>{passo > 1 && <Botao sec onClick={() => ir(passo - 1)}>Voltar</Botao>}<Botao disabled={!pode || salvando} onClick={() => passo === 6 ? salvar() : ir(passo + 1)}>{passo === 6 ? (salvando ? "Salvando..." : "Salvar plano") : "Continuar"}</Botao></div>
+      <div style={{ position:"sticky", bottom:52, background:"#f8fafc", padding:"10px 0 12px", display:"flex", gap:10, zIndex:5 }}>{passo > (CI ? 2 : 1) && <Botao sec onClick={() => ir(passo - 1)}>Voltar</Botao>}<Botao disabled={!pode || salvando} onClick={() => passo === 6 ? salvar() : ir(passo + 1)}>{passo === 6 ? (salvando ? "Salvando..." : "Salvar plano") : "Continuar"}</Botao></div>
     </div>;
   };
+
+  const COR_CICLO = ["#FB8A4C","#C84300","#7C2D12","#B45309","#94A3B8"];
+  const corCiclo = (c, i) => c.transicao ? "#94A3B8" : COR_CICLO[i % 4];
+  const Faixa = ({ ciclos, marca }) => { const tot = ciclos.reduce((a, c) => a + c.sem + somaPausa(c), 0); return <div style={{ position:"relative", paddingTop: marca != null ? 14 : 0 }}>{marca != null && <span aria-hidden="true" style={{ position:"absolute", top:0, left:Math.min(99, Math.max(1, (marca + 0.5) / tot * 100)) + "%", transform:"translateX(-6px)", borderLeft:"6px solid transparent", borderRight:"6px solid transparent", borderTop:"8px solid " + C.tx }}/>}<div style={{ display:"flex", gap:3 }}>{ciclos.map((c, i) => <div key={c.id} style={{ flex:c.sem + somaPausa(c), height:14, borderRadius:4, background:corCiclo(c, i) }}/>)}</div></div>; };
+  const PassoLongo = ({ f, set, ciclos }) => { const ln = linhaDoAno(ciclos), tot = ln[ln.length - 1].fim + 1; const muda = (i, v) => { const c = ciclos[i], s = Math.max(c.transicao ? 1 : 8, Math.min(c.transicao ? 6 : 24, c.sem + v)); set({ ciclos:ciclos.map((x, k) => k === i ? { ...x, sem:s } : x) }); };
+    return <div><Grupo t="Quanto tempo" cols={3} ops={[[26,"6 meses"],[39,"9 meses"],[52,"12 meses"]]} v={f.meses} set={(v) => set({ meses:v, ciclos:null })}/>
+      <Caixa><div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10, fontSize:14 }}><label htmlFor="lvp-ini2" style={{ color:C.sub }}>Começa em</label><input id="lvp-ini2" type="date" value={f.inicio} onChange={(e) => set({ inicio:e.target.value })} style={{ minHeight:40, border:"1.5px solid #cbd5e1", borderRadius:9, padding:"0 8px", fontSize:15, fontWeight:700, background:"#fff" }}/></div><div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:10 }}><b style={{ fontSize:17 }}>{tot} semanas</b>{f.inicio && <span style={{ fontSize:13, color:C.sub }}>até {br(maisDias(f.inicio, tot * 7 - 1))}</span>}</div><Faixa ciclos={ciclos}/></Caixa>
+      {ciclos.map((c, i) => <div key={c.id} style={{ display:"flex", alignItems:"center", gap:10, background:"#fff", border:"1px solid " + C.bd, borderRadius:14, padding:"12px 14px", marginBottom:8 }}><span style={{ width:10, alignSelf:"stretch", borderRadius:3, background:corCiclo(c, i) }}/><div style={{ flex:1, minWidth:0 }}><div style={{ fontSize:15, fontWeight:800 }}>{c.transicao ? "" : (i + 1) + ". "}{c.nome}</div><div style={{ fontSize:13, lineHeight:1.4, color:C.sub }}>{c.transicao ? "Leve, com reavaliação geral" : MODELOS[c.modelo].nome}{f.inicio && <span><br/>{br(maisDias(f.inicio, ln[i].ini * 7)).slice(0, 5)} a {br(maisDias(f.inicio, ln[i].fim * 7 + 6)).slice(0, 5)}</span>}</div></div><button type="button" aria-label={"Menos uma semana em " + c.nome} onClick={() => muda(i, -1)} style={bt}>−</button><b style={{ minWidth:24, textAlign:"center", fontSize:16 }}>{c.sem}</b><button type="button" aria-label={"Mais uma semana em " + c.nome} onClick={() => muda(i, 1)} style={bt}>+</button>
+        {!c.transicao && i > 0 && <button type="button" aria-label={"Antecipar " + c.nome} onClick={() => { const n = [...ciclos]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; set({ ciclos:n, ...(i === 1 ? { modelo:n[0].modelo, tipos:n[0].tipos, ritmo: n[0].modelo === "mis" ? "sessao" : "semana" } : {}) }); }} style={{ ...bt, width:36, fontSize:15 }}>↑</button>}</div>)}
+      <p style={{ margin:"4px 0 18px", fontSize:13, lineHeight:1.45, color:C.sub }}>Só o primeiro ciclo é montado agora, com exercícios e séries. Os outros ficam em linhas gerais. A seta muda a ordem.</p></div>; };
 
   const somaAer = (plano) => { const A = plano.aerobio; if (!A) return null; const ws = plano.periodizacao.calendario.map((s) => s.w); const soNado = A.sessoes.every((x) => x.mod === "natacao"); const v = ws.map((w) => (A.semanas[w] || []).reduce((a, x) => a + (soNado || x.un !== "m" ? total(x) : 0), 0)); return { v:v.map(Math.round), un: soNado ? "metros" : "minutos", misto: !soNado && A.sessoes.some((x) => x.mod === "natacao") }; };
   const Resumo = ({ plano, sel, onSel }) => { const P = plano.periodizacao, cal = P.calendario, temF = plano.freq > 0, sa = somaAer(plano), fases = blocosDeFase(cal); const tipos = (w) => ({ tipo: ((P.ajustesForca || {})[w] || {}).tipo });
@@ -540,7 +626,8 @@
 
   const VerPlano = ({ plano, students, setPrograms, programs, bibCustom, nav }) => {
     const P = plano.periodizacao, cal = P.calendario, N = cal.length;
-    const atual = (() => { const d = Math.floor((new Date(isoLocal(new Date()) + "T12:00:00") - new Date((plano.dataInicio || "2000-01-01") + "T12:00:00")) / 864e5); return Math.max(1, Math.min(N, Math.floor(d / 7) + 1)); })();
+    const iniW = (k) => maisDias(plano.dataInicio, deslocW(P.pausas, k) * 7), ano = P.anoId ? programs.find((x) => x.id === P.anoId) : null;
+    const atual = (() => { const hoje = isoLocal(new Date()); for (let k = N; k > 1; k--) if (iniW(k) <= hoje) return k; return 1; })();
     const [w, setW] = useState(atual), [aba, setAba] = useState("semana"), [ed, setEd] = useState(null), [msg, setMsg] = useState(""), [adF, setAdF] = useState(false);
     const al = students.find((s) => s.id === plano.studentId), bib = indexar(bibCustom), s = cal[w - 1], b = (plano.blocosConfig || []).find((x) => x.key === "b" + w), tipoF = b ? b.tipo : s.tipo;
     const grava = async (novo) => { const lista = D.LS.get("longevus_programs", programs).map((p) => p.id === novo.id ? novo : p); setPrograms(lista); D.LS.set("longevus_programs", lista); setMsg("Salvando..."); const ok = await D.ProgDB.save(novo); setMsg(ok ? "Salvo." : "Não consegui salvar agora. Confira a internet e tente de novo."); };
@@ -551,12 +638,12 @@
     const remover = async () => { if (!window.confirm("Remover este plano?")) return; const ok = await D.ProgDB.remove(plano.id); if (!ok) return setMsg("Não consegui remover agora. Tente de novo."); const l = D.LS.get("longevus_programs", programs).filter((p) => p.id !== plano.id); setPrograms(l); D.LS.set("longevus_programs", l); nav("lista"); };
     const seta = (d, t, lim) => <button type="button" aria-label={t} disabled={lim} onClick={() => { setW(w + d); setEd(null); }} style={{ ...bt, opacity: lim ? 0.4 : 1 }}>{d < 0 ? "‹" : "›"}</button>;
     return <div>
-      <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12 }}><button type="button" aria-label="Voltar" onClick={() => nav("lista")} style={{ width:44, height:44, border:"none", borderRadius:10, background:"#f1f5f9", color:"#334155", fontSize:22, fontWeight:700, cursor:"pointer" }}>‹</button><div style={{ flex:1, minWidth:0 }}><h1 style={{ margin:0, fontSize:18, lineHeight:1.2 }}>{plano.titulo}</h1><div style={{ fontSize:13, color:C.sub }}>{(al && al.name) || "Aluno"}, {MODELOS[P.modelo].nome.toLowerCase()}, {br(plano.dataInicio)} a {br(maisDias(plano.dataInicio, N * 7 - 1))}</div></div></div>
+      <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12 }}><button type="button" aria-label="Voltar" onClick={() => ano ? nav("ver", { id:ano.id }) : nav("lista")} style={{ width:44, height:44, border:"none", borderRadius:10, background:"#f1f5f9", color:"#334155", fontSize:22, fontWeight:700, cursor:"pointer" }}>‹</button><div style={{ flex:1, minWidth:0 }}><h1 style={{ margin:0, fontSize:18, lineHeight:1.2 }}>{plano.titulo}</h1><div style={{ fontSize:13, color:C.sub }}>{(al && al.name) || "Aluno"}, {MODELOS[P.modelo].nome.toLowerCase()}, {br(iniW(1))} a {br(maisDias(iniW(N), 6))}</div></div></div>
       <div style={{ background:"#F1F5F9", borderRadius:10, padding:"9px 12px", fontSize:13, color:"#334155", marginBottom:12 }}>Plano de teste: só você vê. Não aparece no app do aluno nem no painel oficial.</div>
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:14 }}>{[["semana","Semana"],["plano","Plano todo"]].map(([id, n]) => <Chip key={id} on={aba === id} onClick={() => setAba(id)}>{n}</Chip>)}</div>
       {msg && <p role="status" style={{ margin:"0 0 12px", fontSize:13, fontWeight:700, color: msg.startsWith("Não") ? "#b91c1c" : "#166534" }}>{msg}</p>}
-      {aba === "plano" ? <div><p style={{ margin:"0 0 10px", fontSize:13, color:C.sub }}>Toque em uma barra para abrir a semana.</p><Resumo plano={plano} sel={w} onSel={(x) => { setW(x); setAba("semana"); setEd(null); }}/><button type="button" onClick={remover} style={{ width:"100%", minHeight:48, marginTop:8, borderRadius:12, border:"1.5px solid #fecaca", background:"#fff", color:"#b91c1c", fontFamily:"inherit", fontSize:14, fontWeight:700, cursor:"pointer" }}>Remover plano</button></div> : <div>
-        <Caixa><div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>{seta(-1, "Semana anterior", w <= 1)}<div style={{ textAlign:"center" }}><div style={{ fontSize:19, fontWeight:800 }}>Semana {w} de {N}</div><div style={{ fontSize:13, color:C.sub }}>{br(maisDias(plano.dataInicio, (w - 1) * 7)).slice(0, 5)} a {br(maisDias(plano.dataInicio, w * 7 - 1)).slice(0, 5)}</div></div>{seta(1, "Próxima semana", w >= N)}</div>
+      {aba === "plano" ? <div><p style={{ margin:"0 0 10px", fontSize:13, color:C.sub }}>Toque em uma barra para abrir a semana.</p><Resumo plano={plano} sel={w} onSel={(x) => { setW(x); setAba("semana"); setEd(null); }}/>{!ano && <button type="button" onClick={remover} style={{ width:"100%", minHeight:48, marginTop:8, borderRadius:12, border:"1.5px solid #fecaca", background:"#fff", color:"#b91c1c", fontFamily:"inherit", fontSize:14, fontWeight:700, cursor:"pointer" }}>Remover plano</button>}</div> : <div>
+        <Caixa><div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>{seta(-1, "Semana anterior", w <= 1)}<div style={{ textAlign:"center" }}><div style={{ fontSize:19, fontWeight:800 }}>Semana {w} de {N}</div><div style={{ fontSize:13, color:C.sub }}>{br(iniW(w)).slice(0, 5)} a {br(maisDias(iniW(w), 6)).slice(0, 5)}{(P.pausas || []).some((x) => x.depois === w - 1) ? ", volta da pausa" : ""}</div></div>{seta(1, "Próxima semana", w >= N)}</div>
           <div style={{ display:"flex", gap:8, justifyContent:"center", flexWrap:"wrap", marginTop:10, fontSize:13, fontWeight:700 }}><span style={{ background:FASE_COR[s.f].bg, color:FASE_COR[s.f].texto, borderRadius:8, padding:"6px 10px" }}>{FASES[s.f]}</span><span style={{ background: tipoF === "forte" ? C.tx : tipoF === "leve" ? "#dcfce7" : "#f1f5f9", color: tipoF === "forte" ? "#fff" : tipoF === "leve" ? "#166534" : "#334155", borderRadius:8, padding:"6px 10px" }}>Semana {TIPO_NOME[tipoF].toLowerCase()}</span></div></Caixa>
         {linhas.filter((l) => l.k || l.a.length).map((l, n) => <div key={n}>
           {l.k && (() => { const t = ((plano.prescricao || {})["b" + w] || {})[l.k] || { principal:[] }; return <Caixa style={{ paddingBottom:6 }}><div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", gap:8 }}><h2 style={{ margin:0, fontSize:16, color:C.forca }}>{nomeT(l.k)}</h2><span style={{ fontSize:13, color:C.sub }}>{l.i === null ? "sem dia" : DIAS_L[l.i]}</span></div>{(t.principal || []).map((it, k) => <div key={k} style={{ display:"flex", alignItems:"center", gap:10, padding:"9px 0", borderBottom:"1px solid #f1f5f9" }}><div style={{ flex:1, minWidth:0 }}><div style={{ fontSize:14, fontWeight:700 }}>{nomeEx(it.exId)}</div><div style={{ fontSize:12, color:C.sub }}>descanso {it.descanso}{it.metodo ? ", método " + it.metodo : ""}</div></div><b style={{ fontSize:14, whiteSpace:"nowrap" }}>{it.series} × {it.reps}</b></div>)}{!(t.principal || []).length && <p style={{ fontSize:13, color:C.sub }}>Sem exercícios neste treino.</p>}<p style={{ margin:"9px 0", fontSize:13, color:C.sub }}>Mais {(t.inicial || []).length} de aquecimento e {(t.final || []).length} de alongamento.</p></Caixa>; })()}
@@ -567,12 +654,74 @@
       </div>}
     </div>;
   };
+  // Ciclos detalhados ficam dentro do plano do ano, sem repetir na lista.
+  const naLista = (p, todos) => !(p && p.periodizacao && p.periodizacao.anoId && todos.some((x) => x.id === p.periodizacao.anoId));
+
+  const FimDeCiclo = ({ ano, i, assessments, programs, onMontar, onFechar, inicioDe }) => {
+    const A = ano.anual, ant = A.ciclos[i - 1], prox = A.ciclos[i], [op, setOp] = useState("seguir"), [obj, setObj] = useState(prox.objetivo);
+    const avs = (assessments || []).filter((a) => a.studentId === ano.studentId && a.date).sort((a, b) => a.date.localeCompare(b.date));
+    const ini = inicioDe(i - 1), antes = avs.filter((a) => a.date <= maisDias(ini, 21)).pop(), depois = avs.filter((a) => a.date > maisDias(ini, 21)).pop();
+    const linhas = antes && depois ? MEDIDAS.map(([k, n, un, s]) => { const a = parseFloat((antes.physical || {})[k]), b = parseFloat((depois.physical || {})[k]); return isNaN(a) || isNaN(b) ? null : { n, un, a, b, bom:(b - a) * s > 0, igual:a === b }; }).filter(Boolean) : [];
+    const num = (v) => String(v).replace(".", ",");
+    const ops = [["seguir","Seguir o planejado", prox.nome + ", " + prox.sem + " semanas. Começa do nível em que o ciclo anterior terminou."]];
+    if (!prox.transicao) ops.push(["repetir","Repetir a base","Mais 8 semanas de " + ant.nome.toLowerCase() + ", com exercícios novos. Para quem faltou muito ou ainda sente dor. As 8 semanas saem dos próximos ciclos."], ["mudar","Mudar o objetivo","Escolher outro objetivo para este ciclo."]);
+    return <div><Caixa><h2 style={{ margin:"0 0 4px", fontSize:16 }}>O que mudou no ciclo {i}</h2>
+      {linhas.length ? <div>{linhas.map((l) => <div key={l.n} style={{ display:"flex", alignItems:"center", gap:8, padding:"9px 0", borderBottom:"1px solid #f1f5f9", fontSize:14 }}><span style={{ flex:1, color:C.sub }}>{l.n}</span><span style={{ color:C.sub }}>{num(l.a)}</span><span aria-label="para">→</span><b style={{ minWidth:74, textAlign:"right" }}>{num(l.b)} {l.un}</b><span style={{ width:62, textAlign:"right", fontSize:12, fontWeight:700, color: l.igual ? C.sub : l.bom ? "#166534" : "#92400e" }}>{l.igual ? "igual" : l.bom ? "melhorou" : "atenção"}</span></div>)}<p style={{ margin:"8px 0 0", fontSize:12.5, color:C.sub }}>Avaliações de {br(antes.date)} e {br(depois.date)}.</p></div>
+        : <p style={{ margin:0, fontSize:14, lineHeight:1.5, color:C.sub }}>{avs.length ? "Falta a avaliação do fim do ciclo. Você pode montar mesmo assim, mas o ideal é reavaliar antes." : "Este aluno ainda não tem avaliação. Com uma no início e outra no fim, a comparação aparece aqui."}</p>}
+      <p style={{ margin:"8px 0 0", fontSize:12.5, lineHeight:1.45, color:C.sub }}>Treinos feitos e cargas vão entrar aqui quando as telas do aluno estiverem prontas.</p></Caixa>
+      <Rot>Como seguir</Rot>{ops.map(([id, n, d]) => { const on = op === id; return <button key={id} type="button" aria-pressed={on} onClick={() => setOp(id)} style={{ width:"100%", textAlign:"left", border:"2px solid " + (on ? C.btn : C.bd), background: on ? C.forcaBg : "#fff", borderRadius:14, padding:"12px 14px", marginBottom:9, fontFamily:"inherit", color:C.tx, cursor:"pointer" }}><b style={{ fontSize:15 }}>{n}</b><span style={{ display:"block", fontSize:13, lineHeight:1.45, color:C.sub, marginTop:3 }}>{d}</span></button>; })}
+      {op === "mudar" && <Grupo t="Novo objetivo" cols={2} ops={OBJETIVOS.filter((o) => o.id !== "clin").map((o) => [o.id, o.nome])} v={obj} set={setObj}/>}
+      <div style={{ display:"flex", gap:10, marginTop:6 }}><Botao sec onClick={onFechar}>Voltar</Botao><Botao onClick={() => onMontar(op, obj)}>Montar este ciclo</Botao></div></div>;
+  };
+
+  const VerAno = ({ ano, students, assessments, programs, setPrograms, bibCustom, nav }) => {
+    const A = ano.anual, ciclos = A.ciclos, ln = linhaDoAno(ciclos), tot = ln[ln.length - 1].fim + 1, al = students.find((s) => s.id === ano.studentId);
+    const [tela, setTela] = useState(null), [msg, setMsg] = useState(""), [ocup, setOcup] = useState(false), [pz, setPz] = useState({ data:"", n:2, manter:true });
+    const dias = Math.floor((new Date(isoLocal(new Date()) + "T12:00:00") - new Date(A.inicio + "T12:00:00")) / 864e5), semHoje = Math.max(0, Math.min(tot - 1, Math.floor(dias / 7))), comecou = dias >= 0;
+    const inicioDe = (i) => maisDias(A.inicio, ln[i].ini * 7), fimDe = (i) => maisDias(A.inicio, ln[i].fim * 7 + 6);
+    const iAtual = Math.max(0, ln.findIndex((l) => semHoje <= l.fim)), plAtual = programs.find((p) => p.id === ciclos[iAtual].planoId), prox = ciclos.findIndex((c) => !c.planoId);
+    const faltam = ln[iAtual].fim - semHoje;
+    const gravar = async (itens, ok) => { setOcup(true); setMsg("Salvando..."); let bem = true; for (const x of itens) if (bem) bem = await D.ProgDB.save(x); setOcup(false); if (!bem) { setMsg("Não consegui salvar agora. Confira a internet e tente de novo."); return false; } guardar(setPrograms, programs, itens); setMsg(ok); return true; };
+    const montar = (op, obj) => {
+      const i = prox, ant = programs.find((p) => p.id === ciclos[i - 1].planoId); let cs = ciclos.map((c) => ({ ...c })), c = cs[i], P0 = ant ? ant.periodizacao : null;
+      if (op === "repetir") { let tira = 8; const novo = { ...cs[i - 1], id:"r" + Date.now(), nome:ciclos[i - 1].nome + ", reforço", sem:8, pausas:[], planoId:null }; for (let k = i; k < cs.length && tira > 0; k++) { const t = Math.min(tira, Math.max(0, cs[k].sem - (cs[k].transicao ? 1 : 8))); cs[k].sem -= t; tira -= t; } cs.splice(i, 0, novo); c = novo; }
+      if (op === "mudar") { const o = OBJETIVOS.find((x) => x.id === obj); c = cs[i] = { ...c, objetivo:obj, modelo:o.mod, tipos:o.tipos, nome:o.nome, nomeAluno:o.nome, fraseAluno:"Nova etapa do seu plano." }; }
+      const h = ant ? herdar(ant) : {}; if (op === "repetir") h.continua = false;
+      const base = P0 ? { sid:ano.studentId, nivel:P0.nivel, freq:P0.dias.filter(Boolean).length, equip:P0.equip, comp:P0.componentes, enfase:P0.enfase, metodos:P0.metodos, dias:[...P0.dias], div:P0.divisao, aer: ant.aerobio ? [...new Set(ant.aerobio.sessoes.map((x) => x.mod))] : ["caminhada"], modDia: ant.aerobio ? Object.fromEntries(ant.aerobio.sessoes.map((x) => [x.dia, x.mod])) : {}, corre:P0.corre, ondeCorre:P0.ondeCorre, ritmoCorrida:P0.ritmoCorrida, nadaHoje:P0.nadaHoje, piscina:P0.piscina, estilos:P0.estilos, acessorios:P0.acessorios, patologiaId:P0.patologiaId || "" } : { sid:ano.studentId };
+      const t = linhaDoAno(cs)[i];
+      nav("novo", { studentId:ano.studentId, cicloDe:{ ano, i, ciclos:cs, nome:c.nome, sugestao:c.modelo, transicao:!!c.transicao, base:{ ...base, ...h, objetivo:c.objetivo, tipos:c.tipos, modelo:c.modelo, ritmo: c.modelo === "mis" ? "sessao" : "semana", sem:c.sem, inicio:maisDias(A.inicio, t.ini * 7) } } });
+    };
+    const pausar = async () => {
+      const k = Math.floor((new Date(pz.data + "T12:00:00") - new Date(A.inicio + "T12:00:00")) / 6048e5), i = ln.findIndex((l) => k >= l.ini && k <= l.fim); if (!pz.data || i < 0) return setMsg("Não achei essa data dentro do plano. Escolha outra.");
+      if (k < (comecou ? semHoje : 0)) return setMsg("Não dá para marcar pausa numa semana que já passou.");
+      const pl = programs.find((p) => p.id === ciclos[i].planoId); let depois = 0; if (pl) for (let w = 1; w <= ciclos[i].sem; w++) if (deslocW(ciclos[i].pausas, w) < k - ln[i].ini) depois = w;
+      const r = pausarAno(A, pl, i, depois, pz.n, pz.manter), novoAno = { ...ano, anual:r.ano, semanas:linhaDoAno(r.ano.ciclos).pop().fim + 1 };
+      const l2 = linhaDoAno(r.ano.ciclos), outros = r.ano.ciclos.map((c, j) => { const x = j !== i && c.planoId && programs.find((p) => p.id === c.planoId); const d = maisDias(A.inicio, l2[j].ini * 7); return x && x.dataInicio !== d ? { ...x, dataInicio:d } : null; }).filter(Boolean);
+      const fim = br(maisDias(A.inicio, l2[l2.length - 1].fim * 7 + 6)); if (await gravar([...(r.plano && pl ? [r.plano] : []), ...outros, novoAno], "Pausa marcada. O plano termina em " + fim + "." + (pz.manter && r.sobrou ? " Não coube tudo: a data final andou " + r.sobrou + " semanas." : ""))) setTela(null);
+    };
+    const remover = async () => { if (!window.confirm("Remover o plano inteiro, com todos os ciclos?")) return; const ids = [...ciclos.map((c) => c.planoId).filter(Boolean), ano.id]; for (const id of ids) if (!(await D.ProgDB.remove(id))) return setMsg("Não consegui remover agora. Tente de novo."); guardar(setPrograms, programs, [], ids); nav("lista"); };
+    const cab = (t, s, v) => <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12 }}><button type="button" aria-label="Voltar" onClick={v} style={{ width:44, height:44, border:"none", borderRadius:10, background:"#f1f5f9", color:"#334155", fontSize:22, fontWeight:700, cursor:"pointer" }}>‹</button><div style={{ flex:1, minWidth:0 }}><h1 style={{ margin:0, fontSize:18, lineHeight:1.2 }}>{t}</h1><div style={{ fontSize:13, color:C.sub }}>{s}</div></div></div>;
+    const aviso = msg && <p role="status" style={{ margin:"0 0 12px", fontSize:13, fontWeight:700, color: msg.startsWith("Não") ? "#b91c1c" : "#166534" }}>{msg}</p>;
+    if (tela === "ciclo") return <div>{cab("Próximo ciclo", ((al && al.name) || "Aluno") + ", depois do ciclo " + prox, () => setTela(null))}<FimDeCiclo ano={ano} i={prox} assessments={assessments} programs={programs} inicioDe={inicioDe} onFechar={() => setTela(null)} onMontar={montar}/></div>;
+    if (tela === "pausa") return <div>{cab("Marcar pausa", "Viagem, doença ou férias", () => { setTela(null); setMsg(""); })}{aviso}<Caixa><label htmlFor="lvp-pz" style={{ display:"block", fontSize:13, fontWeight:700, color:C.sub, marginBottom:8 }}>Primeiro dia parado</label><input id="lvp-pz" type="date" value={pz.data} onChange={(e) => setPz({ ...pz, data:e.target.value })} style={{ width:"100%", minHeight:48, border:"1.5px solid #cbd5e1", borderRadius:11, padding:"0 12px", fontSize:16, fontWeight:700, background:"#fff", marginBottom:8 }}/><Passinho rot="Quantas semanas" v={pz.n} set={(v) => setPz({ ...pz, n:v })} min={1} max={8} passo={1} un="sem."/></Caixa>
+      <Grupo t="E a data final?" cols={2} ops={[[true,"Manter"],[false,"Empurrar"]]} v={pz.manter} set={(v) => setPz({ ...pz, manter:v })}/><p style={{ margin:"-6px 0 16px", fontSize:13, lineHeight:1.45, color:C.sub }}>{pz.manter ? "O ciclo fica mais curto. Saem semanas normais; as fortes e as leves continuam." : "Tudo depois da pausa anda " + pz.n + (pz.n > 1 ? " semanas" : " semana") + "."} A pausa conta a semana inteira, e com 2 semanas ou mais a volta é leve.</p><div style={{ display:"flex", gap:10 }}><Botao sec onClick={() => { setTela(null); setMsg(""); }}>Cancelar</Botao><Botao disabled={!pz.data || ocup} onClick={pausar}>{ocup ? "Salvando..." : "Marcar pausa"}</Botao></div></div>;
+    return <div>{cab(ano.titulo, ((al && al.name) || "Aluno") + ", " + br(A.inicio) + " a " + br(fimDe(ciclos.length - 1)), () => nav("lista"))}
+      <div style={{ background:"#F1F5F9", borderRadius:10, padding:"9px 12px", fontSize:13, color:"#334155", marginBottom:12 }}>Plano de teste: só você vê. Não aparece no app do aluno nem no painel oficial.</div>{aviso}
+      <Caixa><div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:8 }}><b style={{ fontSize:17 }}>{comecou ? "Semana " + (semHoje + 1) + " de " + tot : "Começa em " + br(A.inicio)}</b><span style={{ fontSize:13, color:C.sub }}>{comecou ? ciclos[iAtual].nome : tot + " semanas"}</span></div><Faixa ciclos={ciclos} marca={comecou ? semHoje : null}/></Caixa>
+      {comecou && prox > 0 && prox === iAtual + 1 && faltam <= 2 && <div style={{ background:"#fef3c7", color:"#78350f", borderRadius:12, padding:"11px 14px", fontSize:14, lineHeight:1.45, marginBottom:12 }}><b>Hora de reavaliar.</b> {faltam === 0 ? "Esta é a última semana do ciclo." : "O ciclo termina em " + faltam + (faltam > 1 ? " semanas." : " semana.")} Faça a avaliação e monte o próximo.</div>}
+      {ciclos.map((c, i) => { const det = !!c.planoId, at = comecou && i === iAtual, pas = somaPausa(c); return <button key={c.id} type="button" disabled={!det && i !== prox} onClick={() => det ? nav("ver", { id:c.planoId }) : setTela("ciclo")} style={{ width:"100%", display:"flex", gap:12, textAlign:"left", background:"#fff", border:"1px solid " + C.bd, borderRadius:14, padding:"12px 14px", marginBottom:9, fontFamily:"inherit", color:C.tx, cursor: det || i === prox ? "pointer" : "default" }}><span style={{ width:10, borderRadius:3, background:corCiclo(c, i), flexShrink:0 }}/><span style={{ flex:1, minWidth:0 }}><span style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", gap:8 }}><b style={{ fontSize:15 }}>{c.transicao ? "" : (i + 1) + ". "}{c.nome}</b><span style={{ background: at ? C.tx : det ? "#dcfce7" : "#f1f5f9", color: at ? "#fff" : det ? "#166534" : "#334155", borderRadius:7, padding:"4px 9px", fontSize:12, fontWeight:700, whiteSpace:"nowrap" }}>{at ? "Em andamento" : comecou && ln[i].fim < semHoje ? "Concluído" : det ? "Montado" : "Linhas gerais"}</span></span><span style={{ display:"block", fontSize:13, lineHeight:1.45, color:C.sub, marginTop:3 }}>{br(inicioDe(i)).slice(0, 5)} a {br(fimDe(i)).slice(0, 5)}, {c.sem} semanas{pas ? " e " + pas + " de pausa" : ""}</span><span style={{ display:"block", fontSize:13, fontWeight:700, color: det || i === prox ? C.forca : C.sub, marginTop:2 }}>{det ? "Abrir o ciclo" : i === prox ? "Reavaliar e montar" : "Será montado depois do anterior"}</span></span></button>; })}
+      <div style={{ display:"flex", gap:10, marginTop:12 }}><Botao sec onClick={() => { setMsg(""); setPz({ ...pz, data: pz.data || isoLocal(new Date()) < A.inicio ? A.inicio : isoLocal(new Date()) }); setTela("pausa"); }}>Marcar pausa</Botao></div>
+      <div style={{ marginTop:16 }}><Grupo t="Mostrar o ano no app do aluno" cols={2} ops={[[true,"Mostrar"],[false,"Esconder"]]} v={A.alunoVe !== false} set={(v) => gravar([{ ...ano, anual:{ ...A, alunoVe:v } }], "Salvo.")}/><p style={{ margin:"-8px 0 14px", fontSize:12.5, color:C.sub }}>Passa a valer quando as telas do aluno estiverem prontas.</p></div>
+      <button type="button" onClick={remover} style={{ width:"100%", minHeight:48, borderRadius:12, border:"1.5px solid #fecaca", background:"#fff", color:"#b91c1c", fontFamily:"inherit", fontSize:14, fontWeight:700, cursor:"pointer" }}>Remover plano</button></div>;
+  };
+
   // Decide a tela do programa: plano novo abre aqui; programa antigo (ou a edição de exercícios) abre na tela de sempre.
   const Ver = ({ Classico, classico, ...p }) => {
     const plano = p.programs.find((x) => x.id === p.programId);
+    if (plano && ehAno(plano)) return <VerAno key={plano.id} ano={plano} {...p}/>;
     if (plano && ehPlano(plano) && !classico) return <VerPlano key={plano.id} plano={plano} {...p}/>;
     const nav = plano && ehPlano(plano) ? (pg, o) => pg === "lista" && D.LS.get("longevus_programs", []).some((x) => x.id === plano.id) ? p.nav("ver", { id:plano.id }) : p.nav(pg, o) : p.nav;
     return <Classico {...p} nav={nav}/>;
   };
-  Object.assign(window.LVPeriodizacao, { iniciar, ehPlano, Assistente, VerPlano, Ver });
+  Object.assign(window.LVPeriodizacao, { iniciar, ehPlano, naLista, Assistente, VerPlano, Ver });
 })();
