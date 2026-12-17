@@ -28,7 +28,7 @@
       })();
       return () => { vivo = false; };
     }, [prof.id]);
-    if (prof.is_admin) return h("div", { style: cx }, h("div", { style: { fontWeight: 800, fontSize: 16 } }, "Módulos"), h("div", { style: { fontSize: 13, color: "#64748b", marginTop: 4 } }, "A sua conta de administrador tem tudo liberado."));
+    if (prof.is_admin) return h("div", { style: cx }, h("div", { style: { fontWeight: 800, fontSize: 16 } }, "Módulos"), h("div", { style: { fontSize: 13, color: "#64748b", marginTop: 4 } }, "Este é o seu cadastro de profissional. Ele tem tudo liberado."));
     if (!on) return h("div", { style: cx }, h("div", { style: { fontSize: 13, color: msg ? "#dc2626" : "#64748b" } }, msg ? msg.t : "Carregando módulos..."));
     const mudou = foto(on, slug) !== salvo;
     const igual = (l) => l.length === on.length && l.every((k) => on.includes(k));
