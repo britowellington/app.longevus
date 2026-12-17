@@ -6,6 +6,7 @@
   // Fotos do card "Treino de hoje": uma por dia, em rodízio. Para incluir outra, é só somar o arquivo na lista.
   const FOTOS_TREINO = ["foto-treino-hoje.jpg", "foto-treino-hoje-2.jpg", "foto-treino-hoje-3.jpg", "foto-treino-hoje-4.jpg"];
   window.LongevusFotoTreino = (d) => {
+    if (!LVMarca.dono) return null;
     const x = d || new Date();
     return FOTOS_TREINO[Math.floor(Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / 864e5) % FOTOS_TREINO.length];
   };
@@ -2642,7 +2643,7 @@
         const ultBio = comBio.length ? comBio[comBio.length - 1] : null;
         const ultFunc = (fontes.aval || []).filter((a) => a && a.date).sort((a, b) => String(a.date).localeCompare(String(b.date))).pop() || null;
         const aval = ultBio && (!ultFunc || String(ultBio.date) >= String(ultFunc.date)) ? { tipo: "bio", date: ultBio.date, base: (ultBio.relatorio && ultBio.relatorio.inicioJornada) || ultBio.date, gordura: antroNum(ultBio.bio.gordura), musculo: antroNum(ultBio.bio.mmePct) } : ultFunc ? { tipo: "funcional", date: ultFunc.date } : null;
-        const pesoDevido = !!(window.LongevusPeso && window.LongevusPeso.devido((fontes.aval && fontes.aval.pesosTodos) || [], studentData));
+        const pesoDevido = !!(LVMarca.tem("corpo") && window.LongevusPeso && window.LongevusPeso.devido((fontes.aval && fontes.aval.pesosTodos) || [], studentData));
         setInfo({ dia, feitos, extras, ck: ck || [], at: at || [], peso: eBase.peso, comp, temMeta: !!dia.meta, obj: prObjetivo(m), aval, pesoDevido });
       })();
       return () => {

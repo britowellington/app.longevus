@@ -448,7 +448,7 @@
     return h("div", { style: { position: "fixed", inset: 0, bottom: navAluno(), zIndex: 310, background: COR.fundo, overflowY: "auto", WebkitOverflowScrolling: "touch", color: COR.escuro } },
       h("div", { style: { background: COR.escuro, color: "#FBF8F4", padding: "calc(14px + env(safe-area-inset-top)) 18px 20px", borderRadius: "0 0 26px 26px" } },
         h(BotaoVoltar, { onClick: onFechar }),
-        h("div", { style: { position: "relative", marginTop: 14, height: 236, borderRadius: 16, overflow: "hidden", display: "grid", gridTemplateColumns: "1.25fr 1fr", gridTemplateRows: "115px 115px", gap: 6 } },
+        h("div", { style: { position: "relative", marginTop: 14, height: 236, borderRadius: 16, overflow: "hidden", display: LVMarca.dono ? "grid" : "none", gridTemplateColumns: "1.25fr 1fr", gridTemplateRows: "115px 115px", gap: 6 } },
           h("img", { src: "foto-sindicos-2.jpg", alt: LVMarca.a("O") + pers + " corrigindo o movimento de uma aluna", style: { gridRow: "1 / 3", width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 40%", display: "block" } }),
           h("img", { src: "foto-moradores-2.jpg", alt: "Aluno treinando com halteres", style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 30%", display: "block" } }),
           h("img", { src: "foto-moradores-1.jpg", alt: LVMarca.a("O") + pers + " com uma aluna no aparelho", style: { width: "100%", height: "100%", objectFit: "cover", objectPosition: "center 30%", display: "block" } }),
@@ -749,7 +749,7 @@
         cards.map(render)));
   };
   const Carrossel = (p) => {
-    const itens = useItens(p.ownerId);
+    const itens = LVMarca.itens(useItens(p.ownerId));
     const ctx = contexto(p);
     const [clube, setClube] = useState(false);
     const [detalhe, setDetalhe] = useState(null);
@@ -1361,11 +1361,11 @@
         h("span", { style: { width: 36, height: 36, borderRadius: 12, background: COR.escuro, color: "#FDBA74", fontWeight: 800, fontSize: 11.5, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, "MA"),
         h("span", { style: { flex: 1 } }, h("span", { style: { display: "block", fontSize: 14, fontWeight: 800, color: COR.escuro } }, "Adicionar a Mente Ativa à vitrine"), h("span", { style: { display: "block", fontSize: 12, color: COR.cinza } }, "Já vem preenchida. Você só confere e salva.")),
         h("span", { style: { color: "#B85C38", fontWeight: 800, fontSize: 13 } }, "+")) : null,
-      itens && !itens.some((x) => x.produto === "elo") ? h("button", { type: "button", onClick: () => setEditando({ ...ELO_MODELO }), style: { width: "100%", textAlign: "left", fontFamily: "inherit", cursor: "pointer", background: "#fff", border: "1.5px dashed #FDBA74", borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 11 } },
+      LVMarca.dono && itens && !itens.some((x) => x.produto === "elo") ? h("button", { type: "button", onClick: () => setEditando({ ...ELO_MODELO }), style: { width: "100%", textAlign: "left", fontFamily: "inherit", cursor: "pointer", background: "#fff", border: "1.5px dashed #FDBA74", borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 11 } },
         h("span", { style: { width: 36, height: 36, borderRadius: 12, background: COR.escuro, color: "#FDBA74", fontWeight: 800, fontSize: 11, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, "60+"),
         h("span", { style: { flex: 1 } }, h("span", { style: { display: "block", fontSize: 14, fontWeight: 800, color: COR.escuro } }, "Adicionar o Elo 60+ à vitrine"), h("span", { style: { display: "block", fontSize: 12, color: COR.cinza } }, "Já vem preenchido. Você só confere e salva.")),
         h("span", { style: { color: "#B85C38", fontWeight: 800, fontSize: 13 } }, "+")) : null,
-      itens && !itens.some((x) => x.produto === "achadinhos") ? h("button", { type: "button", onClick: () => setEditando({ ...ACHADINHOS_MODELO }), style: { width: "100%", textAlign: "left", fontFamily: "inherit", cursor: "pointer", background: "#fff", border: "1.5px dashed #FDBA74", borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 11 } },
+      LVMarca.dono && itens && !itens.some((x) => x.produto === "achadinhos") ? h("button", { type: "button", onClick: () => setEditando({ ...ACHADINHOS_MODELO }), style: { width: "100%", textAlign: "left", fontFamily: "inherit", cursor: "pointer", background: "#fff", border: "1.5px dashed #FDBA74", borderRadius: 14, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", gap: 11 } },
         h("img", { src: "achadinhos/card-achadinhos.jpg", alt: "", style: { width: 36, height: 36, borderRadius: 12, objectFit: "cover", flexShrink: 0 } }),
         h("span", { style: { flex: 1 } }, h("span", { style: { display: "block", fontSize: 14, fontWeight: 800, color: COR.escuro } }, "Adicionar os Achadinhos à vitrine"), h("span", { style: { display: "block", fontSize: 12, color: COR.cinza } }, "Entra por último no Para você e leva ao grupo.")),
         h("span", { style: { color: "#B85C38", fontWeight: 800, fontSize: 13 } }, "+")) : null,

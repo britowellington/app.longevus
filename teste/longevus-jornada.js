@@ -526,7 +526,8 @@
     const [dados, setDados] = useState(null);
     const [erro, setErro] = useState(false);
     const [ini, setIni] = useState(semanaPassada());
-    const [alim, setAlim] = useState(undefined);
+    const [alimBruto, setAlim] = useState(undefined);
+    const alim = alimBruto === undefined || LVMarca.tem("calorias") ? alimBruto : null;
     const [abertos, setAbertos] = useState({});
     const alterna = (k) => setAbertos((o) => ({ ...o, [k]: !o[k] }));
     const [tom, setTom] = useState("a");
@@ -641,7 +642,7 @@
         !t.musc.length && !t.cardios.length && h("div", { style: { fontSize: 12, color: "#94a3b8", marginTop: 8 } }, "Nenhum treino registrado nesta semana.")),
       cg && cg.mente && h(CaixaMente, { m: cg.mente, ini }),
       cg && cg.elo && h(CaixaElo, { e: cg.elo, ini, st, aberto: !!abertos.elo, onAbre: () => alterna("elo") }),
-      h(Caixa, null,
+      LVMarca.tem("calorias") && h(Caixa, null,
         h(Rot, null, "Alimentação"),
         !a ? h("div", { style: { fontSize: 12, color: "#94a3b8", marginTop: 6 } }, "Sem dados de alimentação para esta semana.") :
         h("div", { style: g2 },
