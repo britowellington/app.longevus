@@ -7,7 +7,7 @@
   const supa = () => window.__LV_SUPA;
   const LAR = "#FF5603";
   const NOMES = { A: "Treino A", B: "Treino B", C: "Treino C", D: "Treino D", FB: "Full Body", FBA: "Full Body A", FBB: "Full Body B", FBC: "Full Body C", FBD: "Full Body D", FBE: "Full Body E", SUP: "Superior", INF: "Inferior", PUSH: "Push", PULL: "Pull", LEGS: "Legs", PEITO: "Peito", COSTAS: "Costas", PERNA: "Perna", OMBRO: "Ombro", EMP: "Empurrar", PUX: "Puxar", X1: "Treino extra", X2: "Treino extra", X3: "Treino extra", X4: "Treino extra" };
-  const ERGOS = { esteira: "Esteira", bike: "Bike", eliptico: "Elíptico" };
+  const ERGOS = { esteira: "Esteira", bike: "Bike", eliptico: "Elíptico", caminhada: "Caminhada", corrida: "Corrida", natacao: "Natação" };
   const EXTRA_NOME = { caminhada: "caminhada", corrida: "corrida", bicicleta: "bicicleta", natacao: "natação", hidro: "hidroginástica", danca: "dança", pilates: "pilates", yoga: "yoga", musculacao: "musculação extra" };
   const EXTRA_CARDIO = ["caminhada", "corrida", "bicicleta", "natacao", "hidro", "danca"];
   const extrasTxt = (l) => {

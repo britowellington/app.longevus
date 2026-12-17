@@ -457,6 +457,28 @@ const lvProgsAluno = (programs, id) => {
   return [vez, ...l.filter((p) => p !== vez)];
 };
 window.lvProgsAluno = lvProgsAluno;
+// Plano da nova periodização: a semana vem da data (contando pausas), e o treino vem do dia marcado.
+const lvVezPlano = (prog, sessoes) => {
+  const P = prog && prog.periodizacao;
+  if (!P || !P.calendario || !prog.dataInicio || !(prog.blocosConfig || []).length) return null;
+  const n = P.calendario.length, dia0 = (s) => new Date(s + "T12:00:00"), d = new Date();
+  d.setHours(12, 0, 0, 0);
+  const dias = Math.round((d - dia0(prog.dataInicio)) / 864e5);
+  const desloc = (w) => w - 1 + (P.pausas || []).filter((x) => x.depois < w).reduce((a, x) => a + x.n, 0);
+  let w = 1;
+  for (let k = n; k > 1; k--) if (dias >= desloc(k) * 7) { w = k; break; }
+  const seq = prog.divisao && prog.divisao.sequencia || [], usados = {};
+  (sessoes || []).filter((s) => s && s.programId === prog.id && s.blocoKey === "b" + w && s.treinoKey).forEach((s) => {
+    const i = seq.findIndex((k, j) => k === s.treinoKey && !usados[j]);
+    if (i >= 0) usados[i] = true;
+  });
+  let i = 0;
+  const hoje = dias - desloc(w) * 7, lista = [];
+  (P.dias || []).forEach((x, dd) => { if (String(x).includes("F") && i < seq.length) lista.push({ i: i++, dd }); });
+  const livre = lista.filter((x) => !usados[x.i]);
+  const vez = livre.find((x) => x.dd === hoje) || livre.find((x) => x.dd < hoje) || livre[0] || lista[0];
+  return { semana: w, treino: vez ? seq[vez.i] : seq[0] || null };
+};
 const blocosPara = (prog) => prog?.blocosConfig && prog.blocosConfig.length ? prog.blocosConfig : BLOCOS;
 const BLOCOS = [
   { key: "b1", label: "Bloco 1 — Adaptação", semanas: "1–6", cor: { bg: "#eff6ff", border: "#bfdbfe", texto: "#1d4ed8", dot: "#3b82f6" } },

@@ -431,12 +431,15 @@ const StudentDetail = ({ studentId, students, setStudents, assessments, setAsses
     if (sessionsPerBloco(blocosAtivosPres[i - 1].key) >= requiredParaBlocoPres(i - 1)) maxUnlockedIdx = i;
     else break;
   }
+  const vezPlano = lvVezPlano(currentProgram, stSessions);
+  if (vezPlano) maxUnlockedIdx = Math.min(blocosAtivosPres.length - 1, vezPlano.semana - 1);
   const treinosUnicosInicial = currentProgram ? blocosAtivosPres[maxUnlockedIdx]?.treinos || [...new Set(currentProgram.divisao?.sequencia || ["A"])] : [];
   let treinoDeHojeCalc = treinosUnicosInicial[0];
   if (stSessions.length > 0 && treinosUnicosInicial.length > 0) {
     const idxUltimo = treinosUnicosInicial.indexOf(stSessions[0].treinoKey);
     if (idxUltimo !== -1) treinoDeHojeCalc = treinosUnicosInicial[(idxUltimo + 1) % treinosUnicosInicial.length];
   }
+  if (vezPlano && vezPlano.treino) treinoDeHojeCalc = vezPlano.treino;
   const [presBlocoIdx, setPresBlocoIdx] = useState(maxUnlockedIdx);
   const [presTreinoIdx, setPresTreinoIdx] = useState(() => {
     const i = treinosUnicosInicial.indexOf(treinoDeHojeCalc);

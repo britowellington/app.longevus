@@ -257,7 +257,7 @@
 
   // ---------- feed ----------
   const NOMES = { A: "Treino A", B: "Treino B", C: "Treino C", D: "Treino D", E: "Treino E", FB: "Full Body", FBA: "Full Body A", FBB: "Full Body B", FBC: "Full Body C", FBD: "Full Body D", FBE: "Full Body E", SUP: "Superior", INF: "Inferior", PUSH: "Push", PULL: "Pull", LEGS: "Legs", PEITO: "Peito", COSTAS: "Costas", PERNA: "Perna", OMBRO: "Ombro", EMP: "Empurrar", PUX: "Puxar", X1: "Treino extra", X2: "Treino extra", X3: "Treino extra", X4: "Treino extra" };
-  const ERGOS = { esteira: "esteira", bike: "bike", eliptico: "elíptico" };
+  const ERGOS = { esteira: "esteira", bike: "bike", eliptico: "elíptico", caminhada: "caminhada", corrida: "corrida", natacao: "natação" };
   const quando = (ts, data, hoje) => {
     const d = String(data || ts || "").slice(0, 10);
     const hora = ts && String(ts).length > 15 ? new Date(ts).toTimeString().slice(0, 5) : "";
