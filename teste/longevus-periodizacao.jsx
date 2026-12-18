@@ -98,6 +98,8 @@
     pot:   { cor:["fc10","fn134"] },
     potA:  { cor:["fn124","fn122","fn159"] },
     mob:   { cor:["mob008","mob009","mo20","mo04","mo16","nc22","mo32"] },
+    mobSup:{ cor:["mo20","nc22","mob009","mo21","nc19","mob006","mo19"] },
+    mobInf:{ cor:["mob008","mo04","mo16","mob005","mo32"] },
     alInf: { cor:["al29","al39","al01","al27"] },
     alSup: { cor:["al46","al35","al43","nc05"] },
   };
@@ -172,7 +174,11 @@
       principal.push({ exId:id, series:String(presc.series), reps: slot === "core" ? (pr ? tempoFase(s.f, 20) : ["10","12","15","12"][s.f]) : presc.reps, descanso: slot === "core" ? "45s" : presc.descanso + "s", obs:"", _m:ROTULO[slot] });
     }
     const lista = (cat, n, giro, reps, pausa) => { const ids = opcoesSlot(cat, p, bib); return ids.slice(0).map((_, i) => ids[(giro + i) % ids.length]).slice(0, n).map((id) => ({ exId:id, series:"1", reps, descanso:pausa, obs:"" })); };
-    const inicial = lista("mob", (p.tipos.includes("mob") ? 4 : 2) + (p.faixa !== "ate_39" ? 1 : 0), pos, "10 cada", "15s");
+    // Aquecimento da região do dia: mobilidade e um alongamento leve, diferente do alongamento do final.
+    const nMob = (p.tipos.includes("mob") ? 4 : 2) + (p.faixa !== "ate_39" ? 1 : 0), inferior = ["INF","LEGS"].includes(key);
+    const inicial = superior ? [...lista("mobSup", nMob, pos, "10 cada", "15s"), ...lista("alSup", 1, pos + 2, "20s cada", "10s")]
+      : inferior ? [...lista("mobInf", nMob, pos, "10 cada", "15s"), ...lista("alInf", 1, pos + 2, "20s cada", "10s")]
+      : [...lista("mobInf", Math.ceil(nMob / 2), pos, "10 cada", "15s"), ...lista("mobSup", Math.floor(nMob / 2) || 1, pos, "10 cada", "15s"), ...lista("alInf", 1, pos + 1, "20s cada", "10s"), ...lista("alSup", 1, pos + 1, "20s cada", "10s")];
     const final = superior ? lista("alSup", 2, pos, "20s cada", "10s") : ["INF","LEGS"].includes(key) ? lista("alInf", 2, pos, "20s cada", "10s") : [...lista("alInf", 1, pos, "20s cada", "10s"), ...lista("alSup", 1, pos, "20s cada", "10s")];
     return { inicial, principal, final };
   };
