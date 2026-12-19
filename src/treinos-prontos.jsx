@@ -6,19 +6,20 @@
   const TABELA = "treinos_prontos";
 
   let cache = null;
+  const porNome = (a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR", { sensitivity: "base", numeric: true });
   const carregar = async (forcar) => {
     if (cache && !forcar) return cache;
     const rows = await DB.loadRaw(TABELA, "select=id,data&order=created_at.asc");
     if (!rows) return cache || [];
     cache = rows
       .map((r) => ({ id: r.id, ...(r.data || {}) }))
-      .sort((a, b) => (Number(a.ordem) || 99) - (Number(b.ordem) || 99));
+      .sort(porNome);
     return cache;
   };
   const salvar = async (t) => {
     const { id, ...data } = t;
     const ok = await DB.save(TABELA, id, data);
-    if (ok && cache) cache = cache.some((x) => x.id === id) ? cache.map((x) => (x.id === id ? t : x)) : [...cache, t];
+    if (ok && cache) cache = (cache.some((x) => x.id === id) ? cache.map((x) => (x.id === id ? t : x)) : [...cache, t]).sort(porNome);
     return ok;
   };
   const novoId = () => "tp_" + Math.random().toString(36).slice(2, 9);
@@ -82,14 +83,15 @@
     const confirmar = async () => {
       if (!pode) return;
       setSalvando(true);
-      const t = { ...f, nome: f.nome.trim() };
+      const { _novo, _duplicado, ...resto } = f;
+      const t = { ...resto, nome: f.nome.trim() };
       const ok = await salvar(t);
       setSalvando(false);
       if (!ok) { alert("Não foi possível salvar agora. Verifique a conexão e tente de novo."); return; }
       onSalvo(t);
     };
     return (
-      <Modal title={treino.id ? "Editar treino pronto" : "Novo treino pronto"} onClose={onFechar}>
+      <Modal title={treino._duplicado ? "Duplicar treino pronto" : treino._novo ? "Novo treino pronto" : "Editar treino pronto"} onClose={onFechar}>
         <div style={{ padding: "16px 20px" }}>
           <Linha rotulo="Nome"><input style={campo} value={f.nome || ""} onChange={(e) => set("nome", e.target.value)} placeholder="Ex.: Core e abdômen" /></Linha>
           <Linha rotulo="Objetivo (uma linha, o aluno vê)"><input style={campo} value={f.objetivo || ""} onChange={(e) => set("objetivo", e.target.value)} /></Linha>
@@ -163,15 +165,16 @@
     const { lista, setLista, erro, recarregar } = useTreinos();
     const [editando, setEditando] = useState(null);
     const contaAlunos = (id) => (students || []).filter((s) => (s.status || "ativo") === "ativo" && (s.treinosProntosLiberados || []).includes(id)).length;
+    const duplicar = (t) => setEditando({ ...t, _novo: true, _duplicado: true, id: novoId(), nome: (t.nome || "") + " (cópia)", ordem: (lista || []).length + 1, exercicios: (t.exercicios || []).map((e) => ({ ...e })) });
     const aoSalvar = (t) => {
-      setLista((p) => (p || []).some((x) => x.id === t.id) ? p.map((x) => (x.id === t.id ? t : x)) : [...(p || []), t]);
+      setLista((p) => ((p || []).some((x) => x.id === t.id) ? p.map((x) => (x.id === t.id ? t : x)) : [...(p || []), t]).sort(porNome));
       setEditando(null);
     };
     return (
       <div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
           <div style={{ fontWeight: 800, fontSize: 20 }}>Treinos Prontos</div>
-          <Btn sm icon="plus" onClick={() => setEditando({ id: novoId(), ordem: (lista || []).length + 1, exercicios: [] })}>Novo</Btn>
+          <Btn sm icon="plus" onClick={() => setEditando({ _novo: true, id: novoId(), ordem: (lista || []).length + 1, exercicios: [] })}>Novo</Btn>
         </div>
         <div style={{ fontSize: 13, color: "#64748b", marginBottom: 14 }}>
           Treinos extras para o aluno fazer quando quiser, inclusive no mesmo dia do treino do programa. Você libera cada um na ficha do aluno, em Treino › Treinos extras. Não avançam a sequência do programa.
@@ -203,6 +206,7 @@
                   <div style={{ textAlign: "right", flexShrink: 0 }}>
                     <div style={{ fontSize: 20, fontWeight: 800, color: n > 0 ? LARANJA : "#cbd5e1" }}>{n}</div>
                     <div style={{ fontSize: 10.5, color: "#94a3b8" }}>{n === 1 ? "aluno" : "alunos"}</div>
+                    <button onClick={(ev) => { ev.stopPropagation(); duplicar(t); }} style={{ marginTop: 8, border: "1.5px solid #e2e8f0", background: "#fff", borderRadius: 8, padding: "4px 9px", fontSize: 11.5, fontWeight: 700, color: "#475569", cursor: "pointer" }}>Duplicar</button>
                   </div>
                 </div>
               </Card>
