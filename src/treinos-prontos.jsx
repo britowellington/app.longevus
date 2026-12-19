@@ -57,34 +57,45 @@
   );
 
   // ── Editor de um treino ─────────────────────────────────────────────
+  // Cada exercício tem momento: "inicial" (aquecimento), "principal" ou "final" (volta à calma). Sem momento = principal.
+  const SECOES = [["inicial", "Aquecimento", "#22c55e"], ["principal", "Principal", "#3b82f6"], ["final", "Volta à calma", "#a855f7"]];
+  const momentoDe = (e) => (e && (e.momento === "inicial" || e.momento === "final") ? e.momento : "principal");
   const Editor = ({ treino, exerciciosBiblioteca, onFechar, onSalvo }) => {
     const [f, setF] = useState(() => ({ formato: "sequencia", nivel: "Leve", ativo: true, exercicios: [], ...treino }));
-    const [busca, setBusca] = useState("");
+    const [busca, setBusca] = useState({});
     const [salvando, setSalvando] = useState(false);
     const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
+    const ordenar = (arr) => SECOES.flatMap(([m]) => arr.filter((e) => momentoDe(e) === m));
     const setEx = (i, k, v) => setF((p) => ({ ...p, exercicios: p.exercicios.map((e, j) => (j === i ? { ...e, [k]: v } : e)) }));
     const mover = (i, d) => setF((p) => {
       const arr = [...p.exercicios];
-      const j = i + d;
+      const m = momentoDe(arr[i]);
+      let j = i + d;
+      while (j >= 0 && j < arr.length && momentoDe(arr[j]) !== m) j += d;
       if (j < 0 || j >= arr.length) return p;
       [arr[i], arr[j]] = [arr[j], arr[i]];
       return { ...p, exercicios: arr };
     });
     const remover = (i) => setF((p) => ({ ...p, exercicios: p.exercicios.filter((_, j) => j !== i) }));
-    const adicionar = (ex) => {
-      setF((p) => ({ ...p, exercicios: [...p.exercicios, { exId: ex.id, series: Number(ex.default_series) || 3, reps: ex.default_reps || "10", descanso: ex.default_descanso || "45s" }] }));
-      setBusca("");
+    const adicionar = (ex, m) => {
+      const base = m === "principal"
+        ? { series: Number(ex.default_series) || 3, reps: ex.default_reps || "10", descanso: ex.default_descanso || "45s" }
+        : { series: 1, reps: ex.default_reps || "1 min", descanso: "0" };
+      setF((p) => ({ ...p, exercicios: ordenar([...p.exercicios, { exId: ex.id, momento: m, ...base }]) }));
+      setBusca((b) => ({ ...b, [m]: "" }));
     };
     const bib = exerciciosBiblioteca || [];
-    const termo = busca.trim().toLowerCase();
-    const resultados = termo.length > 1 ? bib.filter((e) => (e.nome || "").toLowerCase().includes(termo)).slice(0, 8) : [];
+    const resultadosDe = (m) => {
+      const termo = (busca[m] || "").trim().toLowerCase();
+      return termo.length > 1 ? bib.filter((e) => (e.nome || "").toLowerCase().includes(termo)).slice(0, 8) : [];
+    };
     const nomeEx = (id) => (bib.find((e) => e.id === id) || {}).nome || id;
-    const pode = (f.nome || "").trim() && f.exercicios.length > 0;
+    const pode = (f.nome || "").trim() && f.exercicios.some((e) => momentoDe(e) === "principal");
     const confirmar = async () => {
       if (!pode) return;
       setSalvando(true);
       const { _novo, _duplicado, ...resto } = f;
-      const t = { ...resto, nome: f.nome.trim() };
+      const t = { ...resto, nome: f.nome.trim(), exercicios: ordenar(resto.exercicios || []) };
       const ok = await salvar(t);
       setSalvando(false);
       if (!ok) { alert("Não foi possível salvar agora. Verifique a conexão e tente de novo."); return; }
@@ -114,38 +125,51 @@
             {f.formato === "circuito" && <div style={{ flex: 1 }}><Linha rotulo="Pausa entre voltas"><input style={campo} value={f.descansoVolta || "60s"} onChange={(e) => set("descansoVolta", e.target.value)} /></Linha></div>}
           </div>
 
-          <div style={{ fontWeight: 800, fontSize: 14, margin: "8px 0 8px" }}>Exercícios ({f.exercicios.length})</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {f.exercicios.map((e, i) => (
-              <div key={i + "-" + e.exId} style={{ border: "1.5px solid #e2e8f0", borderRadius: 10, padding: "9px 11px", background: "#f8fafc" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 7 }}>
-                  <span style={{ fontSize: 12, fontWeight: 800, color: LARANJA, width: 18 }}>{i + 1}</span>
-                  <span style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>{nomeEx(e.exId)}</span>
-                  <button onClick={() => mover(i, -1)} disabled={i === 0} style={{ border: "none", background: "none", cursor: "pointer", fontSize: 15, color: i === 0 ? "#cbd5e1" : "#475569" }}>▲</button>
-                  <button onClick={() => mover(i, 1)} disabled={i === f.exercicios.length - 1} style={{ border: "none", background: "none", cursor: "pointer", fontSize: 15, color: i === f.exercicios.length - 1 ? "#cbd5e1" : "#475569" }}>▼</button>
-                  <button onClick={() => remover(i)} style={{ border: "none", background: "none", cursor: "pointer", fontSize: 13, color: "#dc2626", fontWeight: 700 }}>Remover</button>
+          <div style={{ fontWeight: 800, fontSize: 14, margin: "8px 0 4px" }}>Exercícios ({f.exercicios.length})</div>
+          {SECOES.map(([m, rotulo, cor]) => {
+            const itens = f.exercicios.map((e, i) => [e, i]).filter(([e]) => momentoDe(e) === m);
+            const resultados = resultadosDe(m);
+            return (
+              <div key={m} style={{ marginTop: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12, fontWeight: 800, color: "#475569", textTransform: "uppercase", letterSpacing: 0.3, marginBottom: 6 }}>
+                  <span style={{ width: 8, height: 8, borderRadius: 99, background: cor, flexShrink: 0 }} />{rotulo}
+                  {m !== "principal" && <span style={{ fontWeight: 600, textTransform: "none", color: "#94a3b8", letterSpacing: 0 }}>(opcional)</span>}
                 </div>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <div style={{ width: 62 }}><div style={{ fontSize: 10, color: "#64748b" }}>Séries</div><input style={campoMini} type="number" min="1" value={e.series} onChange={(ev) => setEx(i, "series", Number(ev.target.value) || 1)} /></div>
-                  <div style={{ flex: 1 }}><div style={{ fontSize: 10, color: "#64748b" }}>Reps ou tempo</div><input style={campoMini} value={e.reps || ""} onChange={(ev) => setEx(i, "reps", ev.target.value)} /></div>
-                  <div style={{ width: 78 }}><div style={{ fontSize: 10, color: "#64748b" }}>Descanso</div><input style={campoMini} value={e.descanso || ""} onChange={(ev) => setEx(i, "descanso", ev.target.value)} /></div>
+                {m === "principal" && f.formato === "circuito" && <div style={{ fontSize: 11, color: "#64748b", marginBottom: 6 }}>As voltas do circuito valem só para esta parte.</div>}
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {itens.map(([e, i], pos) => (
+                    <div key={i + "-" + e.exId} style={{ border: "1.5px solid #e2e8f0", borderLeft: "4px solid " + cor, borderRadius: 10, padding: "9px 11px", background: "#f8fafc" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 7 }}>
+                        <span style={{ fontSize: 12, fontWeight: 800, color: LARANJA, width: 18 }}>{pos + 1}</span>
+                        <span style={{ flex: 1, fontSize: 13, fontWeight: 700 }}>{nomeEx(e.exId)}</span>
+                        <button onClick={() => mover(i, -1)} disabled={pos === 0} style={{ border: "none", background: "none", cursor: "pointer", fontSize: 15, color: pos === 0 ? "#cbd5e1" : "#475569" }}>▲</button>
+                        <button onClick={() => mover(i, 1)} disabled={pos === itens.length - 1} style={{ border: "none", background: "none", cursor: "pointer", fontSize: 15, color: pos === itens.length - 1 ? "#cbd5e1" : "#475569" }}>▼</button>
+                        <button onClick={() => remover(i)} style={{ border: "none", background: "none", cursor: "pointer", fontSize: 13, color: "#dc2626", fontWeight: 700 }}>Remover</button>
+                      </div>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <div style={{ width: 62 }}><div style={{ fontSize: 10, color: "#64748b" }}>Séries</div><input style={campoMini} type="number" min="1" value={e.series} onChange={(ev) => setEx(i, "series", Number(ev.target.value) || 1)} /></div>
+                        <div style={{ flex: 1 }}><div style={{ fontSize: 10, color: "#64748b" }}>Reps ou tempo</div><input style={campoMini} value={e.reps || ""} onChange={(ev) => setEx(i, "reps", ev.target.value)} /></div>
+                        <div style={{ width: 78 }}><div style={{ fontSize: 10, color: "#64748b" }}>Descanso</div><input style={campoMini} value={e.descanso || ""} onChange={(ev) => setEx(i, "descanso", ev.target.value)} /></div>
+                      </div>
+                      <input style={{ ...campoMini, marginTop: 6 }} value={e.obs || ""} onChange={(ev) => setEx(i, "obs", ev.target.value)} placeholder="Observação para o aluno (opcional)" />
+                    </div>
+                  ))}
                 </div>
-                <input style={{ ...campoMini, marginTop: 6 }} value={e.obs || ""} onChange={(ev) => setEx(i, "obs", ev.target.value)} placeholder="Observação para o aluno (opcional)" />
+                <div style={{ marginTop: 8, position: "relative" }}>
+                  <input style={campoMini} value={busca[m] || ""} onChange={(e) => setBusca((b) => ({ ...b, [m]: e.target.value }))} placeholder={"Adicionar exercício em " + rotulo.toLowerCase()} />
+                  {resultados.length > 0 && (
+                    <div style={{ border: "1.5px solid #e2e8f0", borderRadius: 10, marginTop: 4, background: "#fff", overflow: "hidden" }}>
+                      {resultados.map((ex) => (
+                        <button key={ex.id} onClick={() => adicionar(ex, m)} style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 12px", border: "none", borderBottom: "1px solid #f1f5f9", background: "#fff", cursor: "pointer", fontSize: 13 }}>
+                          <b>{ex.nome}</b> <span style={{ color: "#94a3b8" }}>· {ex.grupo || ""}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-            ))}
-          </div>
-          <div style={{ marginTop: 10, position: "relative" }}>
-            <input style={campo} value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar exercício na biblioteca para adicionar" />
-            {resultados.length > 0 && (
-              <div style={{ border: "1.5px solid #e2e8f0", borderRadius: 10, marginTop: 4, background: "#fff", overflow: "hidden" }}>
-                {resultados.map((ex) => (
-                  <button key={ex.id} onClick={() => adicionar(ex)} style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 12px", border: "none", borderBottom: "1px solid #f1f5f9", background: "#fff", cursor: "pointer", fontSize: 13 }}>
-                    <b>{ex.nome}</b> <span style={{ color: "#94a3b8" }}>· {ex.grupo || ""}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+            );
+          })}
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "16px 0", padding: "10px 12px", background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 10 }}>
             <div>
