@@ -60,6 +60,45 @@
   // Cada exercício tem momento: "inicial" (aquecimento), "principal" ou "final" (volta à calma). Sem momento = principal.
   const SECOES = [["inicial", "Aquecimento", "#22c55e"], ["principal", "Principal", "#3b82f6"], ["final", "Volta à calma", "#a855f7"]];
   const momentoDe = (e) => (e && (e.momento === "inicial" || e.momento === "final") ? e.momento : "principal");
+  // Gasto energético: minutos e intensidade (MET) de cada bloco, com prévia para 3 pesos
+  const GastoBlocos = ({ f, setF }) => {
+    const G = window.LVGastoTP;
+    if (!G) return null;
+    const bs = G.blocos(f);
+    const mb = f.minBlocos || {};
+    const setB = (campo, k, v) => setF((p) => ({ ...p, [campo]: { ...(p[campo] || {}), [k]: v } }));
+    return (
+      <div style={{ marginTop: 16, border: "1.5px solid #e2e8f0", borderRadius: 12, padding: "12px 12px 10px", background: "#fff" }}>
+        <div style={{ fontWeight: 800, fontSize: 14 }}>Gasto energético</div>
+        <div style={{ fontSize: 12, color: "#64748b", margin: "2px 0 10px", lineHeight: 1.45 }}>Defina o tempo e a intensidade de cada bloco. É o que o app usa para calcular as calorias de quem fizer este treino.</div>
+        {bs.map((b) => (
+          <div key={b.k} style={{ marginBottom: 10 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+              <span style={{ fontSize: 13, fontWeight: 700, flex: 1 }}>{b.nome}</span>
+              <input style={{ ...campoMini, width: 58, textAlign: "center" }} inputMode="numeric" aria-label={"Minutos de " + b.nome} value={mb[b.k] !== undefined ? mb[b.k] : b.min} onChange={(e) => setB("minBlocos", b.k, e.target.value.replace(/\D/g, ""))} />
+              <span style={{ fontSize: 12, color: "#64748b" }}>min</span>
+              <span style={{ fontSize: 12, fontWeight: 800, color: "#9C4430", width: 56, textAlign: "right" }}>MET {String(b.met).replace(".", ",")}</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 }}>
+              {G.INTENSIDADES.map(([n, met]) => {
+                const on = b.met === met;
+                return <button key={n} type="button" onClick={() => setB("metBlocos", b.k, met)} style={{ minHeight: 40, borderRadius: 10, border: on ? "2px solid #C2614A" : "1.5px solid #e2e8f0", background: on ? "#FBEFE9" : "#fff", fontSize: 11.5, fontWeight: 700, color: "#1F1B18", cursor: "pointer", padding: 4 }}>{n}</button>;
+              })}
+            </div>
+          </div>
+        ))}
+        <div style={{ background: "#1F1B18", color: "#fff", borderRadius: 12, padding: "10px 12px", display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ width: 92, fontSize: 11.5, fontWeight: 700, color: "#D8CEC4", lineHeight: 1.3 }}>Estimativa em esforço moderado</div>
+          {[60, 72, 85].map((kg) => (
+            <div key={kg} style={{ flex: 1, textAlign: "center" }}>
+              <div style={{ fontSize: 18, fontWeight: 800 }}>{G.calcular(f, kg, "Moderado").kcal}</div>
+              <div style={{ fontSize: 11, color: "#D8CEC4" }}>kcal · {kg} kg</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
   const Editor = ({ treino, exerciciosBiblioteca, onFechar, onSalvo }) => {
     const [f, setF] = useState(() => ({ formato: "sequencia", nivel: "Leve", ativo: true, exercicios: [], ...treino }));
     const [busca, setBusca] = useState({});
@@ -170,6 +209,8 @@
               </div>
             );
           })}
+
+          <GastoBlocos f={f} setF={setF} />
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "16px 0", padding: "10px 12px", background: "#f8fafc", border: "1.5px solid #e2e8f0", borderRadius: 10 }}>
             <div>

@@ -2076,8 +2076,8 @@
     (atividades || []).forEach((a) => {
       const def = (a.modalidade ? null : ENERGIA_ATIVIDADES.find((x) => x[0] === a.tipo)) || [a.tipo, a.rotulo || "Atividade", nutriNum(a.met) || 4];
       const minA = Math.round(nutriNum(a.minutos));
-      const doRelogio = a.fonte === "relogio" && nutriNum(a.kcal) > 0;
-      add(a.date, { id: a.id, rotulo: def[1] + (minA ? " · " + minA + " min" : "") + (doRelogio ? " · relógio" : ""), kcal: doRelogio ? Math.round(nutriNum(a.kcal)) : energiaKcal(def[2], peso, minA), min: minA, tipo: "extra" });
+      const doRelogio = a.fonte === "relogio" && nutriNum(a.kcal) > 0; const kcalFixo = doRelogio || (a.tipo === "treino_pronto" && nutriNum(a.kcal) > 0);
+      add(a.date, { id: a.id, rotulo: def[1] + (minA ? " · " + minA + " min" : "") + (doRelogio ? " · relógio" : ""), kcal: kcalFixo ? Math.round(nutriNum(a.kcal)) : energiaKcal(def[2], peso, minA), min: minA, tipo: "extra" });
     });
     return porDia;
   };
