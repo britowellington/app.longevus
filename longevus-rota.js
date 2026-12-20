@@ -253,7 +253,7 @@
         if (agora % 10000 < 1000) salvarLocal();
         setTick((t) => t + 1);
       }, 1000);
-      return () => { navigator.geolocation.clearWatch(wid); clearInterval(iv); soltar && soltar(); salvarLocal(); };
+      return () => { navigator.geolocation.clearWatch(wid); clearInterval(iv); soltar && soltar(); if (!ref().descartado) salvarLocal(); };
     }, []);
 
     const st = ref();
@@ -263,7 +263,7 @@
     const kcalAgora = kcalDe(metDe(st.tipo, st.dist, st.movMs, subidaGps), st.peso || 70, st.movMs / 60000);
     const status = st.pausado ? "Pausado" : sinal !== "ok" ? (sinal === "fraco" ? "Sinal do GPS fraco" : "Procurando GPS…") : st.autoPausa ? "Pausa automática" : "GPS ativo · tela acesa";
     const concluir = () => {
-      if (st.dist < 50) { if (window.confirm("Quase nada foi gravado ainda. Quer descartar esta atividade?")) onDescartar(); return; }
+      if (st.dist < 50) { if (window.confirm("Quase nada foi gravado ainda. Quer descartar esta atividade?")) { st.descartado = true; onDescartar(); } return; }
       onConcluir(st);
     };
     return h("div", { style: { display: "flex", flexDirection: "column", minHeight: "100%" } },
@@ -286,7 +286,8 @@
         h("div", { style: { display: "flex", gap: 10, marginTop: 4 } },
           h(Botao, { tipo: "sec", onClick: () => { st.pausado = !st.pausado; st.movEm = Date.now(); const u = st.pontos[st.pontos.length - 1]; if (u) u[3] = Date.now(); salvarLocal(); setTick((t) => t + 1); }, style: { flex: 1 } }, st.pausado ? "Retomar" : "Pausar"),
           h(Botao, { tipo: "terra", onClick: concluir, style: { flex: 1 } }, "Concluir")),
-        h("div", { style: { fontSize: 12, color: C.cinza, textAlign: "center" } }, "Para quando você para por mais de 20 segundos e volta sozinho")));
+        h("div", { style: { fontSize: 12, color: C.cinza, textAlign: "center" } }, "Para quando você para por mais de 20 segundos e volta sozinho"),
+        h("button", { type: "button", onClick: () => { if (window.confirm("Cancelar esta atividade? Nada do que foi gravado será salvo.")) { st.descartado = true; onDescartar(); } }, style: { alignSelf: "center", border: "none", background: "transparent", color: "#B91C1C", fontSize: 14, fontWeight: 700, padding: 10, cursor: "pointer", fontFamily: "inherit" } }, "Cancelar sem salvar")));
   };
 
   const Resumo = ({ estado, nome, onSalvo, onDescartar }) => {
@@ -495,11 +496,22 @@
     const [estado, setEstado] = useState(retomar ? ativa : null);
     const [salvo, setSalvo] = useState(null);
     const [nome, setNome] = useState("");
+    const [mini, setMini] = useState(false);
+    const [, setTick] = useState(0);
+    const telaRef = useRef(tela); telaRef.current = tela;
     useEffect(() => {
       abertas++;
-      document.body.style.overflow = "hidden";
       return () => { abertas--; document.body.style.overflow = ""; };
     }, []);
+    useEffect(() => { document.body.style.overflow = mini ? "" : "hidden"; }, [mini]);
+    useEffect(() => {
+      // Tocou num ícone da barra do app: gravando, a rota fica minimizada e o GPS continua; nas outras telas, fecha
+      const nav = () => { if (telaRef.current === "gravando") setMini(true); else onFechar(); };
+      const abrir = () => setMini(false);
+      window.addEventListener("lv-nav", nav); window.addEventListener("lv-rota-abrir", abrir);
+      return () => { window.removeEventListener("lv-nav", nav); window.removeEventListener("lv-rota-abrir", abrir); };
+    }, []);
+    useEffect(() => { if (!mini) return; const iv = setInterval(() => setTick((t) => t + 1), 1000); return () => clearInterval(iv); }, [mini]);
     const iniciar = async (tipo, voz) => {
       const st = { tipo, voz, ini: Date.now(), data: hojeISO(), pontos: [], dist: 0, movMs: 0, pausado: false, fase: "gravando", prescrito: prescrito || null };
       if (prescrito && prescrito.ctx) { st.sid = prescrito.ctx.studentId; st.oid = prescrito.ctx.ownerId; }
@@ -520,16 +532,30 @@
     else if (tela === "gravando") corpo = h(Gravando, { estado, onDescartar: () => { apagar(); onFechar(); }, onConcluir: (st) => { st.fase = "resumo"; gravar(st); setEstado({ ...st }); setTela("resumo"); } });
     else if (tela === "resumo") corpo = h(Resumo, { estado, nome, onDescartar: () => { apagar(); onFechar(); }, onSalvo: (d) => { setSalvo(d); setTela("salvo"); } });
     else corpo = h(Salvo, { dado: salvo, rota: salvo && salvo.gps && salvo.gps.rota, onFechar: () => { onFechar(); try { window.location.reload(); } catch (e) {} } });
-    return h("div", { role: "dialog", "aria-modal": "true", "aria-label": "Minha rota", style: { position: "fixed", inset: 0, zIndex: 9000, background: C.fundo, overflowY: "auto", WebkitOverflowScrolling: "touch", fontFamily: "Manrope, system-ui, sans-serif", color: C.escuro } }, corpo);
+    const baixo = window.__lvAlunoNav ? "calc(64px + env(safe-area-inset-bottom))" : 0;
+    const st = estado || {};
+    return h(React.Fragment, null,
+      h("div", { role: "dialog", "aria-modal": mini ? "false" : "true", "aria-label": "Minha rota", style: { position: "fixed", top: 0, left: 0, right: 0, bottom: baixo, zIndex: 9000, background: C.fundo, overflowY: "auto", WebkitOverflowScrolling: "touch", fontFamily: "Manrope, system-ui, sans-serif", color: C.escuro, display: mini ? "none" : "block" } }, corpo),
+      mini ? h("button", { type: "button", onClick: () => setMini(false), style: { position: "fixed", left: 12, right: 12, bottom: window.__lvAlunoNav ? "calc(76px + env(safe-area-inset-bottom))" : 16, zIndex: 9000, display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", borderRadius: 16, border: "none", background: C.escuro, color: "#fff", fontFamily: "Manrope, system-ui, sans-serif", cursor: "pointer", boxShadow: "0 8px 24px rgba(28,24,18,0.25)" } },
+        h("span", { style: { width: 10, height: 10, borderRadius: 5, background: st.pausado ? "#FBBF24" : C.laranja, flexShrink: 0 } }),
+        h("span", { style: { flex: 1, textAlign: "left", fontSize: 14, fontWeight: 700 } }, (st.pausado ? "Pausado · " : "Gravando · ") + (NOME[st.tipo] || "") + " · " + km(st.dist) + " km"),
+        h("span", { style: { fontSize: 13, fontWeight: 800, color: "#FDBA74" } }, "Voltar ›")) : null);
+  };
+
+  // A rota abre numa raiz própria: continua gravando mesmo quando o aluno troca de aba
+  const abrirRota = (props) => {
+    if (document.getElementById("lv-rota-raiz")) { window.dispatchEvent(new Event("lv-rota-abrir")); return; }
+    const div = document.createElement("div"); div.id = "lv-rota-raiz"; document.body.appendChild(div);
+    const raiz = ReactDOM.createRoot(div);
+    raiz.render(h(Rota, { ...props, onFechar: () => { raiz.unmount(); div.remove(); } }));
   };
 
   // Card que entra na tela Extras da aba Treino
   const Card = ({ onRegistrar }) => {
-    const [aberto, setAberto] = useState(false);
     const ativa = ler();
     const andamento = ativa && Date.now() - ativa.ini < 6 * 3600000;
     return h(React.Fragment, null,
-      h("button", { type: "button", onClick: () => setAberto(true), style: { width: "100%", display: "flex", flexDirection: "column", gap: 12, padding: 16, marginBottom: 12, borderRadius: 18, border: "none", background: "#2F3B33", color: "#fff", textAlign: "left", cursor: "pointer", fontFamily: "inherit" } },
+      h("button", { type: "button", onClick: () => abrirRota({ onRegistrar, retomar: andamento }), style: { width: "100%", display: "flex", flexDirection: "column", gap: 12, padding: 16, marginBottom: 12, borderRadius: 18, border: "none", background: "#2F3B33", color: "#fff", textAlign: "left", cursor: "pointer", fontFamily: "inherit" } },
         h("span", { style: { display: "flex", alignItems: "center", gap: 12 } },
           h("span", { style: { width: 46, height: 46, borderRadius: 14, background: C.laranja, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, h(Ic, { d: IC_ROTA, cor: "#fff", tam: 24, larg: 2.1 })),
           h("span", { style: { flex: 1 } },
@@ -537,8 +563,7 @@
             h("span", { style: { display: "block", fontSize: 12.5, color: "#D9D2C6" } }, andamento ? "Atividade em andamento · toque para voltar" : "Caminhada, corrida e bike")),
           h("span", { style: { fontSize: 20, color: "#D9D2C6" } }, "›")),
         h("span", { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
-          ["Na rua com GPS", "Na esteira", "Na bike"].map((t) => h("span", { key: t, style: { background: "#3E4B42", borderRadius: 10, padding: "5px 10px", fontSize: 12, fontWeight: 600 } }, t)))),
-      aberto ? ReactDOM.createPortal(h(Rota, { onFechar: () => setAberto(false), onRegistrar, retomar: andamento }), document.body) : null);
+          ["Na rua com GPS", "Na esteira", "Na bike"].map((t) => h("span", { key: t, style: { background: "#3E4B42", borderRadius: 10, padding: "5px 10px", fontSize: 12, fontWeight: 600 } }, t)))));
   };
 
   // Se o app foi fechado no meio de uma atividade, ela volta sozinha ao abrir
@@ -549,9 +574,7 @@
     if (!pendente || !a || a.ini !== pendente.ini) return;
     if (Date.now() - a.ini > 6 * 3600000) { apagar(); return; }
     if (abertas > 0 || document.getElementById("lv-rota-raiz")) return;
-    const div = document.createElement("div"); div.id = "lv-rota-raiz"; document.body.appendChild(div);
-    const raiz = ReactDOM.createRoot(div);
-    raiz.render(h(Rota, { retomar: true, onFechar: () => { raiz.unmount(); div.remove(); } }));
+    abrirRota({ retomar: true });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(retomarSeTiver, 1500));
   else setTimeout(retomarSeTiver, 1500);
@@ -598,13 +621,11 @@
 
   // Botão na tela do cardio prescrito, quando a sessão é caminhada ou corrida
   const BotaoPrescrito = ({ info, t, pos, ctx }) => {
-    const [aberto, setAberto] = useState(false);
     if (!info) return null;
     const p = { info: { ergo: info.ergo, semana: info.semana, texto: info.texto, total: info.total }, t, pos, ctx };
     return h(React.Fragment, null,
-      h("button", { type: "button", onClick: () => setAberto(true), style: { width: "100%", height: 46, marginTop: 8, borderRadius: 12, border: "1.5px solid #1C1812", background: "#fff", color: "#1C1812", fontWeight: 800, fontSize: 14.5, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 } },
-        h(Ic, { d: "M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11zM12 8a2 2 0 1 0 .01 0", tam: 18, larg: 2.2 }), "Fazer na rua com GPS"),
-      aberto ? ReactDOM.createPortal(h(Rota, { prescrito: p, onFechar: () => setAberto(false) }), document.body) : null);
+      h("button", { type: "button", onClick: () => abrirRota({ prescrito: p }), style: { width: "100%", height: 46, marginTop: 8, borderRadius: 12, border: "1.5px solid #1C1812", background: "#fff", color: "#1C1812", fontWeight: 800, fontSize: 14.5, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 } },
+        h(Ic, { d: "M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11zM12 8a2 2 0 1 0 .01 0", tam: 18, larg: 2.2 }), "Fazer na rua com GPS"));
   };
 
   window.LongevusRota = { Card, Rota, PainelItem, PainelSemanas, BotaoPrescrito, _t: { metDe, kcalDe, subidaDe, ritmoTxt, distM } };
