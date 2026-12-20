@@ -127,17 +127,17 @@
     h(Ic, { d: verde ? "M5 12l5 5 9-10" : "M12 3a9 9 0 1 0 .01 0M12 8v5M12 16h.01", tam: 18, larg: 2.2, cor: verde ? "#0F766E" : "#C2410C" }), h("span", null, children));
 
   // Desenho simples da rota (aparece na hora, mesmo sem internet para o mapa)
-  const RotaSvg = ({ pts, alt }) => {
-    const L = alt || 180, W = 360;
+  const RotaSvg = ({ pts, alt, larg }) => {
+    const L = alt || 180, W = larg || 360, m = W < 200 ? 8 : 15;
     if (!pts || pts.length < 2) return h("div", { style: { height: L, display: "flex", alignItems: "center", justifyContent: "center", color: C.cinza, fontSize: 13 } }, "A rota aparece aqui quando você começar a andar");
     let a = 90, b = -90, c = 180, d = -180;
     pts.forEach((p) => { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); });
-    const kx = Math.cos(rad((a + b) / 2)), sx = (d - c) * kx || 1e-6, sy = (b - a) || 1e-6, esc = Math.min((W - 30) / sx, (L - 30) / sy);
-    const xy = (p) => [15 + ((p[1] - c) * kx) * esc + ((W - 30) - sx * esc) / 2, L - 15 - (p[0] - a) * esc - ((L - 30) - sy * esc) / 2];
+    const kx = Math.cos(rad((a + b) / 2)), sx = (d - c) * kx || 1e-6, sy = (b - a) || 1e-6, esc = Math.min((W - 2 * m) / sx, (L - 2 * m) / sy);
+    const xy = (p) => [m + ((p[1] - c) * kx) * esc + ((W - 2 * m) - sx * esc) / 2, L - m - (p[0] - a) * esc - ((L - 2 * m) - sy * esc) / 2];
     const dd = pts.map((p, i) => (i ? "L" : "M") + xy(p).map((v) => v.toFixed(1)).join(" ")).join(" ");
     const f = xy(pts[pts.length - 1]), i0 = xy(pts[0]);
     return h("svg", { viewBox: "0 0 " + W + " " + L, style: { width: "100%", height: L, display: "block" }, role: "img", "aria-label": "Desenho da rota" },
-      h("path", { d: dd, fill: "none", stroke: C.terra, strokeWidth: 5, strokeLinecap: "round", strokeLinejoin: "round" }),
+      h("path", { d: dd, fill: "none", stroke: C.terra, strokeWidth: W < 200 ? 3 : 5, strokeLinecap: "round", strokeLinejoin: "round" }),
       h("circle", { cx: i0[0], cy: i0[1], r: 6, fill: "#fff", stroke: C.terra, strokeWidth: 3 }),
       h("circle", { cx: f[0], cy: f[1], r: 7, fill: C.laranja, stroke: "#fff", strokeWidth: 3 }));
   };
@@ -386,11 +386,92 @@
       h("button", { type: "button", onClick: () => { if (window.confirm("Descartar esta atividade? Ela não será salva.")) onDescartar(); }, style: { border: "none", background: "transparent", color: C.cinza, fontSize: 14, fontWeight: 600, padding: 8, cursor: "pointer", fontFamily: "inherit" } }, "Descartar atividade"));
   };
 
-  const Salvo = ({ dado, onFechar }) => h("div", { style: { padding: "48px 22px", display: "flex", flexDirection: "column", alignItems: "center", gap: 14, textAlign: "center", maxWidth: 520, margin: "0 auto" } },
-    h("span", { style: { width: 64, height: 64, borderRadius: 32, background: C.verdeFundo, display: "flex", alignItems: "center", justifyContent: "center" } }, h(Ic, { d: "M5 12l5 5 9-10", cor: C.verde, tam: 30, larg: 2.6 })),
+  // Arte para o Instagram (story 1080 x 1920). A foto escolhida só monta a arte: não é salva em lugar nenhum.
+  const montarArte = async (dado, rota, img) => {
+    const W = 1080, H = 1920, cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const x = cv.getContext("2d");
+    try { if (document.fonts && document.fonts.load) await Promise.all([document.fonts.load("600 120px 'Cormorant Garamond'"), document.fonts.load("800 60px Manrope")]); } catch (e) {}
+    x.fillStyle = C.escuro; x.fillRect(0, 0, W, H);
+    if (img) {
+      const e = Math.max(W / img.width, H / img.height), w = img.width * e, hh = img.height * e;
+      x.drawImage(img, (W - w) / 2, (H - hh) / 2, w, hh);
+      const g = x.createLinearGradient(0, H * 0.35, 0, H);
+      g.addColorStop(0, "rgba(28,24,18,0)"); g.addColorStop(1, "rgba(28,24,18,0.92)");
+      x.fillStyle = g; x.fillRect(0, 0, W, H);
+    }
+    const pts = (rota || []).filter((p) => p && isFinite(p[0]) && isFinite(p[1]));
+    if (pts.length > 1) {
+      let a = 90, b = -90, c = 180, d = -180;
+      pts.forEach((p) => { a = Math.min(a, p[0]); b = Math.max(b, p[0]); c = Math.min(c, p[1]); d = Math.max(d, p[1]); });
+      const kx = Math.cos(rad((a + b) / 2)), bx = 120, by = img ? 860 : 330, bw = W - 240, bh = img ? 520 : 780;
+      const sx = (d - c) * kx || 1e-6, sy = (b - a) || 1e-6, esc = Math.min(bw / sx, bh / sy);
+      const ox = bx + (bw - sx * esc) / 2, oy = by + (bh - sy * esc) / 2;
+      const xy = (p) => [ox + (p[1] - c) * kx * esc, oy + sy * esc - (p[0] - a) * esc];
+      x.lineJoin = "round"; x.lineCap = "round";
+      x.strokeStyle = "rgba(255,86,3,0.25)"; x.lineWidth = 34; x.beginPath(); pts.forEach((p, i) => { const q = xy(p); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }); x.stroke();
+      x.strokeStyle = C.laranja; x.lineWidth = 14; x.stroke();
+      const f = xy(pts[pts.length - 1]); x.fillStyle = "#fff"; x.beginPath(); x.arc(f[0], f[1], 18, 0, 7); x.fill();
+    }
+    x.fillStyle = "#FBF8F4"; x.textAlign = "left";
+    x.font = "800 34px Manrope, sans-serif"; x.fillText("LONGEVUS", 90, 150);
+    x.fillStyle = "#D8CEC2"; x.font = "600 34px Manrope, sans-serif"; x.fillText((NOME[dado.tipo] || "Atividade") + " · " + dado.date.split("-").reverse().join("/"), 90, 205);
+    const g = dado.gps || {};
+    const itens = [["Distância", virgula(g.km || 0, 2) + " km"], ["Tempo", dado.minutos + " min"], [dado.tipo === "bicicleta" ? "Velocidade" : "Ritmo", g.ritmo || "--"], ["Subida", "+" + (g.subida || 0) + " m"], ["Calorias", dado.kcal + " kcal"]];
+    const topo = H - 560;
+    x.fillStyle = "#FBF8F4"; x.font = "600 150px 'Cormorant Garamond', Georgia, serif"; x.fillText(itens[0][1], 90, topo);
+    itens.slice(1).forEach((it, i) => {
+      const cx = 90 + (i % 2) * 460, cy = topo + 130 + Math.floor(i / 2) * 170;
+      x.fillStyle = "#D8CEC2"; x.font = "600 34px Manrope, sans-serif"; x.fillText(it[0], cx, cy);
+      x.fillStyle = "#FBF8F4"; x.font = "800 64px Manrope, sans-serif"; x.fillText(it[1], cx, cy + 74);
+    });
+    x.fillStyle = C.laranja; x.fillRect(90, H - 110, 120, 8);
+    x.fillStyle = "#D8CEC2"; x.font = "600 32px Manrope, sans-serif"; x.fillText("Autonomia é o melhor resultado", 240, H - 98);
+    return new Promise((ok) => cv.toBlob((bl) => ok(bl), "image/jpeg", 0.9));
+  };
+  const Compartilhar = ({ dado, rota }) => {
+    const [foto, setFoto] = useState(null);
+    const [url, setUrl] = useState(null);
+    const [blob, setBlob] = useState(null);
+    const [gerando, setGerando] = useState(false);
+    const [msg, setMsg] = useState("");
+    useEffect(() => {
+      let vivo = true; setGerando(true);
+      montarArte(dado, rota, foto).then((b) => { if (!vivo || !b) return; setBlob(b); setUrl((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(b); }); setGerando(false); }).catch(() => setGerando(false));
+      return () => { vivo = false; };
+    }, [foto]);
+    const escolher = (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const u = URL.createObjectURL(f), im = new Image();
+      im.onload = () => { setFoto(im); URL.revokeObjectURL(u); };
+      im.src = u; e.target.value = "";
+    };
+    const enviar = async () => {
+      if (!blob) return;
+      const arq = new File([blob], "minha-rota.jpg", { type: "image/jpeg" });
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [arq] })) { await navigator.share({ files: [arq], title: "Minha rota" }); return; }
+      } catch (e) { if (e && e.name === "AbortError") return; }
+      const a = document.createElement("a"); a.href = url; a.download = "minha-rota.jpg"; document.body.appendChild(a); a.click(); a.remove();
+      setMsg("A imagem foi baixada. Agora é só postar no Instagram.");
+    };
+    return h("div", { style: { display: "flex", flexDirection: "column", gap: 10, width: "100%" } },
+      h("div", { style: { width: "100%", aspectRatio: "9 / 16", maxHeight: 420, borderRadius: 16, overflow: "hidden", background: C.escuro, display: "flex", alignItems: "center", justifyContent: "center" } },
+        url ? h("img", { src: url, alt: "Prévia da arte para compartilhar", style: { height: "100%", maxWidth: "100%", objectFit: "contain" } }) : h("span", { style: { color: "#D8CEC2", fontSize: 13 } }, gerando ? "Montando a arte..." : "")),
+      h("label", { style: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: 14, border: "1.5px solid " + C.borda, background: "#fff", fontSize: 15, fontWeight: 700, color: C.escuro, cursor: "pointer" } },
+        h(Ic, { d: "M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 .01 0", tam: 20 }), foto ? "Trocar a foto" : "Usar uma foto minha",
+        h("input", { type: "file", accept: "image/*", onChange: escolher, style: { display: "none" } })),
+      h(Botao, { onClick: enviar, disabled: !blob }, "Compartilhar no Instagram"),
+      msg ? h("div", { role: "status", style: { fontSize: 13, color: C.verde, textAlign: "center" } }, msg) : null,
+      h("div", { style: { fontSize: 12, color: C.cinza, textAlign: "center" } }, "A foto serve só para montar a arte. Ela não fica salva no app."));
+  };
+
+  const Salvo = ({ dado, rota, onFechar }) => h("div", { style: { padding: "28px 20px 32px", display: "flex", flexDirection: "column", alignItems: "center", gap: 12, textAlign: "center", maxWidth: 520, margin: "0 auto" } },
+    h("span", { style: { width: 56, height: 56, borderRadius: 28, background: C.verdeFundo, display: "flex", alignItems: "center", justifyContent: "center" } }, h(Ic, { d: "M5 12l5 5 9-10", cor: C.verde, tam: 28, larg: 2.6 })),
     h("div", { style: { fontFamily: SERIF, fontSize: 30, fontWeight: 600, color: C.escuro } }, "Atividade salva"),
     h("div", { style: { fontSize: 14, color: C.cinza, lineHeight: 1.5 } }, dado.rotulo + " · " + dado.minutos + " min · " + dado.kcal + " kcal. Já está no seu histórico e no déficit de hoje."),
-    h(Botao, { onClick: onFechar, style: { marginTop: 8 } }, "Concluir"));
+    h(Compartilhar, { dado, rota }),
+    h(Botao, { tipo: "sec", onClick: onFechar }, "Concluir"));
 
   // Tela cheia por cima do app
   let abertas = 0;
@@ -421,7 +502,7 @@
     if (tela === "escolha") corpo = h(Escolha, { onFechar, onAcademia: () => { onFechar(); onRegistrar && onRegistrar(); }, onIniciar: iniciar });
     else if (tela === "gravando") corpo = h(Gravando, { estado, onDescartar: () => { apagar(); onFechar(); }, onConcluir: (st) => { st.fase = "resumo"; gravar(st); setEstado({ ...st }); setTela("resumo"); } });
     else if (tela === "resumo") corpo = h(Resumo, { estado, nome, onDescartar: () => { apagar(); onFechar(); }, onSalvo: (d) => { setSalvo(d); setTela("salvo"); } });
-    else corpo = h(Salvo, { dado: salvo, onFechar: () => { onFechar(); try { window.location.reload(); } catch (e) {} } });
+    else corpo = h(Salvo, { dado: salvo, rota: salvo && salvo.gps && salvo.gps.rota, onFechar: () => { onFechar(); try { window.location.reload(); } catch (e) {} } });
     return h("div", { role: "dialog", "aria-modal": "true", "aria-label": "Minha rota", style: { position: "fixed", inset: 0, zIndex: 9000, background: C.fundo, overflowY: "auto", WebkitOverflowScrolling: "touch", fontFamily: "Manrope, system-ui, sans-serif", color: C.escuro } }, corpo);
   };
 
@@ -444,7 +525,8 @@
   };
 
   // Se o app foi fechado no meio de uma atividade, ela volta sozinha ao abrir
-  const pendente = ler();
+  const noAluno = /aluno/i.test(window.location.pathname || "");
+  const pendente = noAluno ? ler() : null;
   const retomarSeTiver = () => {
     const a = ler();
     if (!pendente || !a || a.ini !== pendente.ini) return;
@@ -457,5 +539,45 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(retomarSeTiver, 1500));
   else setTimeout(retomarSeTiver, 1500);
 
-  window.LongevusRota = { Card, Rota, _t: { metDe, kcalDe, subidaDe, ritmoTxt, distM } };
+  // ── Painel do professor ─────────────────────────────────────
+  // Linha extra no histórico do aluno para atividades gravadas pelo GPS
+  const PainelItem = ({ s }) => {
+    const g = s && s.gps; if (!g) return null;
+    return h("div", { style: { display: "flex", gap: 12, alignItems: "center", marginTop: 8 } },
+      g.rota && g.rota.length > 1 ? h("div", { style: { width: 96, height: 64, borderRadius: 10, overflow: "hidden", background: "#EDE6DC", flexShrink: 0 } }, h(RotaSvg, { pts: g.rota, alt: 64, larg: 96 })) : null,
+      h("div", { style: { fontSize: 12.5, color: "#475569", lineHeight: 1.5 } },
+        h("div", null, h("b", { style: { color: "#0f172a" } }, virgula(g.km || 0, 2) + " km"), " · " + (g.ritmo || "") + " · subida +" + (g.subida || 0) + " m"),
+        s.fcMedia ? h("div", null, "FC média " + s.fcMedia + " bpm") : null));
+  };
+  // Resumo das últimas semanas no topo do histórico (só aparece se o aluno tiver atividades com GPS)
+  const segunda = (iso) => { const d = new Date(String(iso).slice(0, 10) + "T12:00:00"); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
+  const PainelSemanas = ({ atividades }) => {
+    const gps = (atividades || []).filter((a) => a && a.gps && a.date);
+    if (!gps.length) return null;
+    const hoje = segunda(hojeISO()), sem = [];
+    for (let i = 3; i >= 0; i--) { const d = new Date(hoje + "T12:00:00"); d.setDate(d.getDate() - 7 * i); sem.push(d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate())); }
+    const dados = sem.map((w) => {
+      const l = gps.filter((a) => segunda(a.date) === w), cam = l.filter((a) => a.tipo !== "bicicleta");
+      const kmC = cam.reduce((t, a) => t + (a.gps.km || 0), 0), minC = cam.reduce((t, a) => t + (a.minutos || 0), 0);
+      return { w, n: l.length, km: l.reduce((t, a) => t + (a.gps.km || 0), 0), kcal: l.reduce((t, a) => t + (a.kcal || 0), 0), ritmo: kmC > 0.3 ? minC / kmC : null };
+    });
+    const atual = dados[3], mx = Math.max(1, ...dados.map((d) => d.km));
+    const rs = dados.filter((d) => d.ritmo), dif = rs.length > 1 ? Math.round((rs[0].ritmo - rs[rs.length - 1].ritmo) * 60) : null;
+    const rt = (m) => Math.floor(m) + "'" + pad(Math.round(m % 1 * 60) % 60) + "\"";
+    return h("div", { style: { background: "#fff", border: "1.5px solid #e2e8f0", borderRadius: 14, padding: "12px 14px", marginBottom: 12 } },
+      h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 } },
+        h("div", { style: { fontSize: 14, fontWeight: 800, color: "#0f172a" } }, "Minha rota · semana atual"),
+        dif != null && dif !== 0 ? h("div", { style: { fontSize: 12, fontWeight: 800, color: dif > 0 ? "#15803d" : "#b45309" } }, Math.abs(dif) + "\" " + (dif > 0 ? "mais rápido" : "mais lento") + " por km") : null),
+      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 10 } },
+        [["Distância", virgula(atual.km, 1) + " km"], ["Atividades", String(atual.n)], ["Kcal", String(atual.kcal)]].map((x) => h("div", { key: x[0], style: { background: "#f8fafc", borderRadius: 10, padding: "8px 10px" } },
+          h("div", { style: { fontSize: 11, color: "#64748b", fontWeight: 600 } }, x[0]), h("div", { style: { fontSize: 17, fontWeight: 800, color: "#0f172a" } }, x[1])))),
+      h("div", { style: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8, alignItems: "end" } },
+        dados.map((d, i) => h("div", { key: d.w, style: { textAlign: "center" } },
+          h("div", { style: { height: 56, display: "flex", alignItems: "flex-end", justifyContent: "center" } }, h("div", { style: { width: 26, height: Math.max(4, Math.round(d.km / mx * 56)), borderRadius: 6, background: i === 3 ? C.laranja : "#cbd5e1" } })),
+          h("div", { style: { fontSize: 11, color: "#64748b", marginTop: 4 } }, d.w.slice(8, 10) + "/" + d.w.slice(5, 7)),
+          h("div", { style: { fontSize: 11, fontWeight: 700, color: "#0f172a" } }, virgula(d.km, 1) + " km"),
+          d.ritmo ? h("div", { style: { fontSize: 10.5, color: "#64748b" } }, rt(d.ritmo) + "/km") : null))));
+  };
+
+  window.LongevusRota = { Card, Rota, PainelItem, PainelSemanas, _t: { metDe, kcalDe, subidaDe, ritmoTxt, distM } };
 })();
