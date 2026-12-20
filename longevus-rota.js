@@ -566,6 +566,25 @@
           ["Na rua com GPS", "Na esteira", "Na bike"].map((t) => h("span", { key: t, style: { background: "#3E4B42", borderRadius: 10, padding: "5px 10px", fontSize: 12, fontWeight: 600 } }, t)))));
   };
 
+  // Faixa compacta na tela "Seu treino de hoje" (abaixo do card do cardio)
+  const NOVO_ATE = "2027-01-31";
+  const Faixa = ({ onRegistrar }) => {
+    const [, setTick] = useState(0);
+    useEffect(() => { const iv = setInterval(() => setTick((t) => t + 1), 2000); return () => clearInterval(iv); }, []);
+    const ativa = ler();
+    const andamento = ativa && Date.now() - ativa.ini < 6 * 3600000;
+    const sub = andamento ? (ativa.fase === "resumo" ? "Atividade concluída · toque para salvar" : (ativa.pausado ? "Pausado" : "Gravando") + " · " + km(ativa.dist) + " km · toque para voltar") : "Caminhada, corrida e bike na rua, com GPS";
+    return h("div", { style: { position: "relative", marginBottom: 12 } },
+      !andamento && hojeISO() <= NOVO_ATE ? h("span", { style: { position: "absolute", top: -8, right: 10, zIndex: 1, background: C.laranja, color: "#fff", fontSize: 10, fontWeight: 800, padding: "3px 8px", borderRadius: 8, letterSpacing: "0.04em" } }, "NOVO") : null,
+      h("button", { type: "button", onClick: () => abrirRota({ onRegistrar, retomar: andamento }), style: { width: "100%", display: "flex", alignItems: "center", gap: 12, minHeight: 64, padding: "12px 14px", borderRadius: 16, border: "1.5px solid #E7C3AE", background: "#fff", textAlign: "left", cursor: "pointer", fontFamily: "inherit", color: C.escuro, boxSizing: "border-box" } },
+        h("span", { style: { width: 42, height: 42, borderRadius: 12, background: C.laranja, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } }, h(Ic, { d: IC_ROTA, cor: "#fff", tam: 22, larg: 2.1 })),
+        h("span", { style: { flex: 1, minWidth: 0 } },
+          h("span", { style: { display: "block", fontSize: 16, fontWeight: 800 } }, "Minha rota"),
+          h("span", { style: { display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: andamento ? C.terra : C.cinza, fontWeight: andamento ? 700 : 500 } },
+            andamento ? h("span", { style: { width: 8, height: 8, borderRadius: 4, background: ativa.pausado ? "#FBBF24" : C.laranja, flexShrink: 0 } }) : null, sub)),
+        h("span", { style: { fontSize: 20, color: C.terra, fontWeight: 800 } }, "›")));
+  };
+
   // Se o app foi fechado no meio de uma atividade, ela volta sozinha ao abrir
   const noAluno = /aluno/i.test(window.location.pathname || "");
   const pendente = noAluno ? ler() : null;
@@ -628,5 +647,5 @@
         h(Ic, { d: "M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11zM12 8a2 2 0 1 0 .01 0", tam: 18, larg: 2.2 }), "Fazer na rua com GPS"));
   };
 
-  window.LongevusRota = { Card, Rota, PainelItem, PainelSemanas, BotaoPrescrito, _t: { metDe, kcalDe, subidaDe, ritmoTxt, distM } };
+  window.LongevusRota = { Card, Faixa, Rota, PainelItem, PainelSemanas, BotaoPrescrito, _t: { metDe, kcalDe, subidaDe, ritmoTxt, distM } };
 })();
