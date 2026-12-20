@@ -274,6 +274,7 @@
           h("span", { style: { background: sinal === "ok" && !st.pausado ? "#E4F2DF" : "#FDF1E6", color: sinal === "ok" && !st.pausado ? "#2E6A1E" : "#9A3412", borderRadius: 18, padding: "7px 12px", fontSize: 12, fontWeight: 800 } }, status))),
       h("div", { style: { padding: "14px 18px 24px", display: "flex", flexDirection: "column", gap: 10, maxWidth: 520, margin: "0 auto", width: "100%", boxSizing: "border-box" } },
         erroGps ? h("div", { role: "alert", style: { color: "#9A3412", fontSize: 13, fontWeight: 600 } }, erroGps) : null,
+        st.prescrito ? h("div", { style: { background: "#fff1f2", border: "1.5px solid #fecdd3", borderRadius: 12, padding: "8px 12px", fontSize: 13, color: "#9f1239", fontWeight: 700 } }, "Cardio do programa · " + (st.prescrito.info.texto || "") + " · semana " + st.prescrito.info.semana) : null,
         h("div", { style: { textAlign: "center" } },
           h("div", { style: { fontSize: 13, fontWeight: 600, color: C.cinza } }, "Distância"),
           h("div", { style: { fontFamily: SERIF, fontSize: 58, fontWeight: 600, lineHeight: 1, color: C.escuro } }, km(st.dist), h("span", { style: { fontSize: 24 } }, " km"))),
@@ -346,6 +347,19 @@
       };
       try {
         const hh = { ...(await headers()), Prefer: "resolution=merge-duplicates" };
+        if (st.prescrito) {
+          // Conta como o cardio prescrito do dia: vai para sessions (cardio_separado), não para as atividades extras,
+          // para as calorias entrarem uma vez só no déficit
+          const pr = st.prescrito, inf = pr.info || {};
+          const total = Number(inf.total) || 0;
+          const z = { studentId: al.id, programId: pr.ctx && pr.ctx.programId, cardioTreinoKey: pr.t, date: data.date,
+            cardio: { ergo: inf.ergo, semana: inf.semana, texto: inf.texto, total: inf.total, fracao: total ? Math.min(1, Math.round(minutos / total * 100) / 100) : 1, min: minutos, kcal },
+            cardioMin: minutos, cardioKcal: kcal, cardioKcalFonte: usaRel ? "relogio" : "app", cardioFcMedia: data.fcMedia, cardioKcalKg: peso ? Math.round(kcal / peso * 1000) / 1000 : null,
+            cardioErgo: inf.ergo, momento: pr.pos ? "pos_treino" : "outro_horario", source: "cardio_separado", esforco: esforco, gps: data.gps, createdAt: data.createdAt };
+          const r0 = await fetch(SUPA_URL + "/rest/v1/sessions", { method: "POST", headers: hh, body: JSON.stringify({ id: "gps" + st.ini.toString(36), data: z, owner_id: al.owner_id, student_id: al.id }) });
+          if (!r0.ok) throw new Error("http " + r0.status);
+          apagar(); setSalvando(false); onSalvo({ ...data, prescrito: true }); return;
+        }
         const r = await fetch(SUPA_URL + "/rest/v1/gasto_atividades", { method: "POST", headers: hh, body: JSON.stringify({ id: "at_gps_" + st.ini, data, owner_id: al.owner_id, student_id: al.id, updated_at: new Date().toISOString() }) });
         if (!r.ok) throw new Error("http " + r.status);
         apagar(); setSalvando(false); onSalvo(data);
@@ -361,7 +375,7 @@
     return h("div", { style: { padding: "16px 18px 28px", display: "flex", flexDirection: "column", gap: 12, maxWidth: 520, margin: "0 auto" } },
       h("div", null,
         h("div", { style: { fontFamily: SERIF, fontSize: 30, fontWeight: 600, lineHeight: 1.1, color: C.escuro } }, "Parabéns" + (nome ? ", " + nome : "") + "!"),
-        h("div", { style: { fontSize: 13, color: C.cinza, marginTop: 2 } }, NOME[st.tipo] + " concluída")),
+        h("div", { style: { fontSize: 13, color: C.cinza, marginTop: 2 } }, NOME[st.tipo] + " concluída" + (st.prescrito ? " · conta como o cardio de hoje do seu programa" : ""))),
       h("div", { style: { background: "#fff", border: "1.5px solid " + C.borda, borderRadius: 16, overflow: "hidden" } },
         h(Mapa, { pts, alt: 170 }),
         h("div", { style: { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", padding: "10px 6px 6px", textAlign: "center" } },
@@ -469,13 +483,13 @@
   const Salvo = ({ dado, rota, onFechar }) => h("div", { style: { padding: "28px 20px 32px", display: "flex", flexDirection: "column", alignItems: "center", gap: 12, textAlign: "center", maxWidth: 520, margin: "0 auto" } },
     h("span", { style: { width: 56, height: 56, borderRadius: 28, background: C.verdeFundo, display: "flex", alignItems: "center", justifyContent: "center" } }, h(Ic, { d: "M5 12l5 5 9-10", cor: C.verde, tam: 28, larg: 2.6 })),
     h("div", { style: { fontFamily: SERIF, fontSize: 30, fontWeight: 600, color: C.escuro } }, "Atividade salva"),
-    h("div", { style: { fontSize: 14, color: C.cinza, lineHeight: 1.5 } }, dado.rotulo + " · " + dado.minutos + " min · " + dado.kcal + " kcal. Já está no seu histórico e no déficit de hoje."),
+    h("div", { style: { fontSize: 14, color: C.cinza, lineHeight: 1.5 } }, dado.rotulo + " · " + dado.minutos + " min · " + dado.kcal + " kcal. " + (dado.prescrito ? "O cardio de hoje do seu programa está concluído." : "Já está no seu histórico e no déficit de hoje.")),
     h(Compartilhar, { dado, rota }),
     h(Botao, { tipo: "sec", onClick: onFechar }, "Concluir"));
 
   // Tela cheia por cima do app
   let abertas = 0;
-  const Rota = ({ onFechar, onRegistrar, retomar }) => {
+  const Rota = ({ onFechar, onRegistrar, retomar, prescrito }) => {
     const ativa = ler();
     const [tela, setTela] = useState(retomar && ativa ? (ativa.fase === "resumo" ? "resumo" : "gravando") : "escolha");
     const [estado, setEstado] = useState(retomar ? ativa : null);
@@ -487,19 +501,22 @@
       return () => { abertas--; document.body.style.overflow = ""; };
     }, []);
     const iniciar = async (tipo, voz) => {
-      const st = { tipo, voz, ini: Date.now(), data: hojeISO(), pontos: [], dist: 0, movMs: 0, pausado: false, fase: "gravando" };
+      const st = { tipo, voz, ini: Date.now(), data: hojeISO(), pontos: [], dist: 0, movMs: 0, pausado: false, fase: "gravando", prescrito: prescrito || null };
+      if (prescrito && prescrito.ctx) { st.sid = prescrito.ctx.studentId; st.oid = prescrito.ctx.ownerId; }
       gravar(st); setEstado(st); setTela("gravando");
       if (voz) falar(NOME[tipo] + " iniciada. Bom treino!");
-      const al = await aluno();
+      const al = st.sid ? { id: st.sid, owner_id: st.oid } : await aluno();
       if (al) { st.sid = al.id; st.oid = al.owner_id; }
       if (al && window.LongevusAlunoExtras && window.LongevusAlunoExtras.peso) { try { st.peso = await window.LongevusAlunoExtras.peso(al.id); } catch (e) {} }
       gravar(st);
     };
+    useEffect(() => { if (prescrito && !retomar) iniciar(prescrito.info.ergo === "corrida" ? "corrida" : "caminhada", true); }, []);
     useEffect(() => {
       try { const r = supa() && supa().auth.getSession(); r && r.then((x) => { const n = x && x.data && x.data.session && x.data.session.user && x.data.session.user.user_metadata; if (n && (n.name || n.nome)) setNome(String(n.name || n.nome).split(" ")[0]); }); } catch (e) {}
     }, []);
     let corpo;
-    if (tela === "escolha") corpo = h(Escolha, { onFechar, onAcademia: () => { onFechar(); onRegistrar && onRegistrar(); }, onIniciar: iniciar });
+    if (tela === "escolha" && prescrito && !retomar) corpo = null;
+    else if (tela === "escolha") corpo = h(Escolha, { onFechar, onAcademia: () => { onFechar(); onRegistrar && onRegistrar(); }, onIniciar: iniciar });
     else if (tela === "gravando") corpo = h(Gravando, { estado, onDescartar: () => { apagar(); onFechar(); }, onConcluir: (st) => { st.fase = "resumo"; gravar(st); setEstado({ ...st }); setTela("resumo"); } });
     else if (tela === "resumo") corpo = h(Resumo, { estado, nome, onDescartar: () => { apagar(); onFechar(); }, onSalvo: (d) => { setSalvo(d); setTela("salvo"); } });
     else corpo = h(Salvo, { dado: salvo, rota: salvo && salvo.gps && salvo.gps.rota, onFechar: () => { onFechar(); try { window.location.reload(); } catch (e) {} } });
@@ -579,5 +596,16 @@
           d.ritmo ? h("div", { style: { fontSize: 10.5, color: "#64748b" } }, rt(d.ritmo) + "/km") : null))));
   };
 
-  window.LongevusRota = { Card, Rota, PainelItem, PainelSemanas, _t: { metDe, kcalDe, subidaDe, ritmoTxt, distM } };
+  // Botão na tela do cardio prescrito, quando a sessão é caminhada ou corrida
+  const BotaoPrescrito = ({ info, t, pos, ctx }) => {
+    const [aberto, setAberto] = useState(false);
+    if (!info) return null;
+    const p = { info: { ergo: info.ergo, semana: info.semana, texto: info.texto, total: info.total }, t, pos, ctx };
+    return h(React.Fragment, null,
+      h("button", { type: "button", onClick: () => setAberto(true), style: { width: "100%", height: 46, marginTop: 8, borderRadius: 12, border: "1.5px solid #1C1812", background: "#fff", color: "#1C1812", fontWeight: 800, fontSize: 14.5, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 } },
+        h(Ic, { d: "M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11zM12 8a2 2 0 1 0 .01 0", tam: 18, larg: 2.2 }), "Fazer na rua com GPS"),
+      aberto ? ReactDOM.createPortal(h(Rota, { prescrito: p, onFechar: () => setAberto(false) }), document.body) : null);
+  };
+
+  window.LongevusRota = { Card, Rota, PainelItem, PainelSemanas, BotaoPrescrito, _t: { metDe, kcalDe, subidaDe, ritmoTxt, distM } };
 })();
