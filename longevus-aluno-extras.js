@@ -2382,6 +2382,7 @@
       React.createElement("button", { type: "button", onClick: onVoltar, style: { border: "none", background: "transparent", padding: 0, fontSize: 14, fontWeight: 700, color: "#B85C38", cursor: "pointer", fontFamily: "inherit" } }, "‹ Voltar"),
       React.createElement("div", { style: { fontFamily: SERIF, fontSize: 30, fontWeight: 600, lineHeight: 1.1, color: "#1C1812", marginTop: 8 } }, "Extras"),
       React.createElement("div", { style: { fontSize: 13, color: "#7A6B5F", marginTop: 2, marginBottom: 14 } }, "Além do seu programa, quando quiser. Não muda a sequência dos seus treinos."),
+      window.LongevusRota && window.LongevusRota.Card ? React.createElement(window.LongevusRota.Card, { onRegistrar }) : null,
       React.createElement("button", { type: "button", onClick: onRegistrar, style: { width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "12px 14px", borderRadius: 16, border: "none", boxShadow: "0 1px 2px rgba(28,24,18,0.04), 0 10px 28px rgba(28,24,18,0.07)", background: "#FDFCFA", textAlign: "left", fontFamily: "inherit", cursor: "pointer", color: "#1C1812", marginBottom: 18 } },
         React.createElement("span", { style: { width: 40, height: 40, borderRadius: 20, background: "#B85C38", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 } },
           React.createElement("svg", { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "#fff", strokeWidth: 2.6, strokeLinecap: "round", "aria-hidden": "true" }, React.createElement("path", { d: "M12 5v14M5 12h14" }))),
