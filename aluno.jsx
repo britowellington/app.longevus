@@ -3914,6 +3914,7 @@ function App(){
     if(!session || !questToken) return;
     let ativo = true;
     const checar = async () => {
+      if(document.hidden) return;
       try{
         const token = session.access_token || SUPA_KEY;
         const headers = { "apikey": SUPA_KEY, "Authorization": "Bearer "+token, "Content-Type": "application/json" };
@@ -3925,9 +3926,12 @@ function App(){
       } catch(e){}
     };
     checar();
-    const id = setInterval(checar, 4000);
-    return ()=>{ ativo=false; clearInterval(id); };
-  },[session,questToken]);
+    // Só repete enquanto o questionário está na tela; fora disso, checa ao abrir ou voltar ao app
+    const id = questStatus==="aguardando_preenchimento" ? setInterval(checar, 6000) : null;
+    const aoVoltar = ()=>{ if(!document.hidden) checar(); };
+    document.addEventListener("visibilitychange", aoVoltar);
+    return ()=>{ ativo=false; if(id) clearInterval(id); document.removeEventListener("visibilitychange", aoVoltar); };
+  },[session,questToken,questStatus==="aguardando_preenchimento"]);
 
   const onLogout = () => { supa.auth.signOut({ scope:"local" }); };
 

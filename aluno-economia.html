@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="Meu Treino"/>
+<title>Meu Treino — Wellington Brito</title>
+<link rel="icon" type="image/png" href="favicon-32.png"/>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"/>
+<link rel="manifest" href="manifest-aluno.json"/>
+<meta name="theme-color" content="#F7F3EE"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>body{margin:0;font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;background:#F7F3EE;-webkit-font-smoothing:antialiased}button,input,textarea,select{font-family:inherit}</style>
+</head>
+<body>
+<div id="root"></div>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin/>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin/>
+<link rel="preconnect" href="https://jpduxfbigcdxmtcozqpp.supabase.co" crossorigin/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="longevus-consultoria.js?v=3"></script>
+<script src="longevus-fiscal-aluno.js?v=1"></script>
+<script src="longevus-aluno-extras.js?v=91"></script>
+<script src="longevus-antropometria.js?v=17"></script>
+<script src="longevus-peso.js?v=11"></script>
+<script src="longevus-documentos.js?v=4"></script>
+<script src="longevus-evolucao-aluno.js?v=4"></script>
+<script src="longevus-passos.js?v=1"></script>
+<script src="longevus-rota.js?v=5"></script>
+<script src="longevus-compartilhar.js?v=4"></script>
+<script src="longevus-vitrine.js?v=34"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="longevus-contrato.js?v=18"></script>
+<script src="longevus-tela.js?v=1"></script>
+<script src="longevus-tempo.js?v=3"></script>
+<script src="longevus-aluno-plano.js?v=1"></script>
+<script src="longevus-gasto-tp.js?v=1"></script>
+<script>
+/* Traduz qualquer erro técnico em mensagem amigável para o aluno */
+window.msgAmigavel = function(m, padrao){
+  m = String((m && m.message) || m || "");
+  if(/invalid login credentials/i.test(m)) return "E-mail ou senha incorretos.";
+  if(/email not confirmed/i.test(m)) return "Seu e-mail ainda não foi confirmado. Confira sua caixa de entrada.";
+  if(/rate limit|too many|security purposes/i.test(m)) return "Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.";
+  if(/password should be|at least 6/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
+  if(/already registered|already exists/i.test(m)) return "Já existe uma conta com esse e-mail.";
+  if(/failed to fetch|network|load failed|offline/i.test(m)) return "Sem conexão com a internet. Verifique sua rede e tente de novo.";
+  if(m && /[ãõçáéíóúâêô]/i.test(m)) return m;
+  return padrao || "O app está passando por uma manutenção rápida. Tente novamente em alguns minutos. Se continuar, fale com seu personal.";
+};
+</script>
+<script src="teste/aluno-app-economia.js?v=1"></script>
+<script>
+/* Marca o acesso do aluno ao abrir ou voltar ao app (no máximo a cada 10 min) */
+(function(){
+  var ult=0;
+  function marcar(){
+    var sb=window.__LV_SUPA; if(!sb||!sb.rpc||Date.now()-ult<6e5) return;
+    sb.auth.getSession().then(function(r){
+      if(!r||!r.data||!r.data.session) return;
+      ult=Date.now();
+      sb.rpc("rpc_marcar_acesso_aluno").then(function(){},function(){});
+    }).catch(function(){});
+  }
+  var n=0, t=setInterval(function(){ n++; if(window.__LV_SUPA){ marcar(); } if(n>40) clearInterval(t); }, 3000);
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="visible") marcar(); });
+})();
+</script>
+<script>
+  // Registro do Service Worker (permite "Adicionar à tela inicial" / instalar como app)
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw-aluno.js").catch(function (err) {
+        console.warn("Falha ao registrar o service worker:", err);
+      });
+    });
+  }
+</script>
+</body>
+</html>

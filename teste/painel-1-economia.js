@@ -71,7 +71,47 @@ const DB = {
       return null;
     }
   },
+  _idb() {
+    if (!this._idbP) this._idbP = new Promise((ok) => {
+      try {
+        const rq = indexedDB.open("longevus-cache", 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore("t");
+        rq.onsuccess = () => ok(rq.result);
+        rq.onerror = () => ok(null);
+      } catch (e) { ok(null); }
+    });
+    return this._idbP;
+  },
+  async cacheGet(k) {
+    const db = await this._idb(); if (!db) return null;
+    return new Promise((ok) => { try { const r = db.transaction("t").objectStore("t").get(k); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); } catch (e) { ok(null); } });
+  },
+  async cacheSet(k, v) {
+    const db = await this._idb(); if (!db) return;
+    try { db.transaction("t", "readwrite").objectStore("t").put(v, k); } catch (e) {}
+  },
   async loadRaw(table, query) {
+    // Biblioteca de exercícios: só baixa de novo se algo mudou (quantidade ou última alteração)
+    if (table === "exercises") {
+      try {
+        const headers = await this.authHeaders();
+        const r = await fetch(SUPA_URL + "/rest/v1/exercises?select=updated_at&order=updated_at.desc.nullslast&limit=1", { headers: { ...headers, "Prefer": "count=exact" } });
+        if (r.ok) {
+          const ult = await r.json();
+          const total = (r.headers.get("content-range") || "").split("/")[1] || "";
+          const sig = total + "|" + (ult[0] && ult[0].updated_at || "");
+          const chave = "exercises:" + (query || "");
+          const c = await this.cacheGet(chave);
+          if (total && c && c.sig === sig && Array.isArray(c.rows)) return c.rows;
+          const rows = await this._loadRawRede(table, query);
+          if (rows && total) this.cacheSet(chave, { sig, rows });
+          return rows;
+        }
+      } catch (e) {}
+    }
+    return this._loadRawRede(table, query);
+  },
+  async _loadRawRede(table, query) {
     try {
       const headers = await this.authHeaders();
       const baseQuery = query || "select=*&order=created_at.desc";
