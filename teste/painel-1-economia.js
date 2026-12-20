@@ -52,18 +52,51 @@ const DB = {
     if (!data?.session?.access_token) console.error("DB.authHeaders: sem sessão válida, usando chave anônima — escritas serão bloqueadas pelo RLS.");
     return { "apikey": SUPA_KEY, "Authorization": "Bearer " + token, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" };
   },
+  _INCR: ["students", "assessments", "programs", "atividades_extras", "professor_feedbacks", "agenda", "planos", "contrato_modelo", "pagamentos", "receitas_extras", "condominios", "condominio_leads"],
+  async _paginas(url, headers) {
+    const rows = [];
+    let from = 0;
+    while (true) {
+      const r = await fetch(url, { headers: { ...headers, "Range": from + "-" + (from + 999) } });
+      if (!r.ok) return null;
+      const page = await r.json();
+      rows.push(...page);
+      if (page.length < 1e3) break;
+      from += 1e3;
+    }
+    return rows;
+  },
   async load(table) {
     try {
       const headers = await this.authHeaders();
-      const rows = [];
-      let from = 0;
-      while (true) {
-        const r = await fetch(SUPA_URL + "/rest/v1/" + table + "?select=*&order=created_at.asc", { headers: { ...headers, "Range": from + "-" + (from + 999) } });
-        if (!r.ok) return from === 0 ? null : rows.map((row) => row.data);
-        const page = await r.json();
-        rows.push(...page);
-        if (page.length < 1e3) break;
-        from += 1e3;
+      const base = SUPA_URL + "/rest/v1/" + table;
+      let rows = null;
+      const incr = this._INCR.includes(table);
+      const { data: sessU } = await supa.auth.getSession();
+      const chaveC = "t:" + (sessU?.session?.user?.id || "") + ":" + table;
+      // Tabelas com carimbo de alteração: usa a cópia do celular e baixa só o que mudou
+      if (incr) {
+        const c = await this.cacheGet(chaveC);
+        if (c && c.max && Array.isArray(c.rows)) {
+          const ids = await this._paginas(base + "?select=id", headers);
+          const mudou = ids && await this._paginas(base + "?select=*&updated_at=gte." + encodeURIComponent(c.max), headers);
+          if (ids && mudou) {
+            const mapa = new Map(c.rows.map((x) => [x.id, x]));
+            mudou.forEach((x) => mapa.set(x.id, x));
+            const lista = [];
+            let falta = false;
+            ids.forEach((x) => { const row = mapa.get(x.id); if (row) lista.push(row); else falta = true; });
+            if (!falta) rows = lista;
+          }
+        }
+      }
+      if (!rows) rows = await this._paginas(base + "?select=*&order=created_at.asc", headers);
+      if (!rows) return null;
+      rows.sort((a, b) => String(a.created_at || "").localeCompare(String(b.created_at || "")));
+      if (incr) {
+        let max = "";
+        rows.forEach((x) => { if (x.updated_at && x.updated_at > max) max = x.updated_at; });
+        if (max) this.cacheSet(chaveC, { max, rows });
       }
       rows.forEach((row) => this._salvo.set(table + ":" + row.id, JSON.stringify([row.data, row.student_id || null])));
       return rows.map((row) => row.data);
