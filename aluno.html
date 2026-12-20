@@ -41,7 +41,21 @@
 <script src="longevus-tempo.js?v=3"></script>
 <script src="longevus-aluno-plano.js?v=1"></script>
 <script src="longevus-gasto-tp.js?v=1"></script>
-<script src="aluno-app.js?v=40"></script>
+<script>
+/* Traduz qualquer erro técnico em mensagem amigável para o aluno */
+window.msgAmigavel = function(m, padrao){
+  m = String((m && m.message) || m || "");
+  if(/invalid login credentials/i.test(m)) return "E-mail ou senha incorretos.";
+  if(/email not confirmed/i.test(m)) return "Seu e-mail ainda não foi confirmado. Confira sua caixa de entrada.";
+  if(/rate limit|too many|security purposes/i.test(m)) return "Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.";
+  if(/password should be|at least 6/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
+  if(/already registered|already exists/i.test(m)) return "Já existe uma conta com esse e-mail.";
+  if(/failed to fetch|network|load failed|offline/i.test(m)) return "Sem conexão com a internet. Verifique sua rede e tente de novo.";
+  if(m && /[ãõçáéíóúâêô]/i.test(m)) return m;
+  return padrao || "O app está passando por uma manutenção rápida. Tente novamente em alguns minutos. Se continuar, fale com seu personal.";
+};
+</script>
+<script src="aluno-app.js?v=41"></script>
 <script>
 /* Marca o acesso do aluno ao abrir ou voltar ao app (no máximo a cada 10 min) */
 (function(){

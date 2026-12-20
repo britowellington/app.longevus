@@ -575,7 +575,7 @@ const Login = () => {
         setErr("");
         setInfo("Você já tem uma conta com esse e-mail. Digite sua senha para entrar, ou toque em \"Esqueci minha senha\" se não lembrar.");
       } else {
-        setErr(msg==="Invalid login credentials" ? "E-mail ou senha incorretos." : (msg || "Erro ao autenticar."));
+        setErr(window.msgAmigavel(msg));
       }
     } finally {
       setLoading(false);
@@ -653,7 +653,7 @@ const ResetPassword = ({onDone, titulo, subtitulo}) => {
       if(error) throw error;
       onDone();
     } catch(err){
-      setErr(err.message || "Erro ao redefinir senha.");
+      setErr(window.msgAmigavel(err));
     } finally {
       setLoading(false);
     }
@@ -2503,7 +2503,7 @@ const MeuTreino = ({studentId, ownerId, studentName, studentData, bibCustom, con
         setSaveError("Erro ao salvar (HTTP "+r.status+"): "+errText.slice(0,300));
       }
     } catch(e){
-      setSaveError("Erro de conexão: "+(e?.message||String(e)));
+      setSaveError(window.msgAmigavel(e));
     }
     setSaving(false);
   };
@@ -2541,7 +2541,7 @@ const MeuTreino = ({studentId, ownerId, studentName, studentData, bibCustom, con
         setCheckinError("Erro ao salvar (HTTP "+r.status+"): "+errText.slice(0,300));
       }
     } catch(e){
-      setCheckinError("Erro de conexão: "+(e?.message||String(e)));
+      setCheckinError(window.msgAmigavel(e));
     }
     setCheckinSaving(false);
   };
@@ -2557,7 +2557,7 @@ const MeuTreino = ({studentId, ownerId, studentName, studentData, bibCustom, con
       const r = await fetch(SUPA_URL+"/rest/v1/checkins", { method:"POST", headers, body: JSON.stringify(body) });
       if(r.ok){ setPreCheckinDone(true); }
       else { const errText = await r.text(); setPreCheckinError("Erro ao salvar (HTTP "+r.status+"): "+errText.slice(0,300)); }
-    } catch(e){ setPreCheckinError("Erro de conexão: "+(e?.message||String(e))); }
+    } catch(e){ setPreCheckinError(window.msgAmigavel(e)); }
     setPreCheckinSaving(false);
   };
 
@@ -3623,7 +3623,7 @@ const CadastroPublico = ({ planoParam, previa }) => {
       // recém-criado e cair direto na tela de pagamento.
       window.location.href = window.location.pathname;
     } catch(err){
-      setErr(err.message || "Erro ao criar sua conta.");
+      setErr(window.msgAmigavel(err));
       setLoading(false);
     }
   };
