@@ -1686,7 +1686,7 @@ const Login = ({ onLogin }) => {
       }
       onLogin();
     } catch (err) {
-      setError(err.message || "Erro ao autenticar.");
+      setError(window.msgAmigavel(err));
     } finally {
       setLoading(false);
     }
@@ -1730,7 +1730,7 @@ const ResetPassword = ({ onDone }) => {
       if (error2) throw error2;
       onDone();
     } catch (err) {
-      setError(err.message || "Erro ao redefinir senha.");
+      setError(window.msgAmigavel(err));
     } finally {
       setLoading(false);
     }
@@ -1798,7 +1798,7 @@ const Profile = ({ session, onLogoChange, nav }) => {
       setPwdMsg("Senha alterada com sucesso!");
       setPwd({ nova: "", confirmar: "" });
     } catch (err) {
-      setPwdMsg("Erro: " + (err.message || "não foi possível alterar"));
+      setPwdMsg(window.msgAmigavel(err, "Não foi possível alterar a senha. Tente novamente em alguns minutos."));
     }
     setPwdSaving(false);
   };

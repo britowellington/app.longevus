@@ -54,7 +54,21 @@ var __LOGO_WB__ = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZAAAAFuCAYAAAC
 <script src="painel-1.js?v=25"></script>
 <script src="painel-2.js?v=37"></script>
 <script src="painel-3.js?v=2"></script>
-<script src="painel-4.js?v=25"></script>
+<script>
+/* Traduz qualquer erro técnico em mensagem amigável */
+window.msgAmigavel = window.msgAmigavel || function(m, padrao){
+  m = String((m && m.message) || m || "");
+  if(/invalid login credentials/i.test(m)) return "E-mail ou senha incorretos.";
+  if(/email not confirmed/i.test(m)) return "Seu e-mail ainda não foi confirmado. Confira sua caixa de entrada.";
+  if(/rate limit|too many|security purposes/i.test(m)) return "Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.";
+  if(/password should be|at least 6/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
+  if(/already registered|already exists/i.test(m)) return "Já existe uma conta com esse e-mail.";
+  if(/failed to fetch|network|load failed|offline/i.test(m)) return "Sem conexão com a internet. Verifique sua rede e tente de novo.";
+  if(m && /[ãõçáéíóúâêô]/i.test(m)) return m;
+  return padrao || "O sistema está passando por uma manutenção rápida. Tente novamente em alguns minutos.";
+};
+</script>
+<script src="painel-4.js?v=26"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
