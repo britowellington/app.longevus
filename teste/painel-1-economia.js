@@ -165,6 +165,8 @@ const DB = {
   },
   _salvo: new Map(),
   async save(table, id, data, studentId) {
+    // Registro sem id (sessão enviada pelo app do aluno) já está no banco; a tentativa sempre era recusada
+    if (id === undefined || id === null) return false;
     const chave = table + ":" + id;
     const assinatura = JSON.stringify([data, studentId || null]);
     const anterior = this._salvo.get(chave);
