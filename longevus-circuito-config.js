@@ -15,9 +15,11 @@
   }
   function itensDe(sess) {
     var o = [];
-    MOM.forEach(function (m) { (sess[m[0]] || []).forEach(function (it, i) { if (it && it.exId && !it.isCognitivo && it.exId !== "cognitivo") o.push({ k: m[0] + "-" + i, mom: m[1], it: it }); }); });
+    MOM.forEach(function (m) { (sess[m[0]] || []).forEach(function (it, i) { if (it && it.exId && !it.isCognitivo && it.exId !== "cognitivo") o.push({ k: m[0] + "-" + i, m: momDe(it, m[0]), mom: rotDe(momDe(it, m[0])), it: it }); }); });
     return o;
   }
+  function momDe(it, sec) { return it && (it.momento === "inicial" || it.momento === "final") ? it.momento : sec === "principal" && it && it.momento === "principal" ? "principal" : sec; }
+  function rotDe(m) { for (var i = 0; i < MOM.length; i++) if (MOM[i][0] === m) return MOM[i][1]; return m; }
   function duracao(cfg, sess) {
     var t = 0;
     ((cfg && cfg.blocos) || []).forEach(function (b) {
@@ -30,8 +32,9 @@
   }
   function sugestao(sess) {
     var bl = [];
-    var ini = (sess.inicial || []).map(function (_, i) { return "inicial-" + i; });
-    var pri = (sess.principal || []).map(function (_, i) { return "principal-" + i; });
+    var todos = itensDe(sess);
+    var ini = todos.filter(function (x) { return x.m === "inicial"; }).map(function (x) { return x.k; });
+    var pri = todos.filter(function (x) { return x.m === "principal"; }).map(function (x) { return x.k; });
     if (ini.length) bl.push({ nome: "Aquecimento", on: 30, off: 15, voltas: 1, depois: 30, itens: ini });
     if (pri.length) {
       if (pri.length > 5) {
@@ -103,7 +106,7 @@
         h("div", { style: { display: "flex", gap: 8 } },
           p.cfg && h("button", { type: "button", onClick: function () { p.salvar(null); }, style: { flex: 1, padding: 13, borderRadius: 12, border: "1.5px solid #fecaca", background: "#fff", color: "#dc2626", fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" } }, "Desligar"),
           h("button", { type: "button", onClick: function () { var c = limpo(); p.salvar(c.blocos.length ? c : null); }, style: { flex: 2, padding: 13, borderRadius: 12, border: "none", background: "#0f172a", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" } }, "Pronto")),
-        h("div", { style: { fontSize: 11, color: "#94a3b8", marginTop: 8, textAlign: "center" } }, "Vale para todos os blocos da periodização. Depois, toque em Salvar no programa.")));
+        h("div", { style: { fontSize: 11, color: "#94a3b8", marginTop: 8, textAlign: "center" } }, p.rodape || "Vale para todos os blocos da periodização. Depois, toque em Salvar no programa.")));
   }
 
   function LvCircuitoConfig(p) {
@@ -117,8 +120,8 @@
           h("div", { style: { flex: 1, minWidth: 0, fontSize: 13, fontWeight: 700, color: "#1e293b", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } }, p.nomeT(t)),
           h("button", { type: "button", disabled: !sess, onClick: function () { setAberto(t); }, style: { border: on ? "1.5px solid #0f172a" : "1.5px solid #cbd5e1", background: on ? "#0f172a" : "#fff", color: on ? "#fff" : sess ? "#475569" : "#cbd5e1", borderRadius: 8, padding: "6px 10px", fontSize: 12, fontWeight: 800, cursor: sess ? "pointer" : "default", fontFamily: "inherit", flexShrink: 0 } }, on ? "Ligado · " + fmt(duracao(cfg, sess)) : "Configurar"));
       }),
-      h("div", { style: { fontSize: 10.5, color: "#94a3b8", marginBottom: 4 } }, "Para HIIT, circuito e corrida: no app do aluno aparece o botão Começar com o cronômetro, que guia os tempos e marca as séries sozinho."),
-      aberto && h(Editor, { t: aberto, sess: sessaoDe(p.prescricao, aberto), cfg: crono[aberto], nomeT: p.nomeT, nomeEx: p.nomeEx, fechar: function () { setAberto(null); },
+      !p.semTitulo && h("div", { style: { fontSize: 10.5, color: "#94a3b8", marginBottom: 4 } }, "Para HIIT, circuito e corrida: no app do aluno aparece o botão Começar com o cronômetro, que guia os tempos e marca as séries sozinho."),
+      aberto && h(Editor, { rodape: p.rodape, t: aberto, sess: sessaoDe(p.prescricao, aberto), cfg: crono[aberto], nomeT: p.nomeT, nomeEx: p.nomeEx, fechar: function () { setAberto(null); },
         salvar: function (c) { var t = aberto; p.setCrono(function (o) { var n = Object.assign({}, o || {}); if (c) n[t] = c; else delete n[t]; return n; }); setAberto(null); } }));
   }
   LvCircuitoConfig.duracao = duracao;
